@@ -1,0 +1,36 @@
+using Itsm.Api.Domain;
+
+namespace Itsm.Api.Contracts;
+
+/// <summary>
+/// GET /api/tickets 쿼리 파라미터를 담는 서버측 모델. 컨트롤러가 원본 쿼리스트링(콤마 구분 리스트 등)을
+/// 파싱해서 채운 뒤 TicketService로 넘긴다.
+/// </summary>
+public class TicketListQuery
+{
+    public List<TicketStatus>? Status { get; set; }
+    public List<TicketPriority>? Priority { get; set; }
+    public List<TicketType>? Type { get; set; }
+    public int? AssigneeId { get; set; }
+
+    /// <summary>이 사용자가 참조자(CC/Supervisor)로 걸린 티켓만.</summary>
+    public int? ObserverId { get; set; }
+    public bool? PingPongOnly { get; set; }
+
+    /// <summary>현재 "overdue"만 지원. null/그 외 값은 필터링하지 않음.</summary>
+    public string? SlaState { get; set; }
+
+    public string? Search { get; set; }
+
+    /// <summary>"none" | "status" | "priority" | "type" | "assignee". 대소문자 무관, 기본 "none".</summary>
+    public string GroupBy { get; set; } = "none";
+
+    /// <summary>"updatedAt" | "createdAt" | "priority" | "status" | "ticketNumber". 기본 "updatedAt".</summary>
+    public string SortBy { get; set; } = "updatedAt";
+
+    /// <summary>"asc" | "desc". 기본 "desc".</summary>
+    public string SortDir { get; set; } = "desc";
+
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 50;
+}

@@ -1,0 +1,40 @@
+namespace Itsm.Api.Domain;
+
+public class Ticket
+{
+    public int Id { get; set; }
+
+    /// <summary>"HD-1042" 형식의 사람이 읽는 티켓 번호.</summary>
+    public string TicketNumber { get; set; } = null!;
+
+    public string Title { get; set; } = null!;
+    public string Description { get; set; } = null!;
+
+    public int RequesterId { get; set; }
+    public User Requester { get; set; } = null!;
+
+    public TicketType Type { get; set; }
+    public TicketPriority Priority { get; set; }
+    public TicketStatus Status { get; set; }
+
+    /// <summary>
+    /// 처리중 상태에서 SLA 타이머를 정지시키는 지연 사유. null이면 정지 중이 아님.
+    /// 값이 바뀔 때마다 TicketStatusEvent에 IsSlaPauseEvent=true로 기록된다 (Phase 3).
+    /// </summary>
+    public PingPongReason? PingPongReason { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public DateTime? ResolvedAt { get; set; }
+    public DateTime? ClosedAt { get; set; }
+
+    /// <summary>이 티켓이 다른 티켓의 중복으로 판정된 경우 원본 티켓 참조.</summary>
+    public int? DuplicateOfTicketId { get; set; }
+    public Ticket? DuplicateOfTicket { get; set; }
+
+    public ICollection<TicketAssignee> Assignees { get; set; } = new List<TicketAssignee>();
+    public ICollection<TicketObserver> Observers { get; set; } = new List<TicketObserver>();
+    public ICollection<TicketComment> Comments { get; set; } = new List<TicketComment>();
+    public ICollection<TicketStatusEvent> StatusEvents { get; set; } = new List<TicketStatusEvent>();
+    public ICollection<TicketAttachment> Attachments { get; set; } = new List<TicketAttachment>();
+}

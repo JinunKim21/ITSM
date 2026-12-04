@@ -1,0 +1,212 @@
+using Itsm.Api.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace Itsm.Api.Data;
+
+public class AppDbContext : DbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+    {
+    }
+
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Ticket> Tickets => Set<Ticket>();
+    public DbSet<TicketAssignee> TicketAssignees => Set<TicketAssignee>();
+    public DbSet<TicketObserver> TicketObservers => Set<TicketObserver>();
+    public DbSet<TicketComment> TicketComments => Set<TicketComment>();
+    public DbSet<CommentMention> CommentMentions => Set<CommentMention>();
+    public DbSet<TicketStatusEvent> TicketStatusEvents => Set<TicketStatusEvent>();
+    public DbSet<TicketAttachment> TicketAttachments => Set<TicketAttachment>();
+    public DbSet<SlaPolicy> SlaPolicies => Set<SlaPolicy>();
+    public DbSet<SavedView> SavedViews => Set<SavedView>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // ---- User ----
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.Property(u => u.Name).IsRequired().HasMaxLength(200);
+            entity.Property(u => u.Email).IsRequired().HasMaxLength(320);
+            entity.Property(u => u.Department).IsRequired().HasMaxLength(200);
+            entity.Property(u => u.EntraObjectId).HasMaxLength(100);
+
+            entity.HasIndex(u => u.Email).IsUnique();
+            entity.HasIndex(u => u.EntraObjectId).IsUnique().HasFilter("[EntraObjectId] IS NOT NULL");
+        });
+
+        // ---- Ticket ----
+        modelBuilder.Entity<Ticket>(entity =>
+        {
+            entity.Property(t => t.TicketNumber).IsRequired().HasMaxLength(20);
+            entity.Property(t => t.Title).IsRequired().HasMaxLength(300);
+            entity.Property(t => t.Description).IsRequired();
+
+            entity.Property(t => t.Type).HasConversion<string>().HasMaxLength(20);
+            entity.Property(t => t.Priority).HasConversion<string>().HasMaxLength(20);
+            entity.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
+            entity.Property(t => t.PingPongReason).HasConversion<string>().HasMaxLength(30);
+
+            entity.HasIndex(t => t.TicketNumber).IsUnique();
+            entity.HasIndex(t => t.Status);
+            entity.HasIndex(t => t.Priority);
+            entity.HasIndex(t => t.Type);
+            entity.HasIndex(t => t.UpdatedAt);
+
+            entity.HasOne(t => t.Requester)
+                .WithMany()
+                .HasForeignKey(t => t.RequesterId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // 자기참조 FK(중복 티켓). 삭제 시 연쇄삭제 방지.
+            entity.HasOne(t => t.DuplicateOfTicket)
+                .WithMany()
+                .HasForeignKey(t => t.DuplicateOfTicketId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---- TicketAssignee (N:M 조인, 복합키) ----
+        modelBuilder.Entity<TicketAssignee>(entity =>
+        {
+            entity.HasKey(ta => new { ta.TicketId, ta.UserId });
+
+            entity.HasOne(ta => ta.Ticket)
+                .WithMany(t => t.Assignees)
+                .HasForeignKey(ta => ta.TicketId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(ta => ta.User)
+                .WithMany()
+                .HasForeignKey(ta => ta.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // 티켓당 대표 담당자(IsPrimary=true)는 하나만 허용.
+            entity.HasIndex(ta => ta.TicketId)
+                .IsUnique()
+                .HasFilter("[IsPrimary] = 1")
+                .HasDatabaseName("IX_TicketAssignee_OnePrimaryPerTicket");
+        });
+
+        // ---- TicketObserver (참조자 N:M 조인, 복합키) ----
+        modelBuilder.Entity<TicketObserver>(entity =>
+        {
+            entity.HasKey(o => new { o.TicketId, o.UserId });
+
+            entity.Property(o => o.Role).HasConversion<string>().HasMaxLength(20);
+
+            // "내가 참조 중인 티켓" 조회(observerId 필터)용.
+            entity.HasIndex(o => o.UserId);
+
+            entity.HasOne(o => o.Ticket)
+                .WithMany(t => t.Observers)
+                .HasForeignKey(o => o.TicketId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(o => o.User)
+                .WithMany()
+                .HasForeignKey(o => o.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---- TicketComment ----
+        modelBuilder.Entity<TicketComment>(entity =>
+        {
+            entity.Property(c => c.Body).IsRequired();
+
+            entity.HasIndex(c => new { c.TicketId, c.CreatedAt });
+
+            entity.HasOne(c => c.Ticket)
+                .WithMany(t => t.Comments)
+                .HasForeignKey(c => c.TicketId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(c => c.Author)
+                .WithMany()
+                .HasForeignKey(c => c.AuthorId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---- CommentMention (복합키) ----
+        modelBuilder.Entity<CommentMention>(entity =>
+        {
+            entity.HasKey(m => new { m.CommentId, m.MentionedUserId });
+
+            entity.HasOne(m => m.Comment)
+                .WithMany(c => c.Mentions)
+                .HasForeignKey(m => m.CommentId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(m => m.MentionedUser)
+                .WithMany()
+                .HasForeignKey(m => m.MentionedUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---- TicketStatusEvent ----
+        modelBuilder.Entity<TicketStatusEvent>(entity =>
+        {
+            entity.Property(e => e.FromStatus).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.ToStatus).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.PingPongReason).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Reason).HasMaxLength(1000);
+
+            // SLA 정지 누적 시간 계산(TicketService.CalculatePausedDuration)에서 이 인덱스로
+            // 티켓별 IsSlaPauseEvent 이벤트들을 시간순으로 훑는다. 컬럼 캐싱은 하지 않는다.
+            entity.HasIndex(e => new { e.TicketId, e.CreatedAt });
+            entity.HasIndex(e => new { e.TicketId, e.IsSlaPauseEvent });
+
+            entity.HasOne(e => e.Ticket)
+                .WithMany(t => t.StatusEvents)
+                .HasForeignKey(e => e.TicketId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.ChangedBy)
+                .WithMany()
+                .HasForeignKey(e => e.ChangedById)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---- TicketAttachment ----
+        modelBuilder.Entity<TicketAttachment>(entity =>
+        {
+            entity.Property(a => a.FileName).IsRequired().HasMaxLength(300);
+            entity.Property(a => a.BlobUrl).IsRequired().HasMaxLength(1000);
+
+            entity.HasIndex(a => a.TicketId);
+
+            entity.HasOne(a => a.Ticket)
+                .WithMany(t => t.Attachments)
+                .HasForeignKey(a => a.TicketId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(a => a.UploadedBy)
+                .WithMany()
+                .HasForeignKey(a => a.UploadedById)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---- SlaPolicy ----
+        modelBuilder.Entity<SlaPolicy>(entity =>
+        {
+            entity.Property(p => p.Type).HasConversion<string>().HasMaxLength(20);
+            entity.Property(p => p.Priority).HasConversion<string>().HasMaxLength(20);
+
+            entity.HasIndex(p => new { p.Type, p.Priority }).IsUnique();
+        });
+
+        // ---- SavedView ----
+        modelBuilder.Entity<SavedView>(entity =>
+        {
+            entity.Property(v => v.Name).IsRequired().HasMaxLength(200);
+            entity.Property(v => v.FiltersJson).IsRequired();
+
+            entity.HasIndex(v => v.OwnerUserId);
+
+            entity.HasOne(v => v.Owner)
+                .WithMany()
+                .HasForeignKey(v => v.OwnerUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+}

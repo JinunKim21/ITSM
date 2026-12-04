@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ITSM 아키텍처 가이드</title>
+<style>
+  :root {
+    --bg: #f7f8fa; --surface: #ffffff; --text: #1f2328; --muted: #5b636e;
+    --border: #e1e4e8; --accent: #2f6feb; --accent-soft: #e8f0fe;
+    --code-bg: #f1f3f5; --fe: #0f9d58; --be: #8250df; --db: #c2410c; --net: #5b636e;
+    --warn: #b45309; --warn-soft: #fff7e6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1115; --surface: #171a21; --text: #e6e8eb; --muted: #9aa3ad;
+      --border: #2a2f3a; --accent: #6ea0ff; --accent-soft: #1c2740;
+      --code-bg: #1e222b; --fe: #4cc38a; --be: #b392f0; --db: #f0a35e; --net: #9aa3ad;
+      --warn: #f0b45e; --warn-soft: #2a2114;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Pretendard", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+    line-height: 1.7; font-size: 15px;
+  }
+  .layout { display: flex; max-width: 1280px; margin: 0 auto; }
+  aside {
+    width: 230px; flex-shrink: 0; position: sticky; top: 0; align-self: flex-start;
+    height: 100vh; overflow-y: auto; padding: 28px 12px 28px 16px; border-right: 1px solid var(--border);
+    font-size: 13.5px;
+  }
+  aside b { display: block; margin-bottom: 8px; color: var(--muted); font-size: 12px; letter-spacing: .04em; }
+  aside a { display: block; color: var(--text); text-decoration: none; padding: 4px 8px; border-radius: 6px; }
+  aside a:hover { background: var(--accent-soft); color: var(--accent); }
+  aside a.sub { padding-left: 20px; color: var(--muted); font-size: 13px; }
+  main { flex: 1; min-width: 0; padding: 32px 28px 100px; }
+  @media (max-width: 900px) { aside { display: none; } main { padding: 24px 16px 80px; } }
+  h1 { font-size: 30px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  h2 { font-size: 22px; margin: 56px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); scroll-margin-top: 16px; }
+  h3 { font-size: 17px; margin: 30px 0 10px; scroll-margin-top: 16px; }
+  h4 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  code { font-family: Consolas, "D2Coding", monospace; font-size: 0.88em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  pre {
+    background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px 16px; overflow-x: auto; font-family: Consolas, "D2Coding", monospace;
+    font-size: 13px; line-height: 1.55; margin: 12px 0;
+  }
+  pre code { background: none; padding: 0; overflow-wrap: normal; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); margin: 10px 0 16px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--code-bg); font-weight: 600; white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  td.nowrap { white-space: nowrap; }
+  ul, ol { padding-left: 22px; margin: 8px 0; }
+  li { margin: 4px 0; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 20px; margin: 12px 0; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 4px; color: #fff; margin-right: 6px; vertical-align: 2px; white-space: nowrap; }
+  .tag.fe { background: var(--fe); } .tag.be { background: var(--be); } .tag.db { background: var(--db); } .tag.net { background: var(--net); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag { color: #0f1115; } }
+  .note { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 12px 0; }
+  .warn { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 12px 0; }
+
+  /* 아키텍처 다이어그램 */
+  .arch { display: grid; gap: 10px; margin: 16px 0; }
+  .arch-row { display: grid; grid-template-columns: 120px 1fr; gap: 10px; align-items: stretch; }
+  .arch-label { font-size: 12px; font-weight: 700; color: var(--muted); display: flex; align-items: center; justify-content: flex-end; text-align: right; }
+  .arch-box { border: 1.5px solid var(--border); border-radius: 8px; background: var(--surface); padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .arch-box.fe { border-color: var(--fe); } .arch-box.be { border-color: var(--be); } .arch-box.db { border-color: var(--db); } .arch-box.net { border-style: dashed; border-color: var(--net); }
+  .chip { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; background: var(--code-bg); border: 1px solid var(--border); white-space: nowrap; }
+  .chip b { font-weight: 600; }
+  .arch-arrow { text-align: center; color: var(--muted); font-size: 12px; margin-left: 130px; }
+  @media (max-width: 600px) { .arch-row { grid-template-columns: 1fr; } .arch-label { justify-content: flex-start; } .arch-arrow { margin-left: 0; } }
+
+  /* 단계별 타임라인 */
+  .steps { list-style: none; padding: 0; margin: 12px 0; counter-reset: step; }
+  .steps > li { position: relative; padding: 12px 16px 12px 52px; margin: 0 0 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; counter-increment: step; }
+  .steps > li::before { content: counter(step); position: absolute; left: 14px; top: 12px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .steps > li::before { color: #0f1115; } }
+  .steps .tech { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .steps .tech b { color: var(--text); }
+
+  .status-flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; }
+  .st { padding: 4px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; border: 1px solid var(--border); background: var(--surface); }
+  .arr { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <b>목차</b>
+  <a href="#overview">0. 한눈에 보기</a>
+  <a href="#stack">1. 기술 스택 지도</a>
+  <a class="sub" href="#stack-fe">프론트엔드</a>
+  <a class="sub" href="#stack-be">백엔드</a>
+  <a class="sub" href="#stack-tool">빌드·도구</a>
+  <a href="#folders">2. 폴더와 계층 책임</a>
+  <a href="#domain">3. 도메인 모델</a>
+  <a href="#process">4. 업무 프로세스</a>
+  <a href="#list-flow">5. 목록 조회 한 번의 일생</a>
+  <a href="#scenarios">6. 시나리오별 흐름</a>
+  <a class="sub" href="#sc-detail">상세 조회</a>
+  <a class="sub" href="#sc-status">상태 변경 / 핑퐁</a>
+  <a class="sub" href="#sc-comment">댓글 · @멘션</a>
+  <a class="sub" href="#sc-saved">저장된 뷰 · 빠른 뷰</a>
+  <a class="sub" href="#sc-bulk">벌크 액션</a>
+  <a class="sub" href="#sc-create">새 티켓 생성</a>
+  <a class="sub" href="#sc-autoclose">자동 종료 배치</a>
+  <a href="#state">7. 프론트 상태 관리 원칙</a>
+  <a href="#modes">8. 실행 모드 (dev / prod)</a>
+  <a href="#pitfalls">9. 자주 만나는 함정</a>
+  <a href="#todo">10. 아직 안 된 것</a>
+</aside>
+
+<main>
+  <h1>ITSM 아키텍처 가이드</h1>
+  <p class="sub">사내 IT 헬프데스크 리뉴얼: 어떤 기술이 어디서 무슨 목적으로 쓰이고, 데이터가 어떤 클래스와 메서드를 거쳐 화면에 나오는지 정리했다. (기준: 2026-12-02 코드)</p>
+
+  <!-- ================================================================ -->
+  <h2 id="overview">0. 한눈에 보기</h2>
+  <p>하나의 ASP.NET Core 프로젝트(<code>src/Itsm.Api</code>) 안에 React SPA(<code>ClientApp/</code>)가 들어 있는 <b>단일 프로젝트 구조</b>다. 운영 환경에서는 Kestrel 프로세스 하나가 API와 정적 파일(React 빌드 결과)을 함께 서빙한다.</p>
+
+  <div class="arch">
+    <div class="arch-row">
+      <div class="arch-label">브라우저<br>(React SPA)</div>
+      <div class="arch-box fe">
+        <span class="chip"><b>React 19</b> 화면</span>
+        <span class="chip"><b>React Router 7</b> URL</span>
+        <span class="chip"><b>Redux Toolkit</b> UI 상태</span>
+        <span class="chip"><b>TanStack Query</b> 서버 데이터 캐시</span>
+        <span class="chip"><b>TanStack Table</b> 표 렌더링</span>
+        <span class="chip"><b>shadcn/ui + Radix</b> 컴포넌트</span>
+        <span class="chip"><b>Tailwind v4</b> 스타일</span>
+      </div>
+    </div>
+    <div class="arch-arrow">▼ fetch("/api/...") · JSON</div>
+    <div class="arch-row">
+      <div class="arch-label">전달 계층</div>
+      <div class="arch-box net">
+        <span class="chip">dev: <b>Vite dev server</b> :5173 → /api 프록시 → :5012</span>
+        <span class="chip">prod: 같은 Kestrel origin (프록시 없음)</span>
+      </div>
+    </div>
+    <div class="arch-arrow">▼</div>
+    <div class="arch-row">
+      <div class="arch-label">ASP.NET Core<br>(.NET 10)</div>
+      <div class="arch-box be">
+        <span class="chip"><b>Controllers</b> HTTP ↔ DTO</span>
+        <span class="chip"><b>Services</b> 비즈니스 규칙</span>
+        <span class="chip"><b>System.Text.Json</b> 직렬화</span>
+        <span class="chip"><b>BackgroundService</b> 자동 종료 배치</span>
+        <span class="chip"><b>StaticFiles</b> SPA 서빙(prod)</span>
+        <span class="chip"><b>OpenAPI + SwaggerUI</b> (dev)</span>
+      </div>
+    </div>
+    <div class="arch-arrow">▼ LINQ → SQL</div>
+    <div class="arch-row">
+      <div class="arch-label">데이터</div>
+      <div class="arch-box db">
+        <span class="chip"><b>EF Core 10</b> ORM · 마이그레이션</span>
+        <span class="chip"><b>SQL Server</b> (dev: LocalDB)</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="note"><b>핵심 설계 원칙 세 가지</b>
+    <ol>
+      <li><b>SLA 정지 시간은 저장하지 않고 계산한다</b>: <code>TicketStatusEvent</code> 로그(이벤트 소싱)에서 매번 다시 계산한다.</li>
+      <li><b>서버가 필터, 정렬, 그룹핑을 다 하고, 프론트는 그리기만 한다</b>: TanStack Table은 렌더링과 행 선택만 담당한다.</li>
+      <li><b>프론트 상태를 둘로 나눈다</b>: Redux는 UI 상태, TanStack Query는 서버 데이터.</li>
+    </ol>
+  </div>
+
+  <!-- ================================================================ -->
+  <h2 id="stack">1. 기술 스택 지도: 무엇을, 왜, 어디서</h2>
+
+  <h3 id="stack-fe"><span class="tag fe">FE</span>프론트엔드 (<code>src/Itsm.Api/ClientApp</code>)</h3>
+  <div class="table-wrap"><table>
+    <tr><th>기술 (버전)</th><th>목적</th><th>이 프로젝트에서 쓰는 곳</th><th>왜 이걸 썼나 / 참고</th></tr>
+    <tr><td class="nowrap"><b>React</b> 19</td><td>UI 컴포넌트</td><td><code>features/*</code>, <code>components/*</code></td><td>사내 표준. CSR(클라이언트 렌더링)만 하고 SSR은 쓰지 않는다.</td></tr>
+    <tr><td class="nowrap"><b>TypeScript</b> 6</td><td>정적 타입</td><td>전체. <code>api/types.ts</code>가 백엔드 DTO와 1:1로 대응</td><td>백엔드 DTO가 바뀌면 빌드(<code>tsc -b</code>) 단계에서 잡힌다.</td></tr>
+    <tr><td class="nowrap"><b>Vite</b> 8</td><td>개발 서버(HMR) + 정적 번들 빌드</td><td><code>vite.config.ts</code> (<code>@</code> 별칭, <code>/api</code> 프록시)</td><td>dev에서는 프록시 덕분에 CORS 설정이 필요 없다. prod에서는 <code>dist/</code> 정적 파일만 만든다.</td></tr>
+    <tr><td class="nowrap"><b>React Router</b> 7</td><td>URL ↔ 화면</td><td><code>App.tsx</code>: <code>/</code>, <code>/tickets/:id</code></td><td>두 경로 모두 <code>BoardPage</code>를 그린다. <code>:id</code>가 있으면 상세 드로어를 연다(딥링크와 새로고침 대응).</td></tr>
+    <tr><td class="nowrap"><b>Redux Toolkit</b> 2 + react-redux 9</td><td>클라이언트 UI 상태</td><td><code>app/store.ts</code>, <code>features/board/boardSlice.ts</code>, <code>app/uiSlice.ts</code></td><td>필터, 정렬, 페이지, 선택된 행, 드로어 열림 여부. 서버 데이터는 넣지 않는다(→ 7장). <code>createSelector</code>로 <code>selectBoardQuery</code> 메모이즈.</td></tr>
+    <tr><td class="nowrap"><b>TanStack Query</b> 5</td><td>서버 데이터 조회, 캐시, 재조회, 변경</td><td><code>api/tickets.ts</code>, <code>api/savedViews.ts</code>의 <code>use*Query</code>, <code>use*Mutation</code></td><td>30초 폴링(<code>refetchInterval</code>), 변경 후 <code>invalidateQueries</code>로 자동 갱신. SignalR 도입 시 이 훅 내부만 바꾸면 된다.</td></tr>
+    <tr><td class="nowrap"><b>TanStack Table</b> 9</td><td>헤드리스 테이블</td><td><code>features/board/BoardTable.tsx</code>, <code>columns.tsx</code>, <code>tableFeatures.ts</code></td><td>v9의 <code>tableFeatures()</code> 레지스트리 방식이고 <code>rowSelectionFeature</code>만 등록했다. 정렬·필터·그룹은 서버가 처리한다.</td></tr>
+    <tr><td class="nowrap"><b>shadcn/ui</b> (+ <b>Radix UI</b>)</td><td>접근성 갖춘 UI 부품</td><td><code>components/ui/*</code> (button, dialog, sheet, select, tabs, dropdown-menu …)</td><td>라이브러리 의존이 아니라 <code>npx shadcn add</code>로 <b>코드를 복사해 오는 방식</b>이라 프로젝트 코드로 취급한다. 내부 동작(포커스, 키보드)은 Radix가 맡는다.</td></tr>
+    <tr><td class="nowrap"><b>Tailwind CSS</b> 4</td><td>유틸리티 클래스 스타일</td><td><code>src/index.css</code>의 <code>@theme inline</code></td><td>v4라서 <code>tailwind.config.ts</code>가 없다. 색상 토큰(<code>docs/design-tokens.md</code>)은 index.css에 정의한다.</td></tr>
+    <tr><td class="nowrap">class-variance-authority, clsx, tailwind-merge</td><td>조건부 클래스 조합</td><td><code>lib/utils.ts</code>의 <code>cn()</code>, 버튼·배지 variant</td><td>shadcn 표준 조합.</td></tr>
+    <tr><td class="nowrap"><b>lucide-react</b></td><td>아이콘</td><td>툴바, 헤더, 버튼</td><td></td></tr>
+    <tr><td class="nowrap"><b>sonner</b></td><td>토스트 알림</td><td>댓글 등록, 벌크 액션 결과(부분 성공·실패) 안내</td><td></td></tr>
+    <tr><td class="nowrap">tw-animate-css</td><td>열림/닫힘 애니메이션</td><td>Sheet, Dialog</td><td>shadcn 의존성.</td></tr>
+  </table></div>
+
+  <h3 id="stack-be"><span class="tag be">BE</span>백엔드 (<code>src/Itsm.Api</code>)</h3>
+  <div class="table-wrap"><table>
+    <tr><th>기술 (버전)</th><th>목적</th><th>이 프로젝트에서 쓰는 곳</th><th>왜 이걸 썼나 / 참고</th></tr>
+    <tr><td class="nowrap"><b>.NET 10 / ASP.NET Core</b></td><td>웹 서버(Kestrel) + API</td><td><code>Program.cs</code></td><td>운영 환경에서도 이 프로세스 하나만 뜬다. Node 런타임은 필요 없다.</td></tr>
+    <tr><td class="nowrap">ASP.NET Core <b>MVC Controllers</b></td><td>HTTP 요청 → 메서드 매핑</td><td><code>Controllers/TicketsController</code>, <code>SavedViewsController</code></td><td>Minimal API 대신 컨트롤러를 썼다. <code>[ApiController]</code>가 모델 바인딩과 <code>CancellationToken</code>(=<code>RequestAborted</code>) 주입을 처리한다.</td></tr>
+    <tr><td class="nowrap">내장 <b>DI 컨테이너</b></td><td>의존성 주입</td><td><code>AddScoped&lt;ITicketService, TicketService&gt;()</code> 등</td><td>요청마다 <code>AppDbContext</code>와 서비스가 새로 만들어진다(Scoped).</td></tr>
+    <tr><td class="nowrap"><b>System.Text.Json</b></td><td>JSON 직렬화</td><td><code>JsonStringEnumConverter</code> 등록</td><td>enum을 <code>"InProgress"</code> 같은 문자열로 주고받는다. 프론트의 TS 문자열 유니온 타입과 맞추기 위해서다.</td></tr>
+    <tr><td class="nowrap"><b>EF Core</b> 10 (SqlServer)</td><td>ORM: LINQ → SQL, 변경 추적</td><td><code>Data/AppDbContext</code>, <code>Services/*</code></td><td><code>Include</code>로 연관 데이터를 함께 로드하고, <code>SaveChangesAsync</code> 한 번이 하나의 트랜잭션이 된다.</td></tr>
+    <tr><td class="nowrap">EF Core <b>Design / Migrations</b></td><td>스키마 버전 관리</td><td><code>Data/Migrations/</code> (<code>InitialCreate</code>, <code>AddSavedView</code>)</td><td>dev에서는 앱 시작 시 <code>SeedData.EnsureSeededAsync</code>가 <code>MigrateAsync()</code>를 자동으로 실행한다. prod에서는 실행하지 않는다.</td></tr>
+    <tr><td class="nowrap"><b>SQL Server</b> / LocalDB</td><td>저장소</td><td><code>appsettings.json</code>의 <code>DefaultConnection</code></td><td>dev는 <code>(localdb)\MSSQLLocalDB</code>라 별도 서버 설치가 필요 없다.</td></tr>
+    <tr><td class="nowrap"><b>BackgroundService</b></td><td>주기 작업</td><td><code>Services/AutoCloseBackgroundService</code></td><td>Resolved 후 N일이 지난 티켓을 1시간마다 자동 종료한다. 추후 Hangfire나 Quartz로 교체를 고려할 수 있다.</td></tr>
+    <tr><td class="nowrap"><b>Microsoft.AspNetCore.OpenApi</b> + Swashbuckle <b>SwaggerUI</b></td><td>API 문서와 테스트 UI</td><td>dev 전용: <code>/openapi/v1.json</code>, <code>/swagger</code></td><td>OpenAPI 문서 생성은 .NET 내장 기능이고, Swashbuckle은 UI만 쓴다.</td></tr>
+    <tr><td class="nowrap">StaticFiles / Fallback</td><td>SPA 서빙</td><td><code>UseDefaultFiles</code>, <code>UseStaticFiles</code>, <code>MapFallbackToFile("index.html")</code></td><td>prod에서 React 빌드 결과(<code>wwwroot</code>)를 서빙한다. <code>/api/**</code>는 별도 fallback으로 404를 돌려준다.</td></tr>
+  </table></div>
+
+  <h3 id="stack-tool">빌드 · 품질 도구</h3>
+  <div class="table-wrap"><table>
+    <tr><th>도구</th><th>목적</th><th>참고</th></tr>
+    <tr><td class="nowrap">MSBuild 타겟 <code>NpmInstallAndBuildSpaForPublish</code></td><td><code>dotnet publish -c Release</code> 시 npm build까지 한 번에</td><td><code>Itsm.Api.csproj</code>. <code>dotnet build</code>/<code>run</code>에서는 실행되지 않는다.</td></tr>
+    <tr><td class="nowrap"><b>oxlint</b></td><td>프론트 린트</td><td><code>npm run lint</code>. ESLint가 아니다.</td></tr>
+    <tr><td class="nowrap"><b>xUnit</b></td><td>백엔드 테스트</td><td><code>tests/Itsm.Api.Tests</code>. 현재는 <code>UnitTest1.cs</code> 자리만 있고 실제 테스트는 없다.</td></tr>
+    <tr><td class="nowrap"><code>itsm.slnx</code></td><td>솔루션</td><td><code>dotnet build itsm.slnx</code>로 본체와 테스트를 함께 빌드한다.</td></tr>
+  </table></div>
+
+  <!-- ================================================================ -->
+  <h2 id="folders">2. 폴더와 계층 책임</h2>
+<pre><code>src/Itsm.Api/
+├── Program.cs              DI 등록, 미들웨어 파이프라인, dev 시드, SPA 폴백
+├── Controllers/            [HTTP 계층] 쿼리스트링·바디 파싱 → 서비스 호출 → 상태 코드 변환
+├── Contracts/              [DTO] API 입출력 모양 (TicketListQuery, TicketDetailDto, ...)
+├── Services/               [비즈니스 계층] 상태 전이 규칙, SLA 계산, 매핑, 배치
+├── Domain/                 [엔티티] DB 테이블과 1:1인 클래스, enum
+├── Data/                   AppDbContext(EF 설정), Migrations, SeedData
+├── Hubs/                   SignalR 자리 (비어 있음)
+└── ClientApp/src/
+    ├── main.tsx            Redux Provider + QueryClientProvider + Router 조립
+    ├── App.tsx             라우트 정의
+    ├── api/                [통신 계층] client.ts(fetch 래퍼) · tickets.ts · savedViews.ts · types.ts
+    ├── app/                Redux store, uiSlice(드로어), 타입 훅(useAppSelector/useAppDispatch)
+    ├── features/
+    │   ├── board/          게시판: 페이지, 툴바, 테이블, 벌크바, 뷰 탭, 생성 다이얼로그, boardSlice
+    │   ├── ticket-detail/  상세 드로어: 상태·핑퐁, 담당자
+    │   └── comments/       타임라인, 댓글 입력(@멘션)
+    ├── components/ui/      shadcn 부품 (프로젝트 코드)
+    ├── components/domain/  StatusBadge, PriorityDot, SlaTag, AvatarStack
+    └── lib/                cn(), statusMeta(라벨·색·허용 전이), format</code></pre>
+
+  <div class="table-wrap"><table>
+    <tr><th>계층</th><th>해야 하는 일</th><th>하지 않는 일</th></tr>
+    <tr><td><span class="tag be">BE</span>Controller</td><td>입력 파싱·검증(enum 리스트 등), <code>ServiceResult</code> → 400/404/409 변환</td><td>DB 접근, 비즈니스 규칙</td></tr>
+    <tr><td><span class="tag be">BE</span>Service</td><td>규칙 검증, 트랜잭션 단위 저장, SLA 계산, 엔티티 → DTO 매핑</td><td>HTTP를 알지 못한다(상태 코드 대신 <code>ServiceErrorType</code>을 쓴다)</td></tr>
+    <tr><td><span class="tag db">DB</span>Domain / Data</td><td>스키마, 제약(유니크 인덱스, FK 삭제 동작)</td><td>로직</td></tr>
+    <tr><td><span class="tag fe">FE</span>api/</td><td>URL 조립, fetch, 에러 정규화(<code>ApiError</code>), 캐시 키, 무효화 규칙</td><td>화면 로직</td></tr>
+    <tr><td><span class="tag fe">FE</span>features/</td><td>화면 조립, 사용자 입력 → dispatch/mutate</td><td>fetch를 직접 호출하지 않는다(항상 훅을 거친다)</td></tr>
+  </table></div>
+
+  <!-- ================================================================ -->
+  <h2 id="domain">3. 도메인 모델</h2>
+  <div class="table-wrap"><table>
+    <tr><th>엔티티</th><th>주요 필드</th><th>관계 / 제약</th></tr>
+    <tr><td><code>Ticket</code></td><td>TicketNumber(<code>HD-n</code>), Title, Description, Type, Priority, Status, PingPongReason?, CreatedAt, UpdatedAt, ResolvedAt?, ClosedAt?, DuplicateOfTicketId?</td><td>Requester(User) N:1. TicketNumber는 유니크. Status, Priority, Type, UpdatedAt에 인덱스. enum은 문자열 컬럼으로 저장</td></tr>
+    <tr><td><code>TicketAssignee</code></td><td>TicketId, UserId, AssignedAt, IsPrimary</td><td><b>N:M 조인 테이블</b>(복합 PK). <code>IX_TicketAssignee_OnePrimaryPerTicket</code>: 대표 담당자는 티켓당 1명(필터 유니크 인덱스)</td></tr>
+    <tr><td><code>TicketComment</code></td><td>Body, IsInternal, AuthorId, CreatedAt</td><td><code>IsInternal=true</code>이면 내부 메모. (TicketId, CreatedAt) 인덱스</td></tr>
+    <tr><td><code>CommentMention</code></td><td>CommentId, MentionedUserId</td><td>@멘션 대상(복합 PK)</td></tr>
+    <tr><td><code>TicketStatusEvent</code></td><td>FromStatus?, ToStatus, PingPongReason?, <b>IsSlaPauseEvent</b>, Reason?, ChangedById, CreatedAt</td><td>상태 이력 겸 <b>SLA 정지/재개 이벤트 로그</b>. (TicketId, IsSlaPauseEvent) 인덱스</td></tr>
+    <tr><td><code>SlaPolicy</code></td><td>Type, Priority, FirstResponseHours, ResolutionHours, AutoCloseDaysAfterResolved</td><td>(Type, Priority) 조합마다 SLA 기준</td></tr>
+    <tr><td><code>User</code></td><td>Name, Email, Department, EntraObjectId?</td><td>Email 유니크. Entra ID 연동을 위한 자리(nullable 유니크)</td></tr>
+    <tr><td><code>SavedView</code></td><td>Name, OwnerUserId, FiltersJson, CreatedAt</td><td>필터 조합을 JSON 문자열 그대로 저장한다(서버는 해석하지 않음)</td></tr>
+    <tr><td><code>TicketAttachment</code></td><td>FileName, BlobUrl, SizeBytes</td><td>스키마만 있다(Blob 업로드는 미구현)</td></tr>
+  </table></div>
+  <p><b>Enum</b>: <code>TicketType</code>(Hardware/Account/Software/Network), <code>TicketPriority</code>(Normal/Urgent), <code>TicketStatus</code>(Received/Triage/InProgress/Resolved/Reopened/Closed), <code>PingPongReason</code>(UserReply/VendorCheck/ConditionChange/Question)</p>
+  <div class="note"><b>댓글과 상태 이력을 왜 테이블로 나눴나</b>: 각 테이블이 자기 도메인만 책임지게 하려는 것이다. 화면의 타임라인은 상세 조회 응답을 만들 때(<code>MapToDetail</code>) 두 테이블을 시간순으로 <b>합쳐서</b> 만든다.</div>
+
+  <!-- ================================================================ -->
+  <h2 id="process">4. 업무 프로세스</h2>
+  <h3>상태 전이</h3>
+  <div class="status-flow">
+    <span class="st">Received</span><span class="arr">→</span><span class="st">Triage</span><span class="arr">→</span><span class="st">InProgress</span><span class="arr">→</span><span class="st">Resolved</span><span class="arr">→</span><span class="st">Closed</span>
+  </div>
+<pre><code>Received   → Triage, InProgress
+Triage     → InProgress
+InProgress → Resolved
+Resolved   → Closed, Reopened      (Reopened는 Reason 필수)
+Reopened   → InProgress
+Closed     → (전이 불가)</code></pre>
+  <ul>
+    <li>서버의 <code>TicketService.AllowedTransitions</code>가 기준이다. 프론트 <code>lib/statusMeta.ts</code>의 <code>ALLOWED_TRANSITIONS</code>는 드롭다운에 보여 줄 선택지를 거르는 <b>UI용 복사본</b>이고, 최종 검증은 항상 서버가 한다.</li>
+    <li>Resolved가 되면 <code>ResolvedAt</code>을 기록하고, Reopened가 되면 <code>ResolvedAt</code>과 <code>ClosedAt</code>을 null로 리셋한다.</li>
+  </ul>
+
+  <h3>핑퐁(지연 사유)과 SLA 정지</h3>
+<pre><code>InProgress ──(PingPongReason = UserReply 설정)──▶ [SLA 정지]  → TicketStatusEvent{IsSlaPauseEvent=true, PingPongReason=UserReply}
+           ◀─(PingPongReason = null 해제)───────── [SLA 재개]  → TicketStatusEvent{IsSlaPauseEvent=true, PingPongReason=null}</code></pre>
+  <ul>
+    <li><b>정지 누적 시간 계산</b>: <code>PairPauseEvents()</code>가 정지 이벤트(사유 있음)와 재개 이벤트(사유 null)를 시간순으로 짝지어 합산한다. 아직 재개되지 않았다면 "지금"까지를 정지 시간으로 센다.</li>
+    <li><b>SLA 초과 판정</b> <code>ComputeIsOverdue()</code>: <code>(기준시각 − CreatedAt) − 정지시간 &gt; SlaPolicy.ResolutionHours</code>. 기준시각은 Resolved면 <code>ResolvedAt</code>, 진행 중이면 현재 시각이다. Closed는 판정하지 않는다.</li>
+    <li>InProgress를 벗어나는데 사유가 남아 있으면 서버가 자동으로 해제하고 재개 이벤트를 남긴다. 그렇지 않으면 SLA 계산이 영원히 멈춘다.</li>
+  </ul>
+  <div class="note"><b>왜 컬럼에 누적값을 저장하지 않나 (이벤트 소싱)</b>: (1) 언제, 왜 멈췄는지 감사 기록이 남는다. (2) 계산 로직에 버그가 있어도 원본 데이터는 멀쩡하고 다시 계산하면 된다. (3) SLA 정책이 바뀌어도 과거 이벤트를 다시 해석해서 소급 적용할 수 있다. 이 시스템 규모(상담원 약 100명)에서는 매번 계산해도 성능 문제가 없다.</div>
+
+  <h3>그 밖의 규칙</h3>
+  <ul>
+    <li><b>다중 담당자</b>: 대표 담당자(<code>IsPrimary</code>)는 1명이다. 대표를 교체할 때는 기존 대표를 먼저 false로 내린 뒤 새 대표를 true로 올린다(유니크 인덱스 충돌 방지). 대표를 삭제하면 남은 사람 중 가장 먼저 배정된 사람이 자동으로 대표가 된다.</li>
+    <li><b>자동 종료</b>: Resolved 후 <code>SlaPolicy.AutoCloseDaysAfterResolved</code>(기본 3일)가 지나면 Closed로 바뀐다(→ 6장 자동 종료 배치).</li>
+    <li><b>티켓 번호</b>: <code>HD-</code> 뒤의 숫자 최댓값 + 1. 동시성 락은 없다(현재 규모에서는 허용).</li>
+  </ul>
+
+  <!-- ================================================================ -->
+  <h2 id="list-flow">5. 목록 조회 한 번의 일생 (<code>GET /api/tickets</code>)</h2>
+  <p>사용자가 툴바에서 "상태 = 처리중" 필터를 누른 순간부터 표가 다시 그려질 때까지의 과정이다. 각 단계에 <b>어떤 기술이 무슨 일을 하는지</b> 함께 적었다.</p>
+
+  <ol class="steps">
+    <li><span class="tag fe">FE</span><b>사용자 입력 → Redux 액션</b><br>
+      <code>BoardToolbar</code>가 <code>dispatch(setStatusFilter(["InProgress"]))</code>를 호출한다. 리듀서가 <code>status</code>를 바꾸고 <code>page</code>를 1로 리셋한다.
+      <div class="tech"><b>Redux Toolkit</b> <code>createSlice</code>: 리듀서 안에서 상태를 직접 고치는 것처럼 써도 Immer가 불변 업데이트로 바꿔 준다.</div></li>
+    <li><span class="tag fe">FE</span><b>UI 상태 → 조회 조건 객체</b><br>
+      <code>BoardPage</code>가 <code>useAppSelector(selectBoardQuery)</code>로 <code>TicketListQuery</code>를 얻는다. 조회 조건 12개 필드만 뽑고, 선택된 행이나 탭 같은 화면 전용 상태는 제외한다.
+      <div class="tech"><b>Reselect</b>(<code>createSelector</code>): 조건이 실제로 바뀔 때만 새 객체를 만든다. 객체 참조가 안정적이라 <code>useEffect([query])</code>를 써도 오작동하지 않는다.</div></li>
+    <li><span class="tag fe">FE</span><b>캐시 확인 → 필요하면 요청</b><br>
+      <code>useTicketsQuery(query)</code>의 <code>queryKey = ["tickets","list",query]</code>. 같은 키의 캐시가 신선하면(<code>staleTime 10초</code>) 요청 없이 캐시를 쓰고, 아니면 <code>queryFn</code>을 실행한다. <code>keepPreviousData</code> 덕분에 새 데이터가 올 때까지 이전 표가 그대로 보인다.
+      <div class="tech"><b>TanStack Query</b>: 키 기반 캐시, 30초 폴링, 창 포커스 시 다시 조회(기본값), 실패 시 1회 재시도.</div></li>
+    <li><span class="tag fe">FE</span><b>URL 조립과 fetch</b><br>
+      <code>listTickets(query)</code> → <code>buildQueryString()</code>이 빈 값을 빼고 <code>/api/tickets?status=InProgress&amp;groupBy=status&amp;sortBy=updatedAt&amp;...</code>을 만든다 → <code>apiFetch&lt;TicketListResponse&gt;()</code>. 응답이 실패하면 서버 메시지를 담은 <code>ApiError</code>를 던진다.
+      <div class="tech"><b>Fetch API</b> + <b>TypeScript</b> 제네릭으로 응답 타입을 지정한다.</div></li>
+    <li><span class="tag net">NET</span><b>전달</b><br>
+      dev: 브라우저 → <code>localhost:5173</code>(Vite) → 프록시 → <code>localhost:5012</code>(Kestrel). prod: 같은 origin의 Kestrel이 직접 받는다.
+      <div class="tech"><b>Vite dev server proxy</b>: 브라우저 입장에서는 같은 origin이라 CORS가 필요 없다.</div></li>
+    <li><span class="tag be">BE</span><b>라우팅과 바인딩</b><br>
+      <code>[Route("api/tickets")]</code> + <code>[HttpGet]</code> → <code>TicketsController.GetTickets(...)</code>. 쿼리스트링이 파라미터로 바인딩되고, <code>CancellationToken ct</code>에는 <code>HttpContext.RequestAborted</code>가 들어온다.
+      <div class="tech"><b>ASP.NET Core 라우팅 + 모델 바인딩</b>. 콤마 구분 enum 목록은 자동 바인딩되지 않아서 <code>TryParseEnumList&lt;T&gt;()</code>로 직접 파싱한다. 실패하면 400.</div></li>
+    <li><span class="tag be">BE</span><b>서비스 호출</b><br>
+      컨트롤러가 <code>TicketListQuery</code> DTO를 만들어 <code>ITicketService.GetTicketListAsync(query, ct)</code>를 호출한다.
+      <div class="tech"><b>DI</b>: 요청마다 새로 만들어진(Scoped) <code>TicketService</code>와 <code>AppDbContext</code>를 주입받는다.</div></li>
+    <li><span class="tag db">DB</span><b>SQL 필터 조회</b><br>
+      <code>_db.Tickets.Include(Requester).Include(Assignees).ThenInclude(User)</code> + <code>Where</code>(status, priority, type, assigneeId, pingPongOnly, search) → <code>ToListAsync(ct)</code>.
+      <div class="tech"><b>EF Core</b>: LINQ를 SQL(JOIN + WHERE)로 번역한다. <code>Contains</code>는 <code>IN (...)</code>이 된다. <code>ct</code>가 취소되면 쿼리도 중단되고 <code>TaskCanceledException</code>이 난다(→ 9장).</div></li>
+    <li><span class="tag be">BE</span><b>SLA 계산 (메모리)</b><br>
+      <code>GetPausedDurationsAsync(ids)</code>가 정지 이벤트를 <b>한 번의 쿼리</b>로 가져와 티켓별로 <code>PairPauseEvents()</code>를 실행한다. <code>GetSlaPolicyLookupAsync()</code>는 <code>(Type,Priority)</code> 정책 딕셔너리를 만든다.
+      <div class="tech"><b>LINQ to Objects</b>. N+1 쿼리를 피하려고 이벤트를 한꺼번에 가져온다.</div></li>
+    <li><span class="tag be">BE</span><b>DTO 매핑 → 후처리 → 페이징 → 그룹핑</b><br>
+      <code>MapToListItem()</code>(+<code>MapAssignee</code>, <code>ComputeIsOverdue</code>) → <code>slaState=overdue</code> 필터 → <code>SortItems()</code> → <code>totalCount</code> 계산 → <code>Skip/Take</code> → <code>GroupItems(paged, groupBy)</code> → <code>TicketListResponse { Groups, TotalCount }</code>.
+      <div class="tech">overdue 필터와 정렬은 계산된 값(IsOverdue 등)이 필요해서 메모리에서 처리한다. 그룹핑은 <b>현재 페이지 안에서만</b> 한다(페이지 단위 게시판이 요구사항이라서).</div></li>
+    <li><span class="tag be">BE</span><b>직렬화와 응답</b><br>
+      <code>Ok(result)</code> → JSON(200). enum은 문자열로 나간다.
+      <div class="tech"><b>System.Text.Json</b> + <code>JsonStringEnumConverter</code>, camelCase.</div></li>
+    <li><span class="tag fe">FE</span><b>캐시 저장과 렌더링</b><br>
+      TanStack Query가 캐시에 저장하고 <code>BoardPage</code>를 다시 렌더링한다 → <code>BoardTable</code>이 <code>groups</code>를 평탄화해 행을 그리고, 그룹 헤더를 끼워 넣는다 → 셀은 <code>StatusBadge</code>, <code>PriorityDot</code>, <code>SlaTag</code>, <code>AvatarStack</code>으로 표시한다.
+      <div class="tech"><b>TanStack Table v9</b>(행 선택만) + <b>shadcn/ui</b> + <b>Tailwind</b> 토큰 색상(<code>lib/statusMeta.ts</code>가 라벨과 클래스를 매핑).</div></li>
+  </ol>
+
+  <!-- ================================================================ -->
+  <h2 id="scenarios">6. 시나리오별 흐름</h2>
+
+  <h3 id="sc-detail">상세 조회: 행 클릭 / <code>/tickets/:id</code> 딥링크</h3>
+<pre><code><span class="tag fe">FE</span> BoardTable onRowClick → navigate("/tickets/42")
+     BoardPage useEffect(id) → dispatch(openTicketDrawer(42))          ← app/uiSlice
+     TicketDetailSheet: useAppSelector(s =&gt; s.ui.selectedTicketId)
+       → useTicketQuery(42)  (enabled: id !== null)  → getTicket(42) → GET /api/tickets/42
+<span class="tag be">BE</span> TicketsController.GetTicket → TicketService.GetTicketDetailAsync
+       · Include(Requester, Assignees→User, Comments→Author/Mentions, StatusEvents→ChangedBy)
+       · CalculatePausedDurationAsync(42) · GetSlaPolicyLookupAsync()
+       · MapToDetail(): Comments + StatusEvents → 시간순 Timeline 병합 → TicketDetailDto
+<span class="tag fe">FE</span> Sheet(shadcn, Radix Dialog 기반)에 StatusSection / AssigneeSection / CommentTimeline / CommentComposer 렌더링</code></pre>
+  <p>URL이 상태를 들고 있어서 새로고침하거나 링크를 공유해도 같은 티켓 드로어가 열린다(<b>React Router</b>).</p>
+
+  <h3 id="sc-status">상태 변경 / 핑퐁 사유 설정</h3>
+<pre><code><span class="tag fe">FE</span> StatusSection → useUpdateTicketStatusMutation(id).mutate({ status, pingPongReason, updatePingPongReason, reason })
+       → updateTicketStatus() → PATCH /api/tickets/{id}/status
+<span class="tag be">BE</span> TicketsController.UpdateStatus → TicketService.UpdateStatusAsync
+       · status == 현재 상태?  → "핑퐁 사유만 변경" 요청 (전이 검증 생략, From=To 이벤트)
+       · 아니면 AllowedTransitions 검증 (위반 시 400), Reopened면 Reason 필수
+       · 상태 전이 이벤트 1건 + (사유 변경 시) SLA 정지/재개 이벤트 1건을 <b>별도 행</b>으로 기록
+       · SaveChangesAsync 한 번 = 한 트랜잭션 → ServiceResult&lt;TicketDetailDto&gt;
+<span class="tag fe">FE</span> onSuccess → invalidateQueries(["tickets"]) → 목록과 상세가 모두 자동으로 다시 조회됨</code></pre>
+  <div class="note"><b><code>UpdatePingPongReason</code>(bool)는 왜 있나</b>: <code>PingPongReason: null</code> 하나만으로는 "사유를 지워라"와 "이번엔 건드리지 마라"를 구분할 수 없어서 플래그를 따로 둔다.</div>
+
+  <h3 id="sc-comment">댓글 · 내부 메모 · @멘션</h3>
+<pre><code><span class="tag fe">FE</span> CommentComposer
+       · 입력 중 "@이름" 패턴을 정규식으로 감지 → MOCK_USERS에서 후보 최대 5명 표시 → 선택 시 "@홍길동 "으로 치환
+       · 전송: extractMentionedUserIds(body) → { body, isInternal: mode==="internal", mentionedUserIds, authorId }
+       · useCreateCommentMutation(ticketId) → POST /api/tickets/{id}/comments
+<span class="tag be">BE</span> TicketService.AddCommentAsync
+       · 티켓·작성자 존재 확인, 멘션 대상 ID 유효성 검증
+       · TicketComment 저장 → (Id 확보 후) CommentMention 저장
+       · TODO: 멘션 대상에게 Teams 알림
+<span class="tag fe">FE</span> onSuccess → sonner toast + invalidateQueries(detail(id))만 → 타임라인 갱신</code></pre>
+
+  <h3 id="sc-saved">저장된 뷰 · 빠른 뷰 탭</h3>
+  <ul>
+    <li><b>빠른 뷰</b>(전체 / 내 담당 / 핑퐁 지연중 / SLA 초과): 서버 호출 없이 <code>applyQuickView</code> 리듀서가 필터를 프리셋으로 한꺼번에 바꾼다. 그러면 조회 조건이 바뀌어 목록이 자동으로 다시 조회된다.</li>
+    <li><b>저장된 뷰</b>: <code>useSavedViewsQuery(userId)</code> → <code>GET /api/saved-views?ownerUserId=</code> → <code>SavedViewsController</code> → <code>SavedViewService</code>. 선택하면 <code>FiltersJson</code>을 파싱해서 <code>applySavedView</code>로 적용한다. 저장은 <code>useCreateSavedViewMutation</code> → <code>POST /api/saved-views</code>.</li>
+    <li>서버는 <code>FiltersJson</code>의 내용을 해석하지 않는다. 프론트의 필터 구조가 바뀌어도 서버 코드는 고칠 필요가 없다.</li>
+  </ul>
+
+  <h3 id="sc-bulk">벌크 액션 (여러 행 선택 후 일괄 처리)</h3>
+  <ul>
+    <li>선택 상태는 <code>boardSlice.selectedIds</code>에 있다(TanStack Table의 rowSelection과 동기화).</li>
+    <li><code>BulkActionBar</code>는 전용 벌크 API가 없어서 <b>단건 API를 <code>Promise.allSettled</code>로 여러 번 호출</b>한다. 그다음 성공/실패 건수를 sonner 토스트로 알리고 <code>invalidateQueries</code>를 호출한다.</li>
+    <li>Reopened는 사유가 필수라서, 먼저 Dialog와 Textarea로 사유를 받은 뒤 호출한다.</li>
+  </ul>
+
+  <h3 id="sc-create">새 티켓 생성</h3>
+  <p><code>AppHeader</code>의 "새 티켓" 버튼 → <code>CreateTicketDialog</code>(shadcn Dialog) → <code>useCreateTicketMutation</code> → <code>POST /api/tickets</code> → <code>TicketService.CreateTicketAsync</code>(<code>GenerateTicketNumberAsync</code>로 번호 생성, 최초 상태 이벤트 기록) → 201 Created. 성공하면 목록 캐시를 무효화하고 방금 만든 티켓의 상세 드로어를 연다.</p>
+
+  <h3 id="sc-autoclose">자동 종료 배치 (HTTP 요청 없음)</h3>
+<pre><code><span class="tag be">BE</span> AutoCloseBackgroundService.ExecuteAsync(stoppingToken)    ← 앱 시작 시 IHostedService로 실행
+       loop:
+         RunOnceAsync(ct)
+           · IServiceScopeFactory.CreateScope() → 새 AppDbContext   (BackgroundService는 Singleton이라 직접 주입 불가)
+           · SlaPolicies 로드, Status==Resolved 티켓 로드
+           · ResolvedAt + AutoCloseDaysAfterResolved ≤ now 인 티켓 → Closed, ClosedAt 세팅, 상태 이벤트 기록
+           · 행위자(ChangedById) = 대표 담당자 → 첫 담당자 → 요청자   (시스템 계정이 없어서)
+           · SaveChangesAsync
+         Task.Delay(1시간, stoppingToken)</code></pre>
+
+  <!-- ================================================================ -->
+  <h2 id="state">7. 프론트 상태 관리 원칙</h2>
+  <div class="table-wrap"><table>
+    <tr><th>종류</th><th>어디에</th><th>예</th><th>이유</th></tr>
+    <tr><td><b>서버 상태</b></td><td>TanStack Query 캐시</td><td>티켓 목록, 티켓 상세, 저장된 뷰</td><td>캐시, 재조회, 로딩/에러 상태, 무효화를 라이브러리가 맡는다. Redux에 복사하면 두 곳의 데이터가 어긋난다.</td></tr>
+    <tr><td><b>UI 상태 (공유)</b></td><td>Redux (<code>board</code>, <code>ui</code> slice)</td><td>필터, 정렬, 그룹, 페이지, 선택된 행, 열린 드로어 id</td><td>툴바, 테이블, 벌크바, 탭처럼 여러 컴포넌트가 같이 읽고 쓴다.</td></tr>
+    <tr><td><b>UI 상태 (지역)</b></td><td><code>useState</code></td><td>댓글 입력값, 멘션 후보, 다이얼로그 열림</td><td>한 컴포넌트 안에서만 쓴다.</td></tr>
+    <tr><td><b>URL 상태</b></td><td>React Router</td><td><code>/tickets/:id</code></td><td>딥링크, 새로고침, 공유가 가능해야 한다.</td></tr>
+  </table></div>
+  <p><b>데이터를 바꾼 뒤의 갱신 규칙</b>: 모든 mutation은 성공하면 <code>invalidateQueries</code>를 호출한다. 티켓을 바꾸면 <code>["tickets"]</code> 전체(목록과 상세), 댓글을 달면 <code>detail(id)</code>만 무효화한다. 화면을 수동으로 갱신하는 코드는 없다.</p>
+  <p><b>계층 분리</b>: 컴포넌트 → 훅(<code>useTicketsQuery</code>) → 순수 함수(<code>listTickets</code>) → <code>apiFetch</code>. SignalR을 붙일 때는 훅 안의 <code>refetchInterval</code>을 "소켓 이벤트를 받으면 invalidate"로 바꾸기만 하면 된다.</p>
+
+  <!-- ================================================================ -->
+  <h2 id="modes">8. 실행 모드</h2>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>개발 (dev)</th><th>운영 (prod)</th></tr>
+    <tr><td>프로세스</td><td>2개: <code>dotnet run --launch-profile Development</code>(:5012) + <code>npm run dev</code>(:5173)</td><td>1개: Kestrel</td></tr>
+    <tr><td>접속 주소</td><td><code>http://localhost:5173</code></td><td>Kestrel 주소</td></tr>
+    <tr><td>프론트 서빙</td><td>Vite dev server (HMR)</td><td><code>wwwroot</code> 정적 파일 (<code>UseStaticFiles</code>)</td></tr>
+    <tr><td>/api 전달</td><td>Vite 프록시 → 5012</td><td>같은 origin</td></tr>
+    <tr><td>DB 마이그레이션/시드</td><td>앱 시작 시 자동 (<code>IsDevelopment()</code>)</td><td>실행하지 않음 (배포 파이프라인에서 별도 적용)</td></tr>
+    <tr><td>Swagger</td><td><code>/swagger</code></td><td>없음</td></tr>
+    <tr><td>빌드</td><td>—</td><td><code>dotnet publish -c Release</code> → MSBuild 타겟이 <code>npm install</code> + <code>npm run build</code>를 실행하고 <code>dist/**</code>를 publish 폴더의 <code>wwwroot/</code>로 복사</td></tr>
+    <tr><td>Node.js</td><td>필요</td><td><b>필요 없음</b> (빌드 머신에만 필요)</td></tr>
+  </table></div>
+  <p><b>Program.cs 파이프라인 순서</b>: <code>UseHttpsRedirection</code> → <code>UseDefaultFiles</code> → <code>UseStaticFiles</code> → <code>UseAuthorization</code> → <code>MapControllers</code> → <code>MapFallback("/api/{**path}", 404)</code> → <code>MapFallbackToFile("index.html")</code>. 404 가드가 없으면 존재하지 않는 API 경로에도 index.html(200)이 응답된다.</p>
+
+  <!-- ================================================================ -->
+  <h2 id="pitfalls">9. 자주 만나는 함정</h2>
+  <div class="warn"><b>"Development HTTPS" 프로파일로 API를 띄우면 /api가 실패한다</b><br>
+  <code>UseHttpsRedirection</code>이 Vite 프록시를 거쳐 들어온 요청을 https://localhost:7260으로 307 리다이렉트한다. 브라우저가 그 주소로 직접 가면서 자체 서명 인증서 문제로 실패한다. VS에서 실행할 때도 시작 프로파일을 반드시 "Development"로 맞출 것.</div>
+  <div class="warn"><b><code>TaskCanceledException: 'A task was canceled.'</code> (ToListAsync)</b><br>
+  클라이언트 연결이 끊겨 <code>RequestAborted</code>가 취소되면 EF 쿼리가 중단되면서 나는 예외다. 사용자가 아무것도 클릭하지 않아도 30초 폴링이나 창 포커스 때문에 요청은 계속 나간다. 그러다 페이지 새로고침이나 Vite 전체 리로드가 겹치면 요청이 끊긴다. 서버 종료 순간 <code>AutoCloseBackgroundService.RunOnceAsync</code>에서도 날 수 있다. 앱에는 해롭지 않고, VS 예외 설정에서 디버거가 멈추지 않게 끌 수 있다.</div>
+  <div class="warn"><b><code>appsettings.json</code>(base)에 LocalDB 연결 문자열이 들어 있다</b><br>
+  운영 환경에 배포할 때 반드시 운영 DB 연결 문자열로 교체해야 한다.</div>
+  <div class="warn"><b>사용자 목록은 mock이다</b><br>
+  <code>api/mockUsers.ts</code>의 6명(<code>CURRENT_USER_ID</code> 포함)이 하드코딩되어 있다. 실제 DB의 id와 다를 수 있다. 사용자 조회 API가 생기면 교체해야 한다.</div>
+  <div class="warn"><b>"누가 했는지"를 요청 바디로 받는다</b><br>
+  <code>ActorUserId</code>, <code>AuthorId</code>, <code>OwnerUserId</code> 등은 인증이 없어서 임시로 바디에서 받는다. Entra ID를 붙이면 <code>ClaimsPrincipal</code>에서 가져오도록 바꿔야 한다.</div>
+  <div class="note"><b>mock 모드</b>: <code>ClientApp/.env.local</code>에 <code>VITE_USE_MOCK_TICKETS=true</code>를 넣으면 API 없이 게시판 UI를 확인할 수 있다(<code>features/board/mockTickets.ts</code>).</div>
+
+  <!-- ================================================================ -->
+  <h2 id="todo">10. 아직 안 된 것 (TODO)</h2>
+  <div class="table-wrap"><table>
+    <tr><th>항목</th><th>현재</th><th>붙일 자리</th></tr>
+    <tr><td>Entra ID 인증</td><td>인증 없음</td><td><code>Program.cs</code> AddAuthentication, <code>User.EntraObjectId</code>, 각 DTO의 행위자 필드</td></tr>
+    <tr><td>SignalR 실시간</td><td>30초 폴링</td><td><code>Hubs/</code>, 프론트 <code>api/tickets.ts</code> 훅 내부</td></tr>
+    <tr><td>Teams 알림</td><td>없음</td><td><code>TicketService.AddCommentAsync</code>(멘션), 상태 변경</td></tr>
+    <tr><td>Excel/CSV/Power BI 내보내기</td><td><code>/api/tickets/export*</code>가 501 반환</td><td><code>TicketsController.ExportTickets</code> (ClosedXML 등)</td></tr>
+    <tr><td>첨부파일 (Azure Blob)</td><td>스키마만 있음</td><td><code>TicketAttachment</code></td></tr>
+    <tr><td>사용자 조회 API</td><td>프론트 mock</td><td>새 <code>UsersController</code> → <code>mockUsers.ts</code> 교체</td></tr>
+    <tr><td>백엔드 테스트</td><td>자리만 있음</td><td><code>tests/Itsm.Api.Tests</code> (상태 전이, <code>PairPauseEvents</code>가 1순위)</td></tr>
+  </table></div>
+</main>
+</div>
+</body>
+</html>

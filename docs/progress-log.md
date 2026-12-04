@@ -1,0 +1,253 @@
+# 진행 로그
+
+`docs/scaffold-request.md` 섹션 0의 규칙에 따라, 페이즈가 끝날 때마다 이 파일에 요약을 추가한다. 아래는 이 파일을 처음 만들면서 지금까지(Phase 1~3) 진행된 내용을 소급 정리한 것.
+
+---
+
+## 2026-08-31 — Phase 1~3 소급 정리 (progress-log.md 신설)
+
+### Phase 1 — 뼈대 준비 (완료)
+
+- `.claude/agents/`에 서브에이전트 4개 정의: `backend-architect`, `frontend-architect`, `build-integration`, `db-schema-reviewer`
+- 솔루션 구조 생성: `itsm.slnx` + `src/Itsm.Api`(webapi) + `tests/Itsm.Api.Tests`(xUnit) + `src/Itsm.Api/ClientApp`(Vite React TS 템플릿)
+- `CLAUDE.md` 초안 작성
+- 네이밍: 문서 예시(`ItsmRenewal`) 대신 기존 스캐폴드를 살려 `Itsm` 네이밍 유지(`Itsm.Api`, `Itsm.Api.Tests`)로 사용자 확인 하에 결정
+
+### Phase 2 — DB 스키마 (완료)
+
+- `Domain/`에 엔티티 생성: `Ticket`, `TicketAssignee`, `TicketComment`, `CommentMention`, `TicketStatusEvent`, `TicketAttachment`, `SlaPolicy`, `User` + `Enums.cs`(TicketType/Priority/Status/PingPongReason)
+- `AppDbContext` 구성, 초기 마이그레이션 `InitialCreate`(2026-08-13) 생성 및 적용 확인
+- `Data/SeedData.cs`로 개발용 시드 데이터(사용자·티켓 예시) 작성
+- DB는 SQL Server(LocalDB) 확정 — 별도 서버 설치 없이 로컬 개발 가능해서 선택. 프로덕션 연결 문자열은 미정
+- 설계 원칙 반영: SLA 정지 시간은 컬럼 캐싱 대신 `TicketStatusEvent`(`IsSlaPauseEvent=true`) 이벤트에서 매번 계산하는 방식으로 설계(캐시 갱신 버그 방지, 감사 로그 겸용, 정책 변경 시 소급 재계산 가능 — 이 규모에서 성능 문제 없음)
+- 댓글/상태로그 테이블 분리, N:M 담당자 + `IsPrimary` 유니크 필터 인덱스(`IX_TicketAssignee_OnePrimaryPerTicket`) 추가 — 대표 담당자 유일성을 DB 레벨에서 보호(문서에 없던 임의 추가)
+
+### Phase 3 — API (완료)
+
+- 컨트롤러: `TicketsController`, `SavedViewsController` / 서비스: `TicketService`, `SavedViewService`, `AutoCloseBackgroundService`(`IHostedService`)
+- 마이그레이션 추가: `AddSavedView`(2026-08-14) — 문서에 없던 `SavedView` 엔티티를 최소 형태(`Id, Name, OwnerUserId, FiltersJson, CreatedAt`)로 신설, 필터 조합은 파싱하지 않고 JSON 문자열째 저장
+- 상태 전이 규칙(`AllowedTransitions`) 구현 + `PingPongReason` 설정/해제 시 SLA 정지 이벤트 기록
+- 임의 결정 다수 (자세한 이유는 `CLAUDE.md`의 "결정 기록" 참고):
+  - `PATCH /api/tickets/{id}/status` 하나로 "상태 전이"와 "핑퐁 사유만 변경"을 모두 처리 (`UpdatePingPongReason` 플래그로 두 의도 구분)
+  - `Reopened` 전이 시 `ResolvedAt`/`ClosedAt` 리셋, `InProgress`를 벗어나는데 `PingPongReason`이 남아있으면 서버가 자동 해제
+  - 인증이 없어 `ActorUserId`/`AuthorId`/`CreatedByUserId`/`OwnerUserId`를 요청 바디로 직접 받음 (Entra ID 연동 시 `ClaimsPrincipal`로 교체 예정, TODO 주석 표시됨)
+  - 대표 담당자 삭제 시 남은 담당자 중 `AssignedAt`이 가장 이른 사람으로 자동 승격
+  - `IsOverdue` 계산식: `(기준시각 - CreatedAt) - CalculatePausedDuration`, 상태별로 기준 시각 다르게 적용
+  - 목록 조회: 필터→정렬→페이징까지는 SQL, `slaState=overdue` 필터/일부 정렬/그룹핑은 인메모리(페이지 단위 게시판이라 이 규모에서 문제 없음)
+  - 티켓 번호(`HD-`) 채번은 최댓값+1 방식, 동시성 락 없음 (트래픽 커지면 재검토)
+  - enum은 JSON 문자열로 직렬화(`JsonStringEnumConverter` 등록), 쿼리스트링 콤마 리스트는 컨트롤러에서 수동 파싱
+  - 자동종료 배치의 `ChangedById`는 "대표 담당자 → 첫 담당자 → 요청자" 순으로 대체(전용 시스템 계정 없음, TODO)
+- `export`(xlsx/csv), `export/powerbi`, Teams/SignalR/Blob 관련은 문서 범위 제외 그대로 스텁/미구현 상태 유지
+
+### 현재 상태 확인 (이번에 코드 훑어보며 재확인)
+
+- `src/Itsm.Api/ClientApp/src`는 아직 `npm create vite` 직후의 기본 템플릿 그대로 (`App.tsx`, `main.tsx`, `App.css`, `index.css`만 존재) — `features/board` 등 기능 폴더, shadcn/ui, TanStack Table/Query, Tailwind, Redux는 아직 `package.json`에도 설치 안 됨 → **Phase 4 미착수**
+- `Itsm.Api.csproj`는 `ClientApp\**`를 빌드에서 제외만 해뒀고 `npm install`/`npm run build` → `wwwroot` 복사 MSBuild Target은 아직 없음
+- `Program.cs`에는 `UseDefaultFiles()`/`UseStaticFiles()`/`MapFallbackToFile("index.html")` 없음 → **Phase 5 미착수**
+- `vite.config.ts`는 dev 프록시(`/api` → `localhost:5012`)까지만 구성됨
+
+### 다음에 이어갈 것
+
+- Phase 5: `.csproj` 빌드 타겟, `Program.cs` 정적 파일 서빙, `vite.config.ts` 프록시 최종 정리, `dotnet publish` 단일 산출물 검증
+
+---
+
+## 2026-08-31 — Phase 4: React 프론트엔드 (완료, `frontend-architect` 에이전트 위임)
+
+### 스택 설치/설정
+
+- Tailwind CSS v4(`@tailwindcss/vite` 플러그인, CSS-first `@theme` 설정 — v4에서는 `tailwind.config.ts` 자체가 필요 없음) + shadcn/ui(`npx shadcn add`로 `src/components/ui/`에 button/badge/dialog/sheet/dropdown-menu/select/checkbox/avatar/tabs/tooltip/input/label/textarea/sonner/separator 복사)
+- React Router(`react-router-dom`), TanStack Query(`@tanstack/react-query`), TanStack Table(`@tanstack/react-table` — 설치된 버전이 v9라 `useReactTable`/`getCoreRowModel()` 기반 문서 예시와 API가 다름, `tableFeatures()` 레지스트리 방식으로 맞춰 구현), Redux Toolkit + `react-redux`
+- `@/*` → `src/*` path alias (tsconfig + vite.config.ts)
+- `docs/design-tokens.md`의 색상을 `src/index.css`에 HSL 변수 + `@theme inline` 매핑으로 그대로 이식. 아바타 식별용 장식 팔레트가 문서에 없어서 "아바타 전용 팔레트" 섹션을 `design-tokens.md`에 추가(도메인 상태/우선순위 토큰과는 명시적으로 분리 — 장식용이라고 표기)
+
+### 만든 것
+
+- `api/`: `types.ts`(백엔드 DTO와 1:1 대응하는 타입), `client.ts`(fetch 래퍼 + `ApiError`), `tickets.ts`/`savedViews.ts`(함수 + TanStack Query 훅), `mockUsers.ts`
+- `app/`: Redux store — 서버 상태는 전부 TanStack Query가 갖고, Redux는 board UI 상태(필터/그룹/정렬/페이지/행선택/퀵뷰)와 "어느 티켓 드로어가 열려있는지"만 담당(`uiSlice.ts`)
+- `features/board/`: `BoardPage`, `BoardToolbar`(필터/Group by/Sort 드롭다운+검색), `BoardTable`(TanStack Table v9, 서버가 내려준 그룹 경계를 접이식 헤더로 렌더링), `BulkActionBar`(일괄 상태변경/담당자/내보내기 — 전용 벌크 엔드포인트가 없어 기존 단건 API를 `Promise.allSettled`로 반복 호출), `SavedViewTabs`(퀵뷰 탭 + `/api/saved-views` GET/POST), `boardSlice`, `mockTickets.ts`(백엔드 필터/정렬/그룹 로직을 그대로 미러링한 mock 데이터셋, dev 전용)
+- `features/ticket-detail/`: `TicketDetailSheet`(shadcn Sheet), `AssigneeSection`(다중 담당자 칩 + 추가/삭제), `StatusSection`(상태+핑퐁 사유 선택, `AllowedTransitions` 미러링, SLA 정지 안내, 해결 후 재오픈/종료 박스)
+- `features/comments/`: `CommentTimeline`(`TicketDetailDto.timeline` 렌더링), `CommentComposer`(공개/내부 토글 + `@멘션` 자동완성)
+- 게시판은 기본적으로 실제 `GET /api/tickets`(TanStack Query, 30초 폴링 — 추후 SignalR로 교체 용이하게)를 쓰고, mock 데이터는 `.env.local`의 `VITE_USE_MOCK_TICKETS=true`일 때만 켜지는 개발자 전용 스위치(기본 off)
+
+### 임의로 정한 것들과 이유
+
+- **TanStack Table v9 채택**: 설치 시점 최신 버전이 v9라 문서 예시(v8 API)와 다름 — `rowSelectionFeature`만 등록하고 정렬/필터/그룹핑은 TanStack 기능을 쓰지 않음(서버가 이미 필터/정렬/그룹핑을 하므로 — [[CLAUDE.md 목록 조회 페이징/그룹핑 순서]] 결정과 일관). 테이블은 컬럼 렌더링 + 행선택만 담당.
+- **mock 사용자 목록 하드코딩** (`api/mockUsers.ts`): `User` 목록 조회 API 자체가 없어서(문서 범위 밖) `Data/SeedData.cs`의 이름/부서를 참고해 6명을 하드코딩. 실제 DB id와는 다를 수 있어 표시/후보 목록 용도로만 사용, 실제 배정 id로 신뢰하지 말 것.
+- **저장된 뷰(SavedView) 구현**: scaffold 지시에서는 "여유 되면"이었는데 이번에 구현함 — 퀵뷰 탭(전체/내 담당/핑퐁 지연중/SLA 초과)은 클라이언트 전용, "+ 뷰 저장"은 실제 `POST /api/saved-views`로 필터 조합을 저장.
+- **내보내기 버튼**: 실제 501 스텁 엔드포인트를 그대로 호출하고, 서버가 내려주는 한글 안내 메시지를 토스트로 노출(가짜 다운로드 로직 없음).
+- **"새 티켓" 생성 폼 미구현**: 이번 페이즈의 필수 화면 3개(게시판/상세 드로어/벌크 액션)에 포함 안 돼서 버튼은 스텁 토스트만, `POST /api/tickets` 훅(`useCreateTicketMutation`)은 만들어뒀지만 폼 연결은 다음 페이즈로 미룸.
+- **벌크 "재오픈"**: `Reopened` 전이는 `Reason`이 필수인데 벌크 UI에 사유 입력을 안 만들어서, 서버에서 티켓별로 실패하면 성공/실패를 토스트로 부분 안내하는 정도로만 처리(전용 사유입력 UI는 추후 개선 여지로 남김).
+- **SLA 태그**: 계약상 `isSlaPaused`/`isOverdue` 불리언만 있고 "임박" 단계가 없어서, 완료/정지중/초과/여유 4단계로만 표시(목업도 "완료"와 "여유"에 같은 초록을 재사용하는 패턴이라 그대로 따름).
+
+### 검증
+
+- `npm run build`(`tsc -b && vite build`) — 통과, 에러 없음 (번들 567KB/gzip 176KB, "청크 500KB 초과" 경고만 있음 — 이번 페이즈에서 코드 스플리팅은 하지 않음). 내가 직접 재실행해서 재확인함.
+- `npm run lint`(oxlint) — 통과, shadcn 자동생성 파일(`components/ui/*.tsx`)의 사전 존재 경고 3건 외 없음.
+- `npm run dev` — `localhost:5173`에서 정상 기동, 커스텀 모듈 전부 컴파일 확인. 백엔드(`dotnet run`)를 같이 띄우진 않아서 실제 API 왕복까지는 검증 안 됨 — Phase 5 이후 dev 모드 통합 실행 시 확인 필요.
+
+### 다음 페이즈 진행 전 확인 필요 (에이전트가 남긴 질문, 판단 보류)
+
+- `.env.local`의 `VITE_USE_MOCK_TICKETS` mock 스위치를 `CLAUDE.md`에 문서화할지(현재는 `.env.example` 주석에만 있음)
+
+### 다음에 이어갈 것
+
+- Phase 5: `.csproj` 빌드 타겟, `Program.cs` 정적 파일 서빙, `vite.config.ts` 프록시 최종 정리, `dotnet publish` 단일 산출물 검증 — 이때 dev 모드에서 실제 백엔드와 React가 왕복하는지도 함께 확인
+
+---
+
+## 2026-08-31 — Phase 4 잔여 항목 마무리: 새 티켓 생성 폼 + 벌크 재오픈 사유 입력 (완료, `frontend-architect` 위임)
+
+Phase 4에서 미룬 두 항목을 이어서 구현.
+
+### 새 티켓 생성 폼
+
+- `features/board/CreateTicketDialog.tsx` 신규 — shadcn `Dialog`(상세 드로어의 `Sheet`와 패턴 구분). 필드: `title`, `description`, `requesterId`(`MOCK_USERS`에서 선택), `type`, `priority`. `createdByUserId`는 입력 UI 없이 생략(서버가 `RequesterId`로 대체하는 기존 동작에 의존).
+- `AppHeader.tsx`의 "새 티켓" 버튼(기존엔 스텁 토스트)을 이 다이얼로그로 교체.
+- `useCreateTicketMutation()` 그대로 사용, 성공 시 방금 만든 티켓의 상세 드로어를 자동으로 여는 쪽으로 결정(둘 다 무방하다고 지시했는데, 생성 직후 확인하는 흐름이 자연스럽다고 판단).
+- 실제 `POST /api/tickets` 왕복으로 `HD-1043` 생성 확인.
+
+### 벌크 재오픈 사유 입력
+
+- `BulkActionBar.tsx` — "상태 일괄 변경" 드롭다운에서 `Reopened` 선택 시 바로 API 호출하는 대신, `Dialog` + `Textarea`로 사유를 받는 확인 모달을 추가(드롭다운 인라인 입력보다, 벌크 작업이라 명시적 확인 단계를 두는 게 안전하다고 판단). 사유가 비어있으면 확인 버튼 비활성화.
+- `handleBulkStatus`에 `reason?: string` 파라미터를 추가해서 `Reopened` 선택 시 입력된 사유를 `PATCH .../status` 요청에 포함하도록 수정. 나머지 상태는 기존처럼 사유 없이 즉시 호출.
+- 실제 API로 확인: 사유 없이 `Reopened` 요청 → `400 "Reopened로 전이하려면 Reason이 필수입니다."`, 사유 포함 시 `200` + `TicketStatusEvent.Reason`에 그대로 기록됨.
+
+### 검증
+
+- `npm run build` — 통과(번들 574KB/gzip 177KB, 코드 스플리팅 경고는 기존과 동일 수준). 내가 직접 재실행해서 재확인함.
+- `npm run lint` — 이번에 건드린 파일에는 경고 없음(기존 shadcn 소스의 사전 경고 3건은 무관).
+- curl로 `POST /api/tickets`, `PATCH /api/tickets/{id}/status`(사유 없음/있음 둘 다) 실제 API 왕복 확인.
+
+이걸로 Phase 4에서 남겨뒀던 미완성 항목 2개(새 티켓 생성 폼, 벌크 재오픈 사유 입력)는 모두 처리됨. 남은 확인 필요 항목은 `.env.local` mock 스위치 문서화 여부뿐.
+
+### 다음에 이어갈 것
+
+- Phase 5: `.csproj` 빌드 타겟, `Program.cs` 정적 파일 서빙, `vite.config.ts` 프록시 최종 정리, `dotnet publish` 단일 산출물 검증
+
+---
+
+## 2026-08-31 — Phase 5: 빌드 연동 (완료, `build-integration` 위임)
+
+마지막 페이즈. 요청대로 이번 항목은 다른 항목보다 자세히 남긴다 — MSBuild/`Program.cs`의 실제 동작 원리와, 나중에 다른 사람이 "왜 이렇게 짰는지"를 이 로그만 보고 이해할 수 있게.
+
+### 목표
+
+프로덕션 배포 시 Kestrel 프로세스 하나만 뜨도록: `dotnet publish -c Release` 한 번으로 `ClientApp`을 빌드해서 API 바이너리와 같은 출력 폴더의 `wwwroot`에 넣고, `Program.cs`가 그걸 정적 파일로 서빙 + SPA 라우팅 폴백까지 처리하게 만드는 것. 동시에 **개발 모드(`dotnet run`/`dotnet build`)는 절대 느려지면 안 된다** — 이게 이번 작업에서 가장 신경 쓴 제약이었다.
+
+### `Itsm.Api.csproj`에 추가한 것 — publish 전용 MSBuild 타겟
+
+기존에 있던, `ClientApp\**`을 `Compile`/`Content`/`EmbeddedResource`/`None`에서 `Remove`하는 `ItemGroup`(Phase 1부터 있던 것 — node_modules가 일반 MSBuild 아이템으로 잡혀서 빌드가 느려지는 걸 막는 용도)은 그대로 두고, 그 아래에 새 `PropertyGroup` + `Target`을 추가했다:
+
+```xml
+<PropertyGroup>
+  <SpaRoot>ClientApp\</SpaRoot>
+  <SpaDistDir>$(SpaRoot)dist\</SpaDistDir>
+</PropertyGroup>
+
+<Target Name="NpmInstallAndBuildSpaForPublish" AfterTargets="ComputeFilesToPublish" Condition="'$(Configuration)' == 'Release'">
+  <Message Importance="high" Text="[Itsm.Api] ClientApp(Vite) 프로덕션 빌드 시작: npm install &amp;&amp; npm run build" />
+
+  <Exec Command="npm install" WorkingDirectory="$(SpaRoot)" />
+  <Exec Command="npm run build" WorkingDirectory="$(SpaRoot)" />
+
+  <ItemGroup>
+    <SpaDistFiles Include="$(SpaDistDir)**" />
+    <ResolvedFileToPublish Include="@(SpaDistFiles->'%(FullPath)')" Exclude="@(ResolvedFileToPublish)">
+      <RelativePath>wwwroot\%(RecursiveDir)%(Filename)%(Extension)</RelativePath>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </ResolvedFileToPublish>
+  </ItemGroup>
+</Target>
+```
+
+**왜 `AfterTargets="Build"`나 `BeforeTargets="Publish"`가 아니라 `AfterTargets="ComputeFilesToPublish"`인가**: `ComputeFilesToPublish`는 `Microsoft.NET.Publish.targets`에 정의된 타겟으로, `dotnet publish`(또는 `dotnet build -t:Publish`)가 도는 Publish 파이프라인 **내부에서만** 호출된다 — 평범한 `dotnet build`나 `dotnet run`(Debug든 Release든)에서는 이 타겟이 존재 자체를 안 한다. 그래서 여기에 걸어두면 "npm install/build가 `dotnet run` 할 때마다 매번 도는" 문제가 구조적으로 발생할 수 없다. `BeforeTargets="Publish"`도 비슷하게 동작하긴 하지만, `ComputeFilesToPublish` 직후는 "publish될 파일 목록이 이미 계산된 다음" 시점이라 여기서 만든 `ResolvedFileToPublish` 아이템을 그 목록에 얹기에 더 정확한 지점이다. 과거 ASP.NET Core SPA 템플릿(webpack 기반 React/Angular 템플릿)이 쓰던 표준 패턴을 그대로 따른 것.
+
+`Condition="'$(Configuration)'=='Release'"`는 `-c Debug`로 실수로 publish하는 경우까지 막기 위한 이중 안전장치로 추가로 걸어둔 것(AfterTargets만으로도 이미 "publish할 때만" 실행되긴 하지만).
+
+**파일이 실제로 어디로 가는가**: `npm run build`(`tsc -b && vite build`)가 끝나면 `ClientApp/dist/**`를 `ResolvedFileToPublish` 아이템에 직접 추가하고, `RelativePath`를 `wwwroot\%(RecursiveDir)%(Filename)%(Extension)`로 지정한다. 이 방식은 **프로젝트 소스 트리의 실제 `src/Itsm.Api/wwwroot` 폴더에는 아무것도 쓰지 않는다** — `dotnet publish -o <출력폴더>`를 실행했을 때 그 `<출력폴더>\wwwroot\`에만 나타난다. 즉 소스 트리는 빌드 산출물로 더럽혀지지 않고, publish 결과물 폴더에서만 API dll과 wwwroot가 나란히 존재하게 된다.
+
+### `Program.cs`에 추가한 것 — 정적 파일 서빙 + SPA 폴백
+
+`UseHttpsRedirection()` 다음, `UseAuthorization()` 이전에:
+
+```csharp
+app.UseDefaultFiles();
+app.UseStaticFiles();
+```
+
+`UseDefaultFiles`가 `UseStaticFiles`보다 반드시 먼저 와야 한다 — 전자가 "/" 같은 요청을 "index.html을 찾아라"로 내부적으로 재작성(rewrite)한 다음, 후자가 그 경로의 실제 파일을 서빙하는 구조이기 때문. dev 모드에서는 `wwwroot`가 비어있어도 상관없다 — 이 두 미들웨어는 파일이 없으면 그냥 다음 미들웨어로 넘어갈 뿐이고, dev 모드에서는 어차피 Vite 자체 서버(`localhost:5173`)를 따로 띄워서 그쪽으로 접속하니까 이 경로 자체를 안 탄다.
+
+`MapControllers()` 다음에는 폴백을 **두 줄**로 나눠서 등록했다:
+
+```csharp
+app.MapFallback("/api/{**path}", () => Results.NotFound());
+app.MapFallbackToFile("index.html");
+```
+
+**왜 한 줄이 아니라 두 줄인가 (문서에 없어서 이번에 판단한 것)**: `MapFallbackToFile("index.html")`이 내부적으로 쓰는 기본 라우트 패턴(`{*path:nonfile}`)은 경로가 `/api`로 시작하는지 아닌지를 구분하지 않는다. 그래서 이 한 줄만 등록하면, 존재하지 않는 API 경로(예: `/api/does-not-exist`)에 대한 요청도 그대로 `index.html`을 200으로 반환해버리는 흔한 실수가 생긴다(SPA 폴백이 API 404를 잡아먹는 문제). 이걸 막으려고 `/api/{**path}`라는, `"api"`라는 리터럴 세그먼트를 포함해서 더 구체적인 패턴의 fallback을 **먼저** 등록해뒀다. 두 fallback 모두 라우팅 우선순위상 "fallback 엔드포인트"라는 낮은 그룹에 속하지만, 같은 그룹 안에서는 ASP.NET Core 라우팅이 리터럴 세그먼트가 있는(더 구체적인) 템플릿을 와일드카드보다 먼저 매칭시키기 때문에, `/api/foo` 요청은 첫 번째 줄이 잡아서 404를 주고, 그 외 나머지 경로(`/board/123` 같은 React Router 클라이언트 라우트)는 두 번째 줄이 잡아서 `index.html`을 준다. 실제 HTTP 요청으로 두 경우 모두 검증됨(아래 참고).
+
+### `vite.config.ts` — 수정 없음
+
+dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구성돼 있었고 요구사항을 그대로 충족해서 손대지 않았다. 프로덕션에서는 같은 origin에서 서빙되니 이 프록시 설정 자체가 무의미해진다는 주석도 이미 있었다.
+
+### 검증 — dev 모드
+
+- `dotnet build -c Debug`, `dotnet build -c Release` 둘 다 실행 — 두 경우 모두 로그에 npm/vite 관련 출력이 전혀 없었음(순수 `csc`/EF 관련 메시지만). 즉 **publish가 아닌 한 npm이 절대 안 돈다**는 걸 실제로 확인함(내가 직접 `dotnet build itsm.slnx -c Release`로도 재확인 — 경고 0개, 오류 0개, 4.33초).
+- `dotnet run --launch-profile Development`(API, 5012)와 `npm run dev`(Vite, 5173)를 각각 띄워서:
+  - `curl http://localhost:5173/` → 200, 응답 HTML에 `@vite/client` 스크립트 포함(HMR 정상).
+  - `curl http://localhost:5173/api/tickets` → 200, 실제 시드 티켓 JSON 반환. 같은 요청을 5012에 직접 보낸 응답과 바디가 동일 — 프록시가 실제로 포워딩됨을 확인.
+- 검증 후 두 프로세스 모두 종료, 포트 해제 확인.
+
+### 검증 — prod 모드
+
+- `dotnet publish -c Release -o <임시폴더>` 실행 → 로그에 `[Itsm.Api] ClientApp(Vite) 프로덕션 빌드 시작...` 메시지가 뜬 뒤 `npm install`(445 packages) → `tsc -b && vite build` 순으로 실제로 실행됨.
+- 출력 폴더에 `Itsm.Api.dll`/`Itsm.Api.exe`와 `wwwroot/index.html`, `wwwroot/assets/index-*.js`(574KB), `wwwroot/assets/index-*.css`(62KB), `wwwroot/favicon.svg`가 **같은 폴더**에 함께 존재함을 확인.
+- `ASPNETCORE_ENVIRONMENT=Production ./Itsm.Api.exe --urls=http://localhost:5000`로 직접 실행 후:
+  - `GET /` → **200**, React `index.html` 반환.
+  - `GET /board/some-fake-route`(존재하지 않는 SPA 라우트) → **200**, `index.html` 반환 → 딥링크/새로고침 시 SPA 라우팅 정상 유지됨을 확인.
+  - `GET /api/does-not-exist` → **404** → SPA 폴백에 API 404가 잡아먹히지 않음을 확인(위 두 줄 폴백 설계가 의도대로 동작).
+  - `GET /api/tickets` → **200**, 실제 DB(LocalDB, 시드 데이터 포함) 조회 결과 정상 반환.
+- 검증 후 프로세스 종료, 포트 해제 확인, 임시 publish 출력 폴더도 삭제함(소스 트리에 남기지 않음).
+
+### 검증 중 발견한 것 — `CLAUDE.md` 결정 기록 정정 필요
+
+`CLAUDE.md`의 "결정 기록"에는 "프로덕션 연결 문자열은 아직 미정(`appsettings.json` base는 비워둠)"이라고 적혀 있었는데, 실제로 확인해보니 **`src/Itsm.Api/appsettings.json`(base)에 이미 LocalDB 연결 문자열이 채워져 있었다**(`Server=(localdb)\MSSQLLocalDB;Database=ItsmDb;...`). 언제 어떤 페이즈에서 채워졌는지는 로그에 안 남아있어 불명 — Phase 2~3 어느 시점에 실수로 base에 쓴 것으로 추정. 그 덕분에 이번 prod 모드 검증에서 `/api/tickets`가 500이 아니라 200으로 정상 응답했다(원래는 LocalDB 연결 문자열이 프로덕션 서버에 그대로 남아있으면 안 되니, 실제 배포 환경이 정해지면 반드시 교체해야 한다 — 지금은 로컬 검증에 오히려 도움이 됐을 뿐). `CLAUDE.md`의 해당 문장을 이 사실에 맞게 고쳐뒀다.
+
+### 임의로 정한 것 요약
+
+- `AfterTargets="ComputeFilesToPublish"` + `Configuration=='Release'` 조건 (위에서 자세히 설명)
+- SPA 폴백을 `/api/{**path}` 404 가드 + `MapFallbackToFile("index.html")` 두 줄로 분리 (위에서 자세히 설명)
+
+### Phase 1~5 전체 마무리
+
+이걸로 scaffold-request.md의 Phase 1~5가 전부 완료됨. 남은 확인 필요 항목은 `.env.local`의 `VITE_USE_MOCK_TICKETS` mock 스위치를 `CLAUDE.md`에 정식 문서화할지뿐 — 그 외에는 문서 범위 외로 명시된 것들(Entra ID 인증, SignalR, Teams/Power BI 실연동, Blob Storage, 코드 스플리팅 등)만 TODO로 남아있음.
+
+---
+
+## 2026-09-21 — 티켓 상세 페이지 라우트 추가 (완료)
+
+### 목표
+
+게시판 위에 Sheet로 뜨는 티켓 상세를 `/tickets/:id` URL로 딥링크 가능하게 만듦(`App.tsx`에 Phase 4 때부터 "이후 티켓 상세 전용 URL을 추가할 수 있게 미리 구성해둔다"는 주석으로 예고돼 있던 항목).
+
+### 변경 내용
+
+- `App.tsx`: `/tickets/:id` 라우트 추가, 같은 `BoardPage`를 렌더링(상세는 게시판 위에 뜨는 Sheet 구조라서 별도 페이지로 분리하지 않음).
+- `features/board/BoardPage.tsx`: `useParams`로 URL의 `id`를 읽어 `openTicketDrawer`를 dispatch → 딥링크로 바로 들어오거나 새로고침해도 해당 Sheet가 열리도록 URL → Redux 동기화. 행 클릭 시 기존 `dispatch(openTicketDrawer(id))` 대신 `navigate(/tickets/${id})`로 변경.
+- `features/ticket-detail/TicketDetailSheet.tsx`: Sheet를 닫을 때 `closeTicketDrawer` dispatch와 함께 `navigate("/")`로 URL도 되돌림. "연관 티켓" 열기 버튼도 `dispatch(openTicketDrawer(...))` 대신 `navigate`로 바꿔 URL과 Redux 상태가 항상 일치하도록 함.
+
+### 임의로 정한 것과 이유
+
+- 티켓 상세를 별도의 풀페이지 라우트로 만들지 않고, 기존 Sheet(오버레이) 구조를 그대로 유지한 채 URL만 동기화하는 방식을 선택함 — 이미 구현되어 있는 Sheet UI/UX를 바꾸지 않으면서 딥링크만 추가하는 게 가장 작은 변경이라고 판단.
+
+### 검증
+
+- `npx tsc -b --noEmit` 통과.
+- `npx oxlint`(변경된 3개 파일 대상) 통과.
+- dev 서버(`localhost:5173`)에 curl로 `/`, `/tickets/123` 둘 다 200 응답 확인(Vite SPA fallback 정상 동작).
+- 브라우저에서의 실제 클릭 → URL 변경 → 새로고침 유지 → 닫기 시 URL 복귀 동작은, 이번 세션에는 브라우저 자동화 도구가 연결되지 않아 사용자에게 수동 확인을 요청함(아직 결과 회신 없음).
+
+### 다음에 이어갈 것
+
+- (기존과 동일) Entra ID 인증, SignalR 실시간 업데이트, Teams/Power BI 실연동, Blob Storage 실업로드, `export`/`export/powerbi` 실구현, 코드 스플리팅 등은 여전히 문서 범위 외 TODO로 남아있음.

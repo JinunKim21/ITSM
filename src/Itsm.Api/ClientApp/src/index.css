@@ -1,0 +1,120 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * 색상/타이포 토큰: docs/design-tokens.md 그대로.
+ * 이 문서에 없는 색을 여기서 임의로 추가하지 말 것 — 필요하면 문서에 먼저 추가하고 코드에 반영.
+ * 다크모드는 범위 밖(화이트 테마 확정)이라 .dark 값 블록은 만들지 않는다.
+ * dark: variant는 클래스 기반(.dark)으로 묶어서, .dark 클래스를 절대 붙이지 않는 이상
+ * shadcn 컴포넌트 소스에 남아있는 dark: 유틸리티가 트리거되지 않게 한다.
+ */
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* ---- shadcn/ui 표준 토큰 ---- */
+  --background: 210 33% 98%;        /* #F7F9FB */
+  --foreground: 213 27% 13%;        /* #1A2430 */
+
+  --card: 0 0% 100%;                /* #FFFFFF */
+  --card-foreground: 213 27% 13%;   /* #1A2430 */
+
+  --popover: 0 0% 100%;             /* #FFFFFF */
+  --popover-foreground: 213 27% 13%;/* #1A2430 */
+
+  --primary: 175 82% 32%;           /* #0F9E92 — 브랜드/진행중 상태 컬러 */
+  --primary-foreground: 0 0% 100%;  /* #FFFFFF */
+
+  --secondary: 216 33% 95%;         /* #EEF1F6 */
+  --secondary-foreground: 213 27% 13%;
+
+  --muted: 216 27% 94%;             /* #E9EDF3 */
+  --muted-foreground: 209 17% 42%;  /* #5B6B7C */
+
+  --accent: 216 33% 95%;            /* #EEF1F6 */
+  --accent-foreground: 213 27% 13%;
+
+  --destructive: 0 74% 51%;         /* #DC2626 */
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 214 24% 90%;            /* #D7DEE7 */
+  --input: 214 24% 90%;             /* #D7DEE7 */
+  --ring: 175 82% 32%;              /* #0F9E92 — 포커스 링, primary와 동일 */
+
+  --radius: 0.625rem;               /* 10px, 목업의 --radius와 동일 */
+
+  /* ---- 상태별 컬러 (Ticket.Status) ---- */
+  --status-received: 215 12% 42%;     /* #64748B 접수됨 */
+  --status-triage: 230 91% 68%;       /* #5B7CFA 확인중 */
+  --status-progress: 175 82% 32%;     /* #0F9E92 처리중 (primary와 동일) */
+  --status-resolved: 142 71% 35%;     /* #16A34A 해결됨 */
+  --status-reopened: 0 74% 51%;       /* #DC2626 재오픈 */
+  --status-closed: 215 16% 65%;       /* #94A3B4 종료 */
+
+  /* ---- 핑퐁 지연 / SLA 정지 ---- */
+  --status-pingpong: 32 95% 44%;      /* #D97706 (SLA 일시정지 표시 전용) */
+
+  /* ---- 우선순위 / 알림 ---- */
+  --priority-urgent: 0 74% 51%;       /* #DC2626 — destructive와 동일 */
+  --priority-normal: 217 91% 53%;     /* #2563EB info */
+}
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* ---- 상태/우선순위 커스텀 토큰 (bg-status-*, text-status-*, bg-priority-* 등으로 사용) ---- */
+  --color-status-received: hsl(var(--status-received));
+  --color-status-triage: hsl(var(--status-triage));
+  --color-status-progress: hsl(var(--status-progress));
+  --color-status-resolved: hsl(var(--status-resolved));
+  --color-status-reopened: hsl(var(--status-reopened));
+  --color-status-closed: hsl(var(--status-closed));
+  --color-status-pingpong: hsl(var(--status-pingpong));
+
+  --color-priority-urgent: hsl(var(--priority-urgent));
+  --color-priority-normal: hsl(var(--priority-normal));
+
+  /* ---- 타이포그래피 (design-tokens.md 4절) ---- */
+  --font-display: "Space Grotesk", sans-serif;
+  --font-sans: "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+}

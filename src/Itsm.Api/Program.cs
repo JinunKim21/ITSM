@@ -1,0 +1,76 @@
+using System.Text.Json.Serialization;
+using Itsm.Api.Data;
+using Itsm.Api.Services;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Add services to the container.
+
+builder.Services.AddControllers()
+    // enum을 숫자가 아닌 문자열("InProgress" 등)로 주고받기 위함 — 쿼리스트링 파싱(TicketsController)과
+    // 요청/응답 바디 직렬화 방식을 일치시킨다.
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+builder.Services.AddOpenApi();
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+builder.Services.AddScoped<ITicketService, TicketService>();
+builder.Services.AddScoped<ISavedViewService, SavedViewService>();
+
+// Resolved -> Closed 자동 종료 배치 (Phase 3). 실제 배포 시 Hangfire/Quartz.NET 도입 고려 — CLAUDE.md 참고.
+builder.Services.AddHostedService<AutoCloseBackgroundService>();
+
+// TODO(범위 밖): Entra ID 인증(AddAuthentication/AddJwtBearer 등)은 이번 스캐폴딩에서 구성하지 않는다.
+// TODO(범위 밖): SignalR(Hubs/) 실시간 업데이트는 Hub 폴더만 준비되어 있고 등록/구현은 비워둔다.
+// TODO(범위 밖): Teams/Power BI 실제 연동, Azure Blob Storage 업로드용 서비스 등록도 비워둔다.
+
+var app = builder.Build();
+
+// Configure the HTTP request pipeline.
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+    app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "Itsm.Api v1"));
+
+    // 개발 환경에서만: 마이그레이션 적용 + 시드 데이터 삽입.
+    // 프로덕션에서는 실행하지 않는다 (마이그레이션은 배포 파이프라인에서 별도 적용).
+    using (var scope = app.Services.CreateScope())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await SeedData.EnsureSeededAsync(db);
+    }
+}
+
+app.UseHttpsRedirection();
+
+// Phase 5: SPA(React/Vite) 정적 파일 서빙. wwwroot 아래에 index.html + 해시된 JS/CSS 번들이 있다고 가정한다
+// (dev 모드에서는 wwwroot가 비어 있어도 무방 — 이 두 미들웨어는 파일이 없으면 그냥 다음 미들웨어로 넘어간다.
+// dev 모드에서는 Vite 자체 서버(localhost:5173)를 따로 띄우고 vite.config.ts의 /api 프록시로 이 API와 통신한다).
+// UseDefaultFiles가 "/" 요청에 대해 index.html을 기본 문서로 찾도록 하고, 그 뒤의 UseStaticFiles가
+// 실제 정적 파일(js/css/이미지 등)을 서빙한다. 순서상 UseDefaultFiles는 반드시 UseStaticFiles보다 먼저 와야
+// 한다(내부적으로 기본 문서를 찾아 요청 경로를 다시 쓴 뒤, 그 다음 정적 파일 미들웨어가 실제로 응답한다).
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+app.UseAuthorization();
+
+app.MapControllers();
+
+// /api 이하로 들어왔지만 어떤 컨트롤러 액션과도 매칭되지 않는 요청(예: /api/does-not-exist)은
+// "존재하지 않는 API 엔드포인트"이지 SPA 클라이언트 사이드 라우트가 아니다. 아래 MapFallbackToFile이 쓰는
+// 기본 패턴("{*path:nonfile}")은 경로 prefix를 구분하지 않기 때문에, 이 가드가 없으면 /api/does-not-exist
+// 요청도 그대로 index.html(200)을 반환해버린다(SPA 폴백에 API 404가 잡아먹히는 흔한 실수).
+// 그래서 "/api/{**path}" 라는 더 구체적인(리터럴 세그먼트 "api"를 포함하는) 패턴의 fallback을 먼저 등록해
+// 명시적으로 404를 반환하게 한다 — 같은 fallback 우선순위 안에서는 라우팅이 더 구체적인 템플릿을
+// 와일드카드보다 우선 매칭하므로, 아래의 범용 MapFallbackToFile보다 이 라우트가 먼저 선택된다.
+app.MapFallback("/api/{**path}", () => Results.NotFound());
+
+// 그 외 나머지 GET 요청(= React Router가 처리할 클라이언트 사이드 라우트, 예: /board/123)은
+// index.html로 폴백시켜서 브라우저 새로고침/딥링크로 들어와도 SPA가 라우팅을 이어받을 수 있게 한다.
+app.MapFallbackToFile("index.html");
+
+app.Run();

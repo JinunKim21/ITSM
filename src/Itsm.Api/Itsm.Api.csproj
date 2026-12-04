@@ -1,0 +1,70 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="ClientApp\**" />
+    <Content Remove="ClientApp\**" />
+    <EmbeddedResource Remove="ClientApp\**" />
+    <None Remove="ClientApp\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.10" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.11">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.11" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.2.3" />
+    <!-- Swashbuckle.AspNetCore.SwaggerUI가 끌어오는 Microsoft.OpenApi 2.0.0에 알려진 취약점(GHSA-v5pm-xwqc-g5wc, 2.7.4 이하 영향)이 있어 패치된 2.x 버전으로 고정 -->
+    <PackageReference Include="Microsoft.OpenApi" Version="2.12.0" />
+  </ItemGroup>
+
+  <!-- ===================== Phase 5: ClientApp(Vite) 프로덕션 빌드 통합 ===================== -->
+  <PropertyGroup>
+    <SpaRoot>ClientApp\</SpaRoot>
+    <SpaDistDir>$(SpaRoot)dist\</SpaDistDir>
+  </PropertyGroup>
+
+  <!--
+    dotnet publish 시점에만 ClientApp(Vite)을 빌드해서 publish 출력 폴더의 wwwroot 아래로 넣는 타겟.
+
+    - AfterTargets="ComputeFilesToPublish" 를 쓰는 이유: ComputeFilesToPublish는 `dotnet publish`(또는
+      `dotnet build -t:Publish`)가 실행하는 Publish 파이프라인 내부에서만 호출되는 타겟이고, 평범한
+      `dotnet build`/`dotnet run`(Debug든 Release든)에서는 절대 호출되지 않는다. 그래서 이 타겟을
+      AfterTargets로 걸어두면 "npm install/npm run build가 dotnet run/dotnet build 때마다 매번 도는" 문제가
+      원천적으로 발생하지 않는다 — BeforeTargets="Build" 같은 훅과 달리 publish 파이프라인에만 물려 있기 때문.
+    - Condition="'$(Configuration)'=='Release'" 를 추가로 둔 이유: 위 AfterTargets만으로도 이미
+      "publish할 때만" 실행되지만, 혹시 `-c Debug`로 publish하는 실수가 있어도 프론트 프로덕션 빌드가
+      Debug 구성으로 나가는 걸 막기 위한 이중 안전장치.
+    - npm install/npm run build 실행 후 dist 산출물을 `ResolvedFileToPublish`에 직접 추가해서
+      publish 출력 폴더의 wwwroot\ 하위로 복사되게 한다. 이 방식은 과거 ASP.NET Core SPA 템플릿
+      (webpack 기반 React/Angular 템플릿)이 쓰던 표준 패턴을 그대로 따른 것 — 프로젝트 소스 트리의
+      실제 wwwroot 폴더에는 아무것도 쓰지 않고(빌드 산출물로 소스 트리를 더럽히지 않음), publish 결과물
+      폴더에만 나타난다. `dotnet publish -o <out>` 실행 후 <out>\wwwroot\index.html 형태로 확인 가능.
+    - Compile/Content/EmbeddedResource/None에서 ClientApp\** 를 Remove 해둔 것(파일 상단 ItemGroup)은
+      MSBuild가 node_modules 등을 일반 프로젝트 아이템으로 잡아 빌드가 느려지는 걸 막기 위한 것이고,
+      여기서 추가하는 ResolvedFileToPublish는 별개의 아이템 타입이라 그 Remove와 충돌하지 않는다.
+  -->
+  <Target Name="NpmInstallAndBuildSpaForPublish" AfterTargets="ComputeFilesToPublish" Condition="'$(Configuration)' == 'Release'">
+    <Message Importance="high" Text="[Itsm.Api] ClientApp(Vite) 프로덕션 빌드 시작: npm install &amp;&amp; npm run build" />
+
+    <Exec Command="npm install" WorkingDirectory="$(SpaRoot)" />
+    <Exec Command="npm run build" WorkingDirectory="$(SpaRoot)" />
+
+    <ItemGroup>
+      <SpaDistFiles Include="$(SpaDistDir)**" />
+      <ResolvedFileToPublish Include="@(SpaDistFiles->'%(FullPath)')" Exclude="@(ResolvedFileToPublish)">
+        <RelativePath>wwwroot\%(RecursiveDir)%(Filename)%(Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+  <!-- =================================================================================== -->
+
+</Project>

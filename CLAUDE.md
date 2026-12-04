@@ -1,0 +1,194 @@
+# ITSM Renewal
+
+사내 IT 헬프데스크(ITSM) 웹 애플리케이션 리뉴얼. 실사용자(IT팀 상담원) 약 100명, 요청자는 전사 직원.
+
+**핵심 요구사항**
+- 게시판형 티켓 목록 (필터 / Group by / Sort)
+- Excel, CSV, Power BI로 내보내기
+- Teams 알림 연동
+- 티켓당 다중 담당자 지정
+- 공개 댓글 / 내부 메모 구분 + @멘션
+- Resolved 이후 자동종료(D-3) / 재오픈 로직
+- 핑퐁 상태 처리: 처리중 상태에서 "사용자 답변 대기" 등 지연 사유가 걸리면 SLA 타이머가 자동 정지, 사유 해소 시 재개
+
+전체 요구사항/설계 스펙의 원본은 `docs/scaffold-request.md`. 프론트 색상 토큰은 `docs/design-tokens.md`. 화면 레이아웃 참고용 목업은 `docs/itsm_renewal_mockup.html` (CSS는 그대로 가져오지 않고 shadcn/ui + design-tokens 기준으로 이식).
+
+> 스캐폴딩은 `docs/scaffold-request.md`의 페이즈 단위(Phase 1~5)로 진행했고, Phase 1~5 모두 완료됨(2026-08-31). 이 파일은 각 페이즈가 끝날 때마다 갱신했고, 각 페이즈의 상세 진행 내역/검증 결과는 `docs/progress-log.md` 참고. 이후 작업은 이 파일 최신 상태를 기준으로 이어가면 된다.
+
+## 폴더 구조
+
+```
+itsm/
+├── itsm.slnx
+├── CLAUDE.md
+├── docs/
+│   ├── scaffold-request.md
+│   ├── design-tokens.md
+│   └── itsm_renewal_mockup.html
+├── .claude/
+│   └── agents/            ← 서브에이전트 정의 (아래 참고)
+├── src/
+│   └── Itsm.Api/
+│       ├── Controllers/     (Phase 3: TicketsController, SavedViewsController)
+│       ├── Hubs/           ← SignalR (Phase 1: 폴더만, 구현은 TODO)
+│       ├── Services/        (Phase 3: TicketService, SavedViewService, AutoCloseBackgroundService)
+│       ├── Data/
+│       │   ├── AppDbContext.cs      (Phase 2에서 생성, Phase 3에서 SavedView 추가)
+│       │   └── Migrations/
+│       ├── Domain/         ← 엔티티, enum (Phase 3에서 SavedView 추가)
+│       ├── Contracts/       ← DTO (Phase 3에서 구현)
+│       ├── ClientApp/       ← React + TS + Vite (Phase 4 구현 완료)
+│       │   ├── src/
+│       │   │   ├── features/
+│       │   │   │   ├── board/         (BoardPage/Toolbar/Table/BulkActionBar/SavedViewTabs, boardSlice)
+│       │   │   │   ├── ticket-detail/ (TicketDetailDialog, AssigneeSection, ObserverSection, StatusSection)
+│       │   │   │   └── comments/      (CommentTimeline, CommentComposer — @멘션)
+│       │   │   ├── api/         ← fetch 래퍼 + DTO 타입 + TanStack Query 훅 (tickets.ts, savedViews.ts)
+│       │   │   ├── app/         ← Redux store (board UI 상태 + 상세 모달 open 상태만, 서버 상태는 TanStack Query)
+│       │   │   ├── components/ui/     ← shadcn/ui (`npx shadcn add`로 생성, 프로젝트 코드로 취급)
+│       │   │   ├── components/domain/ ← StatusBadge/PriorityDot/SlaTag/AvatarStack
+│       │   │   ├── App.tsx
+│       │   │   └── main.tsx
+│       │   ├── package.json
+│       │   └── vite.config.ts
+│       ├── wwwroot/         ← 소스 트리에는 비어있음 — `dotnet publish` 출력 폴더에만 빌드 산출물이 채워짐 (Phase 5, gitignore 대상이나 아직 저장소가 git init 안 됨)
+│       ├── Program.cs
+│       ├── appsettings.json
+│       └── Itsm.Api.csproj
+└── tests/
+    └── Itsm.Api.Tests/
+```
+
+**단일 프로젝트 방식**: 프론트/백엔드를 별도 레포로 분리하지 않고, 하나의 ASP.NET Core 프로젝트(`Itsm.Api`) 안에 React(Vite)를 `ClientApp/`으로 붙인다. `Microsoft.AspNetCore.SpaServices` 같은 구식 템플릿은 쓰지 않고 직접 빌드 파이프라인을 구성했다(Phase 5 완료 — 아래 "빌드/배포 방법" 참고).
+
+## 개발 환경 실행 방법
+
+API와 프론트를 각각 별도 프로세스로 띄운다 (HMR 유지):
+
+```bash
+# 터미널 1 — API (반드시 http 전용 "Development" 프로파일로 — 아래 주의사항 참고)
+cd src/Itsm.Api
+dotnet run --launch-profile Development
+
+# 터미널 2 — 프론트 (기본 localhost:5173)
+cd src/Itsm.Api/ClientApp
+npm run dev
+```
+
+`vite.config.ts`의 `/api` 프록시(`localhost:5012`로 전달)가 API 포트로 요청을 넘겨준다 — 이미 구성되어 있다. React 코드에서는 상대경로 `/api/...`로 fetch하면 되고, 브라우저 입장에서는 전부 `localhost:5173` 단일 origin이라 dev 모드에서도 CORS 설정이 필요 없다.
+
+**주의(2026-08-31 발견)**: `Program.cs`의 `app.UseHttpsRedirection()`은 환경 구분 없이 항상 걸려 있다. `launchSettings.json`의 "Development HTTPS" 프로파일(`https://localhost:7260;http://localhost:5012`)로 API를 띄우면, vite 프록시가 `http://localhost:5012`로 보낸 `/api` 요청이 `https://localhost:7260`로 307 리다이렉트되고, 브라우저가 그 리다이렉트를 그대로 따라가면서 vite 프록시(5173 origin)를 우회해 7260에 직접 접속해버린다(자체 서명 인증서 문제로 사실상 실패). Visual Studio에서 F5로 실행하면 이 "Development HTTPS" 프로파일이 기본으로 선택되기 쉬우므로, dev 모드에서는 항상 위처럼 `--launch-profile Development`(http 5012 단독)로 명시해서 띄울 것 — VS에서 실행할 때도 시작 프로파일 드롭다운을 "Development"로 맞춰야 한다.
+
+## 빌드/배포 방법
+
+프로덕션 배포 시 **Kestrel 프로세스 단 하나만** 뜬다 (Phase 5에서 구성 완료).
+
+- `Itsm.Api.csproj`의 `NpmInstallAndBuildSpaForPublish` 타겟(`AfterTargets="ComputeFilesToPublish"`, `Configuration=='Release'` 조건)이 `dotnet publish -c Release` 시점에만 `ClientApp`에서 `npm install` → `npm run build`를 실행하고, `dist/**`를 `ResolvedFileToPublish`에 직접 얹어서 publish 출력 폴더의 `wwwroot\` 아래로 복사한다. `dotnet build`/`dotnet run`(Debug/Release 무관)에서는 이 타겟 자체가 호출되지 않아 npm이 절대 돌지 않는다 — `ComputeFilesToPublish`가 publish 파이프라인 내부 전용 타겟이기 때문. 소스 트리의 `src/Itsm.Api/wwwroot`에는 아무것도 쓰지 않고 publish 출력 폴더에만 나타난다. 자세한 설계 이유는 `docs/progress-log.md`의 Phase 5 항목 참고.
+- Vite는 CSR 전용 SPA 빌드로만 쓴다. SSR(Next.js 등)이나 별도 Node 서버 프로세스는 쓰지 않는다.
+- 프로덕션 서버/컨테이너에는 **Node.js 런타임이 필요 없다** (빌드 타임에만 필요).
+- `Program.cs`: `UseHttpsRedirection()` 다음 `UseDefaultFiles()` + `UseStaticFiles()`(SPA 정적 파일 서빙), `MapControllers()` 다음 `MapFallback("/api/{**path}", () => Results.NotFound())` + `MapFallbackToFile("index.html")` 순서로 등록. 앞의 `/api/{**path}` 가드가 없으면 `MapFallbackToFile`의 기본 패턴(`{*path:nonfile}`)이 존재하지 않는 API 경로까지 `index.html`(200)로 삼켜버리므로, API 404와 SPA 딥링크 폴백을 분리하기 위해 두 줄로 나눠뒀다.
+
+## 상태 전이 규칙
+
+```
+Received   → Triage, InProgress
+Triage     → InProgress
+InProgress → Resolved
+Resolved   → Closed, Reopened
+Reopened   → InProgress
+Closed     → (전이 불가)
+```
+
+- 허용되지 않는 전이는 400.
+- `Reopened`로 갈 때는 `Reason` 필수.
+- `Resolved`로 바뀌는 순간 `ResolvedAt` 세팅.
+- `PingPongReason` 설정/해제 시마다 `TicketStatusEvent`에 `IsSlaPauseEvent=true`로 기록.
+
+Phase 3에서 `Services/TicketService.cs`(`UpdateStatusAsync`)에 위 규칙대로 구현 완료. `Reopened` 전이 시 이전 `ResolvedAt`/`ClosedAt`은 `null`로 리셋한다. `InProgress`를 벗어나는 전이인데 `PingPongReason`이 걸려 있었다면 서버가 자동으로 해제하고 "상태 전이로 인한 SLA 정지 자동 해제" 사유의 재개 이벤트를 남긴다(정지 사유가 남은 채로 다른 상태로 넘어가면 SLA 계산이 영원히 멈추는 걸 방지).
+
+`PATCH /api/tickets/{id}/status` 요청에서 `Status`를 현재 상태와 동일하게 보내면 "실제 상태 전이 없이 `PingPongReason`만 변경"하는 요청으로 처리한다(AllowedTransitions 검증 생략). 이때 서버는 `FromStatus=ToStatus=현재상태`, `IsSlaPauseEvent=true`인 이벤트를 남긴다(시드 데이터의 핑퐁 이벤트와 동일한 패턴). `PingPongReason`을 "명시적으로 null로 지울 것"과 "이번 요청에서 건드리지 않을 것"을 구분하기 위해 `UpdatePingPongReason`(bool) 플래그를 요청 바디에 추가했다 — nullable 필드 하나만으로는 두 의도를 구분할 수 없어서.
+
+## 핑퐁/SLA 정지 로직 설계 의도
+
+SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStatusEvent`(`IsSlaPauseEvent=true`인 이벤트들)로부터 매번 계산하는 방식(`TicketService.CalculatePausedDuration(ticketId)`)을 쓴다.
+
+**왜 컬럼 캐싱이 아니라 이벤트 소싱인가**: 캐싱된 누적값은 정지/재개가 반복될 때마다 갱신 로직을 정확히 맞춰야 하고, 버그가 나면 값이 조용히 틀어져도 감지하기 어렵다. 이벤트 로그에서 매번 계산하면 (1) 감사(audit) 목적으로 "언제, 왜 정지됐는지"가 그대로 남고, (2) 계산 로직에 버그가 있어도 재계산만 하면 되며 데이터 자체는 항상 진실을 유지하고, (3) SLA 정책이 바뀌어도 과거 이벤트를 재해석해서 소급 계산할 수 있다. 티켓 수/이벤트 수가 이 시스템 규모(상담원 ~100명)에서는 매번 계산해도 성능 문제가 되지 않는다.
+
+같은 이유로 댓글(`TicketComment`)과 상태변경 로그(`TicketStatusEvent`)도 테이블을 분리하고, API 응답에서만 시간순으로 병합한다 — 각 테이블이 자기 도메인 책임만 지도록.
+
+## 서브에이전트
+
+`.claude/agents/`에 정의된 4개 서브에이전트가 각자 담당 영역 외의 코드는 수정하지 않는 걸 원칙으로 한다:
+
+| 에이전트 | 담당 범위 | 비고 |
+|---|---|---|
+| `backend-architect` | `src/Itsm.Api`의 Controllers, Services, Domain, Data | 도메인 모델·마이그레이션·API 컨트롤러 |
+| `frontend-architect` | `src/Itsm.Api/ClientApp` 전체 | React + shadcn/ui + TanStack, 색상은 `docs/design-tokens.md` 준수 |
+| `build-integration` | `.csproj` 빌드 타겟, `vite.config.ts` 프록시, `Program.cs` 정적 파일 서빙 | dev/prod 두 모드 다 동작 검증까지 담당 |
+| `db-schema-reviewer` | 리뷰 전용, 코드 작성 안 함 | backend-architect의 스키마가 섹션 3 설계 원칙을 지켰는지 검토 |
+
+## 결정 기록
+
+프롬프트(`docs/scaffold-request.md`)에 명시되지 않아서 스캐폴딩 중 임의로 정한 것들:
+
+- **프로젝트/네이밍**: 문서 예시는 `ItsmRenewal`이지만, 이 저장소에는 이미 `itsm.slnx` + 빈 `itsm` webapi 스캐폴드가 있었기 때문에 사용자 확인 하에 `Itsm` 네이밍을 그대로 유지했다 (`Itsm.Api`, `Itsm.Api.Tests`). 문서 내 `ItsmRenewal.*` 표기는 전부 `Itsm.*`로 대응해서 읽으면 된다.
+- **src/ + tests/ 분리**: 문서 섹션 2의 구조를 그대로 따라 솔루션 루트에 `src/Itsm.Api`(본체)와 `tests/Itsm.Api.Tests`(테스트)를 분리했다. 솔루션은 `itsm.slnx` 하나이고 그 안에 두 프로젝트가 등록되어 있다 (`dotnet build itsm.slnx`로 한 번에 빌드됨).
+- **테스트 프레임워크**: 문서에 명시가 없어 .NET 기본값인 xUnit(`dotnet new xunit`)으로 스캐폴드했다.
+- **.NET 버전**: 기존 스캐폴드가 이미 `net10.0`으로 생성되어 있어 그대로 유지했다.
+- **DB 종류(PostgreSQL vs SQL Server)**: SQL Server로 결정 (Phase 2, 2026-08-13). 로컬 개발은 `(localdb)\MSSQLLocalDB` 사용 — 별도 DB 서버 설치 없이 Windows 개발 환경에서 바로 동작. `Microsoft.EntityFrameworkCore.SqlServer` provider. **주의(Phase 5에서 발견, 2026-08-31)**: `appsettings.json`(base)에 LocalDB 연결 문자열이 이미 채워져 있다 — 원래 의도는 "배포 환경이 정해질 때까지 비워둠"이었는데 어느 시점(Phase 2~3 추정, 정확한 시점 불명)에 실수로 base에 들어간 것으로 보인다. **실제 배포 환경이 정해지면 이 값을 반드시 운영 DB 연결 문자열로 교체할 것** — LocalDB 연결 문자열을 프로덕션에 그대로 두면 안 된다.
+- **TicketAssignee 대표 담당자 유일성**: `IsPrimary=true`인 행이 티켓당 최대 1개만 존재하도록 DB 레벨 유니크 필터 인덱스(`IX_TicketAssignee_OnePrimaryPerTicket`, 조건 `[IsPrimary] = 1`)를 추가했다. 문서에 명시된 요구사항은 아니지만 "IsPrimary로 대표 아바타를 결정한다"는 설계를 애플리케이션 버그로부터 보호하기 위해 Phase 2에서 임의로 추가. **Phase 3 주의사항**: 대표 담당자를 교체할 때 기존 행의 `IsPrimary`를 먼저 `false`로 내린 뒤 신규 행을 `true`로 올리는 순서(같은 트랜잭션 내)로 처리해야 이 유니크 인덱스와 충돌하지 않는다.
+- **Hangfire/Quartz.NET 도입 메모**: 자동 종료 배치는 지금은 간단한 `IHostedService`로 구현 (Phase 3). 실제 배포 시엔 Hangfire나 Quartz.NET 도입을 고려할 수 있음 — 지금은 메모만.
+- **PingPongReason 변경 엔드포인트 위치** (Phase 3, 2026-08-14): 별도 엔드포인트를 만들지 않고 `PATCH /api/tickets/{id}/status` 하나에 얹었다. `UpdateTicketStatusRequest`에 `PingPongReason`(nullable)과 `UpdatePingPongReason`(bool, "이번 요청에서 이 필드를 건드릴지" 여부)을 함께 둬서 "상태 전이 + 핑퐁 사유 변경"을 한 번의 요청으로 처리할 수 있게 했다(예: `InProgress`로 들어오면서 동시에 정지 사유를 걸 수 있음). 상태 전이 이벤트와 핑퐁 정지/재개 이벤트는 로직상으로는 같은 트랜잭션(같은 `SaveChanges` 호출) 안에서 처리하지만, `TicketStatusEvent` 로우는 여전히 서로 별개로 기록한다(하나의 이벤트에 두 의미를 섞지 않음).
+- **`ActorUserId` 등 "누가 했는지" 필드를 요청 바디로 받음** (Phase 3): 인증이 없는 상태라 `UpdateTicketStatusRequest.ActorUserId`, `CreateCommentRequest.AuthorId`, `CreateTicketRequest.CreatedByUserId`, `CreateSavedViewRequest.OwnerUserId`처럼 "행위자"를 요청 바디에서 직접 받는다. Entra ID 인증이 붙으면 전부 `ClaimsPrincipal`에서 유도하도록 바꿔야 한다 — 각 DTO에 TODO 주석으로 표시해뒀다.
+- **대표 담당자(`IsPrimary`) 삭제 시 자동 승격**: `DELETE /api/tickets/{id}/assignees/{userId}`로 대표 담당자를 제거하면, 남은 담당자 중 `AssignedAt`이 가장 이른 사람을 자동으로 대표로 승격시킨다. 문서에 명시된 요구사항은 아니지만, 목록 뷰 대표 아바타가 계속 비어 있는 상태를 방지하기 위한 임의 판단.
+- **SLA 초과(`IsOverdue`) 계산 방식**: `SlaPolicy.ResolutionHours`와 비교할 "경과 시간"은 `(기준시각 - CreatedAt) - CalculatePausedDuration`으로 계산한다. `Closed` 티켓은 더 이상 추적하지 않고(`false`), `Resolved` 티켓은 `ResolvedAt` 기준(제때 해결했는지), 그 외(진행중/재오픈)는 현재 시각 기준으로 판단한다. 문서에 계산식이 명시돼 있지 않아 임의로 정한 것 — SLA 정책이 더 구체화되면 재조정이 필요할 수 있다.
+- **목록 조회 페이징/그룹핑 순서**: `GET /api/tickets`는 필터링 → 정렬 → 페이징(→ totalCount는 페이징 전 기준) → 그 페이지 안에서만 그룹핑, 순서로 처리한다. 그룹별로 전체 데이터를 다 내려주는 무한 그룹 UI가 아니라 페이지 단위 게시판이 기본 요구사항이라고 판단했기 때문. 필터(`status/priority/type/assigneeId/pingPongOnly/search`)는 SQL에서, `slaState=overdue` 필터·정렬·그룹핑은 인메모리에서 처리한다(이 규모에서는 성능 문제 없음 — 핑퐁/SLA 정지 로직 설계 의도 절 참고).
+- **`SavedView` 엔티티 추가** (Phase 3): 문서에 스키마가 없어서 최소 형태로 새로 만들었다 — `Id, Name, OwnerUserId(FK), FiltersJson(string), CreatedAt`만 두고, 필터 조합 자체는 파싱/검증하지 않고 JSON 문자열째로 저장/반환한다(프론트의 쿼리 파라미터 구조를 서버가 알 필요 없게). 마이그레이션명 `AddSavedView`.
+- **티켓 번호(`TicketNumber`) 채번 방식**: `HD-`  접두사 뒤 숫자 중 현재 존재하는 최댓값 + 1로 생성한다(`TicketService.GenerateTicketNumberAsync`). 동시 생성 경합에 대한 락은 걸지 않았다 — 이 규모(상담원 ~100명)에서 초당 다수의 동시 티켓 생성이 발생할 가능성은 낮다고 보고 범위에서 제외. 실제 운영 트래픽이 커지면 DB 시퀀스나 유니크 제약 위반 시 재시도 로직 추가를 고려해야 한다.
+- **enum JSON 직렬화**: `Program.cs`에 `JsonStringEnumConverter`를 등록해서 API 요청/응답의 enum이 숫자가 아니라 `"InProgress"` 같은 문자열로 오가도록 했다. 쿼리스트링의 콤마 구분 리스트(`status=InProgress,Triage`)는 모델 바인딩으로 자동 변환되지 않아 컨트롤러에서 수동 파싱한다.
+- **자동 종료 배치의 "행위자"**: `AutoCloseBackgroundService`가 남기는 `TicketStatusEvent.ChangedById`는 무인 액션이지만 FK가 필수라 전용 시스템 계정 없이 "대표 담당자 → 첫 담당자 → 요청자" 순으로 대체한다. Entra ID 연동 이후 전용 시스템 계정 도입을 고려할 것(TODO 주석으로 표시).
+- **TanStack Table v9 채택** (Phase 4, 2026-08-31): 설치 시점 최신 버전이 v9라 scaffold 문서의 v8 예시(`useReactTable`/`getCoreRowModel()`)와 API가 다름 — `tableFeatures()` 레지스트리 방식으로 구현하고 `rowSelectionFeature`만 등록했다. 정렬/필터/그룹핑은 TanStack 기능을 쓰지 않고 서버 결과를 그대로 렌더링만 한다(서버가 이미 필터/정렬/그룹핑을 하므로 — 위 "목록 조회 페이징/그룹핑 순서" 결정과 일관되게 테이블은 컬럼 렌더링+행선택만 담당).
+- **Tailwind v4 CSS-first 설정** (Phase 4): `tailwind.config.ts` 파일 자체가 없다 — v4는 `src/index.css`의 `@theme inline` 블록에서 토큰을 정의한다. `docs/design-tokens.md`의 예시가 v3(`tailwind.config.ts`) 문법이라 그대로 옮기지 않고 v4 문법으로 이식했으니, 새 상태/우선순위 토큰을 추가할 때는 `index.css`를 고쳐야 한다.
+- **`User` 목록 조회 API 없음 → mock 사용자 하드코딩** (Phase 4): 담당자/요청자 선택 UI용으로 `ClientApp/src/api/mockUsers.ts`에 `Data/SeedData.cs`를 참고한 6명을 하드코딩해뒀다. 실제 DB id와 다를 수 있어 표시/후보 목록 용도로만 쓴다 — 진짜 사용자 조회 API가 생기면 교체 필요.
+- **프론트 mock 데이터 스위치**: 게시판은 기본적으로 실제 `GET /api/tickets`를 쓰고(TanStack Query, 30초 폴링), `ClientApp/.env.local`에 `VITE_USE_MOCK_TICKETS=true`를 두면 `features/board/mockTickets.ts`의 mock 데이터로 전환되는 개발자 전용 스위치가 있다(기본 off, `.env.example` 참고).
+- **벌크 액션은 단건 API 반복 호출**: 벌크 상태변경/담당자 지정용 전용 엔드포인트가 없어서, 선택된 티켓마다 기존 단건 API(`PATCH .../status` 등)를 `Promise.allSettled`로 반복 호출하고 성공/실패를 토스트로 부분 안내한다.
+- **"새 티켓" 생성 폼** (Phase 4 마무리, 2026-08-31): `features/board/CreateTicketDialog.tsx`(shadcn `Dialog`)로 구현 완료. `AppHeader.tsx`의 "새 티켓" 버튼에 연결, `useCreateTicketMutation()` 사용. `createdByUserId`는 입력 UI 없이 생략(서버가 `RequesterId`로 대체). 성공 시 방금 만든 티켓의 상세 모달을 자동으로 연다.
+- **벌크 "재오픈" 사유 입력** (Phase 4 마무리, 2026-08-31): `Reopened`는 서버가 `Reason`을 필수로 요구하므로, `BulkActionBar.tsx`에서 `Reopened` 선택 시 바로 호출하지 않고 `Dialog`+`Textarea`로 사유를 먼저 받는다(벌크 작업이라 인라인 입력보다 명시적 확인 단계가 낫다고 판단). 나머지 상태는 사유 없이 즉시 호출.
+
+- **참조자(Observer) 추가** (2026-12-03): 담당자가 아닌 CC/감독 목적의 참조자를 `TicketObserver`(복합키 `TicketId+UserId`, `Role: ObserverRole{Cc,Supervisor}`, `AddedAt`) 별도 테이블로 추가했다. 마이그레이션명은 `AddTicketObserver`. `TicketAssignee`에 Role 컬럼을 넣지 않은 이유는 담당자 필터, `AssigneeCount`, 담당자별 그룹핑, 대표 담당자 유니크 인덱스, 자동종료 행위자 대체 로직이 모두 "TicketAssignee 행 = 담당자"를 전제로 하기 때문이다. 한 사람이 같은 티켓의 담당자이면서 참조자일 수는 없다. 담당자를 참조자로 추가하려 하면 409를 반환하고, 참조자를 담당자로 지정하면 참조자 행은 같은 트랜잭션에서 자동 제거된다. 참조자는 상세 DTO(`Observers`)에만 노출하고 목록 DTO에는 넣지 않았다. 티켓을 만들 때 `CreateTicketRequest.Observers`(선택)로 참조자를 함께 지정할 수 있고, 티켓과 같은 `SaveChanges`에서 저장된다(같은 userId가 중복으로 오면 마지막 Role을 쓴다). 이미 있는 티켓은 상세 모달에서 추가/해제/역할 전환을 한다. 칩 UI는 `components/domain/ObserverPicker.tsx`로 공용화해 새 티켓 다이얼로그와 상세 모달이 함께 쓴다. 목록 조회는 `observerId` 쿼리 파라미터로 "내가 참조 중인 티켓"을 필터링할 수 있다(프론트 필터 UI는 아직 없음). Teams 알림이 붙으면 참조자도 알림 대상에 포함해야 한다.
+
+## API 라우트 (Phase 3 구현 완료)
+
+```
+GET    /api/tickets              필터/그룹핑/정렬/페이징, 응답은 groups + totalCount
+GET    /api/tickets/{id}         댓글+상태이력 병합 타임라인 포함
+POST   /api/tickets
+PATCH  /api/tickets/{id}
+PATCH  /api/tickets/{id}/status  상태 전이 + PingPongReason 변경 (위 "결정 기록" 참고)
+POST   /api/tickets/{id}/assignees
+DELETE /api/tickets/{id}/assignees/{userId}
+POST   /api/tickets/{id}/observers           참조자(CC/Supervisor) 추가, 같은 userId 재요청 시 Role만 갱신
+DELETE /api/tickets/{id}/observers/{userId}
+
+GET    /api/tickets/{id}/comments
+POST   /api/tickets/{id}/comments
+
+GET    /api/tickets/export?format=xlsx|csv   ← 스텁, 501 반환 (TODO)
+GET    /api/tickets/export/powerbi           ← 스텁, 501 반환 (TODO)
+
+GET    /api/saved-views?ownerUserId=
+POST   /api/saved-views
+```
+
+## 지금은 하지 않는 것 (범위 제외, TODO 주석만)
+
+- Entra ID 실제 인증 연동 (인증 없이 동작, `User.EntraObjectId`만 nullable로 준비)
+- SignalR 실시간 업데이트 (`Hubs/` 폴더만 존재, 구현은 비워둠)
+- Teams/Power BI 실제 연동 (엔드포인트 시그니처만, 내부 로직은 TODO)
+- Azure Blob Storage 실제 업로드 (Attachment 엔드포인트는 스텁)
+- SSR, 별도 Node.js 런타임/서버 — 이 프로젝트는 처음부터 끝까지 "Vite 정적 빌드 + 단일 Kestrel 서버" 구조로 간다
+
+## 앞으로 필요한 것 (메모, 미구현)
+
+- **관리자 페이지 + SLA 정책 관리** (2026-12-04 논의): 현재 자동종료 일수(`SlaPolicy.AutoCloseDaysAfterResolved`, 시드값 3일)와 응답/해결 목표 시간(`FirstResponseHours`, `ResolutionHours`)은 이를 조회/수정하는 API나 화면이 없어 DB를 직접 고쳐야만 바꿀 수 있다. 관리자용 페이지를 따로 두고, 거기서 유형×우선순위별 SLA 정책 값을 수정할 수 있게 해야 한다. Entra ID 연동 시 API·화면 모두 관리자만 접근 가능하도록 막을 것.
+  - 정할 것: 정책을 바꿨을 때 이미 해결됨 상태인 티켓에도 소급 적용할지. 지금 구조(`AutoCloseBackgroundService`와 `IsOverdue` 계산이 매번 정책 테이블을 새로 읽음)는 소급 적용된다. 해결 시점 규칙을 고정하려면 `Resolved` 전이 시점에 자동종료 예정 시각을 티켓에 저장하는 방식으로 바꿔야 한다.
