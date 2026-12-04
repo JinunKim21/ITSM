@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from "react"
 import { flexRender, useTable, type RowSelectionState } from "@tanstack/react-table"
-import type { TicketGroupDto, TicketListItemDto } from "@/api/types"
+import type { TicketGroupDto, TicketListItemDto } from "./types"
 import { BOARD_COLUMN_WIDTHS, boardColumns } from "./columns"
 import { boardTableFeatures } from "./tableFeatures"
 import { ChevronDownIcon } from "lucide-react"

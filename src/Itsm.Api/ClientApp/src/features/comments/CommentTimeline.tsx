@@ -1,6 +1,6 @@
-import type { TicketTimelineEntryDto } from "@/api/types"
-import { PING_PONG_META, STATUS_META } from "@/lib/statusMeta"
-import { formatDateTime } from "@/lib/format"
+import type { TicketTimelineEntryDto } from "@/features/tickets/types"
+import { PING_PONG_META, STATUS_META } from "@/shared/lib/enumMeta"
+import { formatDateTime } from "@/shared/lib/format"
 import { cn } from "@/lib/utils"
 
 function statusChangeText(entry: TicketTimelineEntryDto): string {

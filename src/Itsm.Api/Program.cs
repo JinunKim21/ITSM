@@ -1,6 +1,13 @@
 using System.Text.Json.Serialization;
 using Itsm.Api.Data;
-using Itsm.Api.Services;
+using Itsm.Api.Features.Assignees;
+using Itsm.Api.Features.Board;
+using Itsm.Api.Features.Comments;
+using Itsm.Api.Features.Observers;
+using Itsm.Api.Features.SavedViews;
+using Itsm.Api.Features.Sla;
+using Itsm.Api.Features.StatusWorkflow;
+using Itsm.Api.Features.Tickets;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,7 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 
 builder.Services.AddControllers()
-    // enum을 숫자가 아닌 문자열("InProgress" 등)로 주고받기 위함 — 쿼리스트링 파싱(TicketsController)과
+    // enum을 숫자가 아닌 문자열("InProgress" 등)로 주고받기 위함 — 쿼리스트링 파싱(BoardController)과
     // 요청/응답 바디 직렬화 방식을 일치시킨다.
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -18,7 +25,14 @@ builder.Services.AddOpenApi();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+// 기능별 서비스 (Features/<기능>/ 폴더 단위 — PROJECT_SUMMARY.md 12장 참고)
+builder.Services.AddScoped<ISlaCalculator, SlaCalculator>();
 builder.Services.AddScoped<ITicketService, TicketService>();
+builder.Services.AddScoped<IBoardService, BoardService>();
+builder.Services.AddScoped<IStatusWorkflowService, StatusWorkflowService>();
+builder.Services.AddScoped<IAssigneeService, AssigneeService>();
+builder.Services.AddScoped<IObserverService, ObserverService>();
+builder.Services.AddScoped<ICommentService, CommentService>();
 builder.Services.AddScoped<ISavedViewService, SavedViewService>();
 
 // Resolved -> Closed 자동 종료 배치 (Phase 3). 실제 배포 시 Hangfire/Quartz.NET 도입 고려 — CLAUDE.md 참고.

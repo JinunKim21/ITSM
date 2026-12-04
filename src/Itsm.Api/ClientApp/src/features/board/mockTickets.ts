@@ -1,5 +1,6 @@
-import type { TicketGroupDto, TicketListItemDto, TicketListQuery, TicketListResponse } from "@/api/types"
-import { GROUP_BY_LABELS, STATUS_META, PRIORITY_META, TYPE_META } from "@/lib/statusMeta"
+import type { TicketGroupDto, TicketListItemDto, TicketListQuery, TicketListResponse } from "./types"
+import { STATUS_META, PRIORITY_META, TYPE_META } from "@/shared/lib/enumMeta"
+import { GROUP_BY_LABELS } from "./labels"
 
 // 개발 초기(API 미연동) 단계에서 게시판 UI(필터/그룹/정렬/벌크액션)를 먼저 확인하기 위한 목 데이터.
 // docs/itsm_renewal_mockup.html의 TICKETS 배열을 TicketListItemDto 계약 형태로 옮긴 것.

@@ -2,9 +2,9 @@ import { useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { useCreateCommentMutation } from "@/api/tickets"
-import { ApiError } from "@/api/client"
-import { CURRENT_USER_ID, MOCK_USERS } from "@/api/mockUsers"
+import { useCreateCommentMutation } from "./api"
+import { ApiError } from "@/shared/api/client"
+import { CURRENT_USER_ID, MOCK_USERS } from "@/shared/api/mockUsers"
 import { cn } from "@/lib/utils"
 
 const MACROS = [

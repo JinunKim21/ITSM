@@ -18,11 +18,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
-import { addAssignee, exportTickets, ticketKeys, updateTicketStatus } from "@/api/tickets"
-import { ApiError } from "@/api/client"
-import { CURRENT_USER_ID, MOCK_USERS } from "@/api/mockUsers"
-import { STATUS_META } from "@/lib/statusMeta"
-import type { TicketStatus } from "@/api/types"
+import { addAssignee } from "@/features/assignees/api"
+import { exportTickets } from "@/features/export/api"
+import { updateTicketStatus } from "@/features/status-workflow/api"
+import { ticketKeys } from "@/shared/api/queryKeys"
+import { ApiError } from "@/shared/api/client"
+import { CURRENT_USER_ID, MOCK_USERS } from "@/shared/api/mockUsers"
+import { STATUS_META } from "@/shared/lib/enumMeta"
+import type { TicketStatus } from "@/shared/api/types"
 import { clearSelection } from "./boardSlice"
 
 const ALL_STATUSES: TicketStatus[] = ["Received", "Triage", "InProgress", "Resolved", "Reopened", "Closed"]

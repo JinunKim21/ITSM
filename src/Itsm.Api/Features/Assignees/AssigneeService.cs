@@ -1,0 +1,123 @@
+using Itsm.Api.Data;
+using Itsm.Api.Domain;
+using Itsm.Api.Features.Tickets;
+using Itsm.Api.Shared;
+using Microsoft.EntityFrameworkCore;
+
+namespace Itsm.Api.Features.Assignees;
+
+/// <summary>담당자 지정/해제. 대표 담당자(IsPrimary) 교체·자동 승격, 참조자 자동 제거 포함.</summary>
+public interface IAssigneeService
+{
+    Task<ServiceResult<TicketDetailDto>> AddAssigneeAsync(int ticketId, AddAssigneeRequest request, CancellationToken ct = default);
+
+    Task<ServiceResult<TicketDetailDto>> RemoveAssigneeAsync(int ticketId, int userId, CancellationToken ct = default);
+}
+
+public class AssigneeService : IAssigneeService
+{
+    private readonly AppDbContext _db;
+    private readonly ITicketService _tickets;
+
+    public AssigneeService(AppDbContext db, ITicketService tickets)
+    {
+        _db = db;
+        _tickets = tickets;
+    }
+
+    public async Task<ServiceResult<TicketDetailDto>> AddAssigneeAsync(int ticketId, AddAssigneeRequest request, CancellationToken ct = default)
+    {
+        var ticket = await _db.Tickets.Include(t => t.Assignees).FirstOrDefaultAsync(t => t.Id == ticketId, ct);
+        if (ticket == null)
+            return ServiceResult<TicketDetailDto>.Fail("티켓을 찾을 수 없습니다.", ServiceErrorType.NotFound);
+
+        var user = await _db.Users.FindAsync([request.UserId], ct);
+        if (user == null)
+            return ServiceResult<TicketDetailDto>.Fail($"UserId {request.UserId}에 해당하는 사용자가 없습니다.", ServiceErrorType.NotFound);
+
+        var existing = ticket.Assignees.FirstOrDefault(a => a.UserId == request.UserId);
+        var now = DateTime.UtcNow;
+
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+
+        // 참조자였던 사람을 담당자로 지정하면 참조자 행은 제거한다
+        // (한 사람이 같은 티켓의 담당자이면서 참조자일 수 없음 — CLAUDE.md 결정 기록 참고).
+        var formerObserver = await _db.TicketObservers
+            .FirstOrDefaultAsync(o => o.TicketId == ticketId && o.UserId == request.UserId, ct);
+        if (formerObserver != null)
+            _db.TicketObservers.Remove(formerObserver);
+
+        if (request.IsPrimary)
+        {
+            // IX_TicketAssignee_OnePrimaryPerTicket(티켓당 IsPrimary=1은 최대 1행) 위반을 피하려면
+            // 기존 대표 담당자를 먼저 내리고 저장한 뒤에 신규/기존 행을 대표로 올려야 한다
+            // (CLAUDE.md "TicketAssignee 대표 담당자 유일성" 결정 기록 참고).
+            var demoted = ticket.Assignees.Where(a => a.IsPrimary && a.UserId != request.UserId).ToList();
+            if (demoted.Count > 0)
+            {
+                foreach (var other in demoted)
+                    other.IsPrimary = false;
+                await _db.SaveChangesAsync(ct);
+            }
+        }
+
+        if (existing != null)
+        {
+            existing.IsPrimary = request.IsPrimary;
+        }
+        else
+        {
+            _db.TicketAssignees.Add(new TicketAssignee
+            {
+                TicketId = ticketId,
+                UserId = request.UserId,
+                IsPrimary = request.IsPrimary,
+                AssignedAt = now
+            });
+        }
+
+        ticket.UpdatedAt = now;
+        await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        var detail = await _tickets.GetTicketDetailAsync(ticketId, ct);
+        return ServiceResult<TicketDetailDto>.Success(detail!);
+    }
+
+    public async Task<ServiceResult<TicketDetailDto>> RemoveAssigneeAsync(int ticketId, int userId, CancellationToken ct = default)
+    {
+        var ticket = await _db.Tickets.Include(t => t.Assignees).FirstOrDefaultAsync(t => t.Id == ticketId, ct);
+        if (ticket == null)
+            return ServiceResult<TicketDetailDto>.Fail("티켓을 찾을 수 없습니다.", ServiceErrorType.NotFound);
+
+        var target = ticket.Assignees.FirstOrDefault(a => a.UserId == userId);
+        if (target == null)
+            return ServiceResult<TicketDetailDto>.Fail("해당 담당자가 이 티켓에 배정되어 있지 않습니다.", ServiceErrorType.NotFound);
+
+        var wasPrimary = target.IsPrimary;
+        _db.TicketAssignees.Remove(target);
+        await _db.SaveChangesAsync(ct);
+
+        // 대표 담당자가 제거됐다면, 남은 담당자 중 가장 먼저 배정된 사람을 자동으로 대표 승격한다.
+        // (목록 뷰 대표 아바타가 비지 않도록 하기 위한 임의 판단 — CLAUDE.md 결정 기록 참고)
+        if (wasPrimary)
+        {
+            var promoted = ticket.Assignees
+                .Where(a => a.UserId != userId)
+                .OrderBy(a => a.AssignedAt)
+                .FirstOrDefault();
+
+            if (promoted != null)
+            {
+                promoted.IsPrimary = true;
+                await _db.SaveChangesAsync(ct);
+            }
+        }
+
+        ticket.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync(ct);
+
+        var detail = await _tickets.GetTicketDetailAsync(ticketId, ct);
+        return ServiceResult<TicketDetailDto>.Success(detail!);
+    }
+}

@@ -1,0 +1,35 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { apiFetch, buildQueryString } from "@/shared/api/client"
+import { ticketKeys } from "@/shared/api/queryKeys"
+import type { TicketListQuery, TicketListResponse } from "./types"
+
+// 게시판 목록 — 백엔드 Features/Board/BoardController.cs와 짝.
+
+export function listTickets(query: TicketListQuery): Promise<TicketListResponse> {
+  const qs = buildQueryString({
+    status: query.status.join(","),
+    priority: query.priority.join(","),
+    type: query.type.join(","),
+    assigneeId: query.assigneeId,
+    pingPongOnly: query.pingPongOnly ? true : undefined,
+    slaState: query.slaState,
+    search: query.search,
+    groupBy: query.groupBy,
+    sortBy: query.sortBy,
+    sortDir: query.sortDir,
+    page: query.page,
+    pageSize: query.pageSize,
+  })
+  return apiFetch<TicketListResponse>(`/api/tickets${qs}`)
+}
+
+// 지금은 30초 폴링이지만, SignalR로 실시간 갱신을 붙일 때 이 훅 내부(refetchInterval →
+// 소켓 이벤트 시 invalidateQueries)만 바꾸면 되도록 컴포넌트는 훅 인터페이스만 바라보게 한다.
+export function useTicketsQuery(query: TicketListQuery) {
+  return useQuery({
+    queryKey: ticketKeys.list(query),
+    queryFn: () => listTickets(query),
+    placeholderData: keepPreviousData,
+    refetchInterval: 30_000,
+  })
+}

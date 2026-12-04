@@ -1,14 +1,6 @@
 import { createSelector, createSlice, type PayloadAction } from "@reduxjs/toolkit"
-import type {
-  GroupByOption,
-  SlaStateOption,
-  SortByOption,
-  SortDirOption,
-  TicketListQuery,
-  TicketPriority,
-  TicketStatus,
-  TicketType,
-} from "@/api/types"
+import type { TicketPriority, TicketStatus, TicketType } from "@/shared/api/types"
+import type { GroupByOption, SlaStateOption, SortByOption, SortDirOption, TicketListQuery } from "./types"
 
 // Redux Toolkit 담당 범위(결정 기록): 서버 상태(티켓 데이터 자체)는 전부 TanStack Query가 갖고 있고,
 // Redux는 "게시판 화면의 클라이언트 UI 상태"만 담당한다 — 필터/그룹/정렬/페이지/행 선택/빠른 뷰 탭.

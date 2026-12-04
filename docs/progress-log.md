@@ -251,3 +251,19 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 ### 다음에 이어갈 것
 
 - (기존과 동일) Entra ID 인증, SignalR 실시간 업데이트, Teams/Power BI 실연동, Blob Storage 실업로드, `export`/`export/powerbi` 실구현, 코드 스플리팅 등은 여전히 문서 범위 외 TODO로 남아있음.
+
+## 2026-12-04 — 참조자 역할 통합 + 기능별 폴더 재구성 (완료)
+
+### 참조자 역할(CC/감독) 통합
+- `ObserverRole` enum과 `TicketObserver.Role` 컬럼 제거, 마이그레이션 `RemoveObserverRole`(Role 컬럼만 삭제, 기존 참조자 행 유지). 이미 참조자인 사람을 다시 POST하면 변경 없이 성공(멱등).
+- 프론트 `ObserverPicker`는 역할 배지/전환 없이 "+ → 사람 선택" 하나로 단순화.
+
+### 기능별 폴더 재구성
+- 백엔드 `Controllers/Services/Contracts` → `Features/<기능>/`(Board, Tickets, StatusWorkflow, Sla, Assignees, Observers, Comments, SavedViews, Export) + `Shared/`. `TicketService`(862줄)를 기능별 서비스로 분할. API URL·동작·DB 스키마 변화 없음.
+- 프론트 `api/`, `components/domain/`, `components/layout/`, `features/ticket-detail/` → 백엔드와 같은 이름의 `features/<기능>/`(컴포넌트 + api.ts + types.ts) + `shared/`. Redux `uiSlice` 제거(상세 모달은 URL 기준).
+- 상세 구조와 초안 대비 차이는 `PROJECT_SUMMARY.md` 12장, 결정 이유는 `CLAUDE.md` 결정 기록 참고.
+
+### 검증
+- 백엔드: `dotnet build -c Release` 경고·오류 0, `dotnet ef migrations has-pending-model-changes` → 변경 없음. 별도 임시 DB(`ItsmSmokeTest`, 확인 후 삭제)로 API를 5099 포트에 띄워 전 엔드포인트 curl 확인(성공, 400 잘못된 enum/전이, 404, 409 담당자→참조자, 501 export 스텁, `/api` 미존재 경로 404).
+- 프론트: `npx tsc -b --noEmit` 통과, `npx oxlint src` shadcn 기존 경고 외 0, `npm run build` 통과.
+- 미검증: 브라우저 실제 클릭 동작(상세 모달 열기/닫기 URL 이동, 새 티켓 생성 후 자동 열기 등). Debug 빌드는 당시 실행 중이던 API 프로세스가 출력 파일을 잠그고 있어 Release로만 빌드했다.

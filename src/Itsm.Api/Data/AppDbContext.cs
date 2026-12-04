@@ -93,8 +93,6 @@ public class AppDbContext : DbContext
         {
             entity.HasKey(o => new { o.TicketId, o.UserId });
 
-            entity.Property(o => o.Role).HasConversion<string>().HasMaxLength(20);
-
             // "내가 참조 중인 티켓" 조회(observerId 필터)용.
             entity.HasIndex(o => o.UserId);
 

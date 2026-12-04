@@ -290,11 +290,6 @@ namespace Itsm.Api.Data.Migrations
                     b.Property<DateTime>("AddedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("Role")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
                     b.HasKey("TicketId", "UserId");
 
                     b.HasIndex("UserId");

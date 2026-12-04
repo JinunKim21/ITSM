@@ -37,13 +37,3 @@ public enum PingPongReason
     ConditionChange,
     Question
 }
-
-/// <summary>
-/// 담당자는 아니지만 티켓을 참조(열람/알림 대상)하는 사람의 역할.
-/// Cc: 단순 참조, Supervisor: 관리/감독 목적의 참조.
-/// </summary>
-public enum ObserverRole
-{
-    Cc,
-    Supervisor
-}

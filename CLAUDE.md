@@ -29,24 +29,29 @@ itsm/
 │   └── agents/            ← 서브에이전트 정의 (아래 참고)
 ├── src/
 │   └── Itsm.Api/
-│       ├── Controllers/     (Phase 3: TicketsController, SavedViewsController)
+│       ├── Features/        ← 기능(프로세스)별 폴더. 각 폴더에 Controller + Service + DTO (2026-12-04 재구성)
+│       │   ├── Board/           목록 조회 (필터/정렬/페이징/그룹핑) — GET /api/tickets
+│       │   ├── Tickets/         생성·수정·상세 + TicketDetailMapper (상세 DTO 공용 변환)
+│       │   ├── StatusWorkflow/  상태 전이 규칙(StatusTransitions) + 핑퐁 사유
+│       │   ├── Sla/             SlaCalculator(정지시간·초과 판정) + AutoCloseBackgroundService
+│       │   ├── Assignees/  Observers/  Comments/  SavedViews/  Export(501 스텁)
+│       ├── Shared/          ← ServiceResult, ApiControllerBase(에러 응답 변환), EnumLabels
 │       ├── Hubs/           ← SignalR (Phase 1: 폴더만, 구현은 TODO)
-│       ├── Services/        (Phase 3: TicketService, SavedViewService, AutoCloseBackgroundService)
 │       ├── Data/
 │       │   ├── AppDbContext.cs      (Phase 2에서 생성, Phase 3에서 SavedView 추가)
 │       │   └── Migrations/
-│       ├── Domain/         ← 엔티티, enum (Phase 3에서 SavedView 추가)
-│       ├── Contracts/       ← DTO (Phase 3에서 구현)
+│       ├── Domain/         ← 엔티티, enum (여러 기능이 공유하므로 기능별로 쪼개지 않음)
 │       ├── ClientApp/       ← React + TS + Vite (Phase 4 구현 완료)
 │       │   ├── src/
-│       │   │   ├── features/
-│       │   │   │   ├── board/         (BoardPage/Toolbar/Table/BulkActionBar/SavedViewTabs, boardSlice)
-│       │   │   │   ├── ticket-detail/ (TicketDetailDialog, AssigneeSection, ObserverSection, StatusSection)
-│       │   │   │   └── comments/      (CommentTimeline, CommentComposer — @멘션)
-│       │   │   ├── api/         ← fetch 래퍼 + DTO 타입 + TanStack Query 훅 (tickets.ts, savedViews.ts)
-│       │   │   ├── app/         ← Redux store (board UI 상태 + 상세 모달 open 상태만, 서버 상태는 TanStack Query)
+│       │   │   ├── features/    ← 백엔드 Features/와 1:1로 같은 이름 (kebab-case). 각 폴더에 컴포넌트 + api.ts(API 함수+TanStack Query 훅) + types.ts(DTO)
+│       │   │   │   ├── board/           (BoardPage/Toolbar/Table/BulkActionBar/AppHeader, boardSlice, mockTickets)
+│       │   │   │   ├── tickets/         (CreateTicketDialog, TicketDetailDialog — 각 기능 Section을 조립)
+│       │   │   │   ├── status-workflow/ (StatusSection, StatusBadge, statusTransitions)
+│       │   │   │   ├── sla/  assignees/  observers/  comments/  saved-views/  export/
+│       │   │   ├── shared/      ← api/(client, enum types, queryKeys, ticketCache, mockUsers), lib/(enumMeta, format), components/(PriorityDot)
+│       │   │   ├── app/         ← Redux store 조립 (슬라이스는 board 하나, 서버 상태는 TanStack Query)
 │       │   │   ├── components/ui/     ← shadcn/ui (`npx shadcn add`로 생성, 프로젝트 코드로 취급)
-│       │   │   ├── components/domain/ ← StatusBadge/PriorityDot/SlaTag/AvatarStack
+│       │   │   ├── lib/utils.ts       ← shadcn 전용 (components.json 별칭 기준이라 위치 유지)
 │       │   │   ├── App.tsx
 │       │   │   └── main.tsx
 │       │   ├── package.json
@@ -104,13 +109,13 @@ Closed     → (전이 불가)
 - `Resolved`로 바뀌는 순간 `ResolvedAt` 세팅.
 - `PingPongReason` 설정/해제 시마다 `TicketStatusEvent`에 `IsSlaPauseEvent=true`로 기록.
 
-Phase 3에서 `Services/TicketService.cs`(`UpdateStatusAsync`)에 위 규칙대로 구현 완료. `Reopened` 전이 시 이전 `ResolvedAt`/`ClosedAt`은 `null`로 리셋한다. `InProgress`를 벗어나는 전이인데 `PingPongReason`이 걸려 있었다면 서버가 자동으로 해제하고 "상태 전이로 인한 SLA 정지 자동 해제" 사유의 재개 이벤트를 남긴다(정지 사유가 남은 채로 다른 상태로 넘어가면 SLA 계산이 영원히 멈추는 걸 방지).
+Phase 3에서 구현 완료, 현재 위치는 `Features/StatusWorkflow/StatusWorkflowService.cs`(`UpdateStatusAsync`)와 규칙표 `StatusTransitions.cs`. `Reopened` 전이 시 이전 `ResolvedAt`/`ClosedAt`은 `null`로 리셋한다. `InProgress`를 벗어나는 전이인데 `PingPongReason`이 걸려 있었다면 서버가 자동으로 해제하고 "상태 전이로 인한 SLA 정지 자동 해제" 사유의 재개 이벤트를 남긴다(정지 사유가 남은 채로 다른 상태로 넘어가면 SLA 계산이 영원히 멈추는 걸 방지).
 
 `PATCH /api/tickets/{id}/status` 요청에서 `Status`를 현재 상태와 동일하게 보내면 "실제 상태 전이 없이 `PingPongReason`만 변경"하는 요청으로 처리한다(AllowedTransitions 검증 생략). 이때 서버는 `FromStatus=ToStatus=현재상태`, `IsSlaPauseEvent=true`인 이벤트를 남긴다(시드 데이터의 핑퐁 이벤트와 동일한 패턴). `PingPongReason`을 "명시적으로 null로 지울 것"과 "이번 요청에서 건드리지 않을 것"을 구분하기 위해 `UpdatePingPongReason`(bool) 플래그를 요청 바디에 추가했다 — nullable 필드 하나만으로는 두 의도를 구분할 수 없어서.
 
 ## 핑퐁/SLA 정지 로직 설계 의도
 
-SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStatusEvent`(`IsSlaPauseEvent=true`인 이벤트들)로부터 매번 계산하는 방식(`TicketService.CalculatePausedDuration(ticketId)`)을 쓴다.
+SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStatusEvent`(`IsSlaPauseEvent=true`인 이벤트들)로부터 매번 계산하는 방식(`Features/Sla/SlaCalculator.CalculatePausedDurationAsync(ticketId)`)을 쓴다.
 
 **왜 컬럼 캐싱이 아니라 이벤트 소싱인가**: 캐싱된 누적값은 정지/재개가 반복될 때마다 갱신 로직을 정확히 맞춰야 하고, 버그가 나면 값이 조용히 틀어져도 감지하기 어렵다. 이벤트 로그에서 매번 계산하면 (1) 감사(audit) 목적으로 "언제, 왜 정지됐는지"가 그대로 남고, (2) 계산 로직에 버그가 있어도 재계산만 하면 되며 데이터 자체는 항상 진실을 유지하고, (3) SLA 정책이 바뀌어도 과거 이벤트를 재해석해서 소급 계산할 수 있다. 티켓 수/이벤트 수가 이 시스템 규모(상담원 ~100명)에서는 매번 계산해도 성능 문제가 되지 않는다.
 
@@ -122,7 +127,7 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
 
 | 에이전트 | 담당 범위 | 비고 |
 |---|---|---|
-| `backend-architect` | `src/Itsm.Api`의 Controllers, Services, Domain, Data | 도메인 모델·마이그레이션·API 컨트롤러 |
+| `backend-architect` | `src/Itsm.Api`의 Features, Shared, Domain, Data | 도메인 모델·마이그레이션·API 컨트롤러 |
 | `frontend-architect` | `src/Itsm.Api/ClientApp` 전체 | React + shadcn/ui + TanStack, 색상은 `docs/design-tokens.md` 준수 |
 | `build-integration` | `.csproj` 빌드 타겟, `vite.config.ts` 프록시, `Program.cs` 정적 파일 서빙 | dev/prod 두 모드 다 동작 검증까지 담당 |
 | `db-schema-reviewer` | 리뷰 전용, 코드 작성 안 함 | backend-architect의 스키마가 섹션 3 설계 원칙을 지켰는지 검토 |
@@ -144,18 +149,24 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
 - **SLA 초과(`IsOverdue`) 계산 방식**: `SlaPolicy.ResolutionHours`와 비교할 "경과 시간"은 `(기준시각 - CreatedAt) - CalculatePausedDuration`으로 계산한다. `Closed` 티켓은 더 이상 추적하지 않고(`false`), `Resolved` 티켓은 `ResolvedAt` 기준(제때 해결했는지), 그 외(진행중/재오픈)는 현재 시각 기준으로 판단한다. 문서에 계산식이 명시돼 있지 않아 임의로 정한 것 — SLA 정책이 더 구체화되면 재조정이 필요할 수 있다.
 - **목록 조회 페이징/그룹핑 순서**: `GET /api/tickets`는 필터링 → 정렬 → 페이징(→ totalCount는 페이징 전 기준) → 그 페이지 안에서만 그룹핑, 순서로 처리한다. 그룹별로 전체 데이터를 다 내려주는 무한 그룹 UI가 아니라 페이지 단위 게시판이 기본 요구사항이라고 판단했기 때문. 필터(`status/priority/type/assigneeId/pingPongOnly/search`)는 SQL에서, `slaState=overdue` 필터·정렬·그룹핑은 인메모리에서 처리한다(이 규모에서는 성능 문제 없음 — 핑퐁/SLA 정지 로직 설계 의도 절 참고).
 - **`SavedView` 엔티티 추가** (Phase 3): 문서에 스키마가 없어서 최소 형태로 새로 만들었다 — `Id, Name, OwnerUserId(FK), FiltersJson(string), CreatedAt`만 두고, 필터 조합 자체는 파싱/검증하지 않고 JSON 문자열째로 저장/반환한다(프론트의 쿼리 파라미터 구조를 서버가 알 필요 없게). 마이그레이션명 `AddSavedView`.
-- **티켓 번호(`TicketNumber`) 채번 방식**: `HD-`  접두사 뒤 숫자 중 현재 존재하는 최댓값 + 1로 생성한다(`TicketService.GenerateTicketNumberAsync`). 동시 생성 경합에 대한 락은 걸지 않았다 — 이 규모(상담원 ~100명)에서 초당 다수의 동시 티켓 생성이 발생할 가능성은 낮다고 보고 범위에서 제외. 실제 운영 트래픽이 커지면 DB 시퀀스나 유니크 제약 위반 시 재시도 로직 추가를 고려해야 한다.
+- **티켓 번호(`TicketNumber`) 채번 방식**: `HD-`  접두사 뒤 숫자 중 현재 존재하는 최댓값 + 1로 생성한다(`Features/Tickets/TicketService.GenerateTicketNumberAsync`). 동시 생성 경합에 대한 락은 걸지 않았다 — 이 규모(상담원 ~100명)에서 초당 다수의 동시 티켓 생성이 발생할 가능성은 낮다고 보고 범위에서 제외. 실제 운영 트래픽이 커지면 DB 시퀀스나 유니크 제약 위반 시 재시도 로직 추가를 고려해야 한다.
 - **enum JSON 직렬화**: `Program.cs`에 `JsonStringEnumConverter`를 등록해서 API 요청/응답의 enum이 숫자가 아니라 `"InProgress"` 같은 문자열로 오가도록 했다. 쿼리스트링의 콤마 구분 리스트(`status=InProgress,Triage`)는 모델 바인딩으로 자동 변환되지 않아 컨트롤러에서 수동 파싱한다.
 - **자동 종료 배치의 "행위자"**: `AutoCloseBackgroundService`가 남기는 `TicketStatusEvent.ChangedById`는 무인 액션이지만 FK가 필수라 전용 시스템 계정 없이 "대표 담당자 → 첫 담당자 → 요청자" 순으로 대체한다. Entra ID 연동 이후 전용 시스템 계정 도입을 고려할 것(TODO 주석으로 표시).
 - **TanStack Table v9 채택** (Phase 4, 2026-08-31): 설치 시점 최신 버전이 v9라 scaffold 문서의 v8 예시(`useReactTable`/`getCoreRowModel()`)와 API가 다름 — `tableFeatures()` 레지스트리 방식으로 구현하고 `rowSelectionFeature`만 등록했다. 정렬/필터/그룹핑은 TanStack 기능을 쓰지 않고 서버 결과를 그대로 렌더링만 한다(서버가 이미 필터/정렬/그룹핑을 하므로 — 위 "목록 조회 페이징/그룹핑 순서" 결정과 일관되게 테이블은 컬럼 렌더링+행선택만 담당).
 - **Tailwind v4 CSS-first 설정** (Phase 4): `tailwind.config.ts` 파일 자체가 없다 — v4는 `src/index.css`의 `@theme inline` 블록에서 토큰을 정의한다. `docs/design-tokens.md`의 예시가 v3(`tailwind.config.ts`) 문법이라 그대로 옮기지 않고 v4 문법으로 이식했으니, 새 상태/우선순위 토큰을 추가할 때는 `index.css`를 고쳐야 한다.
-- **`User` 목록 조회 API 없음 → mock 사용자 하드코딩** (Phase 4): 담당자/요청자 선택 UI용으로 `ClientApp/src/api/mockUsers.ts`에 `Data/SeedData.cs`를 참고한 6명을 하드코딩해뒀다. 실제 DB id와 다를 수 있어 표시/후보 목록 용도로만 쓴다 — 진짜 사용자 조회 API가 생기면 교체 필요.
+- **`User` 목록 조회 API 없음 → mock 사용자 하드코딩** (Phase 4): 담당자/요청자 선택 UI용으로 `ClientApp/src/shared/api/mockUsers.ts`에 `Data/SeedData.cs`를 참고한 6명을 하드코딩해뒀다. 실제 DB id와 다를 수 있어 표시/후보 목록 용도로만 쓴다 — 진짜 사용자 조회 API가 생기면 교체 필요.
 - **프론트 mock 데이터 스위치**: 게시판은 기본적으로 실제 `GET /api/tickets`를 쓰고(TanStack Query, 30초 폴링), `ClientApp/.env.local`에 `VITE_USE_MOCK_TICKETS=true`를 두면 `features/board/mockTickets.ts`의 mock 데이터로 전환되는 개발자 전용 스위치가 있다(기본 off, `.env.example` 참고).
 - **벌크 액션은 단건 API 반복 호출**: 벌크 상태변경/담당자 지정용 전용 엔드포인트가 없어서, 선택된 티켓마다 기존 단건 API(`PATCH .../status` 등)를 `Promise.allSettled`로 반복 호출하고 성공/실패를 토스트로 부분 안내한다.
-- **"새 티켓" 생성 폼** (Phase 4 마무리, 2026-08-31): `features/board/CreateTicketDialog.tsx`(shadcn `Dialog`)로 구현 완료. `AppHeader.tsx`의 "새 티켓" 버튼에 연결, `useCreateTicketMutation()` 사용. `createdByUserId`는 입력 UI 없이 생략(서버가 `RequesterId`로 대체). 성공 시 방금 만든 티켓의 상세 모달을 자동으로 연다.
+- **"새 티켓" 생성 폼** (Phase 4 마무리, 2026-08-31): `features/tickets/CreateTicketDialog.tsx`(shadcn `Dialog`)로 구현 완료. `features/board/AppHeader.tsx`의 "새 티켓" 버튼에 연결, `useCreateTicketMutation()` 사용. `createdByUserId`는 입력 UI 없이 생략(서버가 `RequesterId`로 대체). 성공 시 방금 만든 티켓의 상세 모달을 자동으로 연다.
 - **벌크 "재오픈" 사유 입력** (Phase 4 마무리, 2026-08-31): `Reopened`는 서버가 `Reason`을 필수로 요구하므로, `BulkActionBar.tsx`에서 `Reopened` 선택 시 바로 호출하지 않고 `Dialog`+`Textarea`로 사유를 먼저 받는다(벌크 작업이라 인라인 입력보다 명시적 확인 단계가 낫다고 판단). 나머지 상태는 사유 없이 즉시 호출.
 
-- **참조자(Observer) 추가** (2026-12-03): 담당자가 아닌 CC/감독 목적의 참조자를 `TicketObserver`(복합키 `TicketId+UserId`, `Role: ObserverRole{Cc,Supervisor}`, `AddedAt`) 별도 테이블로 추가했다. 마이그레이션명은 `AddTicketObserver`. `TicketAssignee`에 Role 컬럼을 넣지 않은 이유는 담당자 필터, `AssigneeCount`, 담당자별 그룹핑, 대표 담당자 유니크 인덱스, 자동종료 행위자 대체 로직이 모두 "TicketAssignee 행 = 담당자"를 전제로 하기 때문이다. 한 사람이 같은 티켓의 담당자이면서 참조자일 수는 없다. 담당자를 참조자로 추가하려 하면 409를 반환하고, 참조자를 담당자로 지정하면 참조자 행은 같은 트랜잭션에서 자동 제거된다. 참조자는 상세 DTO(`Observers`)에만 노출하고 목록 DTO에는 넣지 않았다. 티켓을 만들 때 `CreateTicketRequest.Observers`(선택)로 참조자를 함께 지정할 수 있고, 티켓과 같은 `SaveChanges`에서 저장된다(같은 userId가 중복으로 오면 마지막 Role을 쓴다). 이미 있는 티켓은 상세 모달에서 추가/해제/역할 전환을 한다. 칩 UI는 `components/domain/ObserverPicker.tsx`로 공용화해 새 티켓 다이얼로그와 상세 모달이 함께 쓴다. 목록 조회는 `observerId` 쿼리 파라미터로 "내가 참조 중인 티켓"을 필터링할 수 있다(프론트 필터 UI는 아직 없음). Teams 알림이 붙으면 참조자도 알림 대상에 포함해야 한다.
+- **참조자(Observer) 추가** (2026-12-03): 담당자가 아닌 참조자를 `TicketObserver`(복합키 `TicketId+UserId`, `AddedAt`) 별도 테이블로 추가했다. 마이그레이션명은 `AddTicketObserver`. `TicketAssignee`에 Role 컬럼을 넣지 않은 이유는 담당자 필터, `AssigneeCount`, 담당자별 그룹핑, 대표 담당자 유니크 인덱스, 자동종료 행위자 대체 로직이 모두 "TicketAssignee 행 = 담당자"를 전제로 하기 때문이다. 한 사람이 같은 티켓의 담당자이면서 참조자일 수는 없다. 담당자를 참조자로 추가하려 하면 409를 반환하고, 참조자를 담당자로 지정하면 참조자 행은 같은 트랜잭션에서 자동 제거된다. 참조자는 상세 DTO(`Observers`)에만 노출하고 목록 DTO에는 넣지 않았다. 티켓을 만들 때 `CreateTicketRequest.Observers`(선택)로 참조자를 함께 지정할 수 있고, 티켓과 같은 `SaveChanges`에서 저장된다(같은 userId가 중복으로 오면 한 번만 추가). 이미 있는 티켓은 상세 모달에서 추가/해제한다. 칩 UI는 `features/observers/ObserverPicker.tsx`로 공용화해 새 티켓 다이얼로그와 상세 모달이 함께 쓴다. 목록 조회는 `observerId` 쿼리 파라미터로 "내가 참조 중인 티켓"을 필터링할 수 있다(프론트 필터 UI는 아직 없음). Teams 알림이 붙으면 참조자도 알림 대상에 포함해야 한다. **역할 구분 제거 (2026-12-04)**: 처음엔 `ObserverRole{Cc,Supervisor}` 역할 컬럼이 있었으나 CC와 감독을 나눌 필요가 없다는 사용자 판단으로 제거했다(마이그레이션 `RemoveObserverRole`, 기존 참조자 행은 유지되고 Role 컬럼만 삭제). 이미 참조자인 사용자를 다시 POST하면 변경 없이 성공(멱등).
+
+- **기능별 폴더 재구성** (2026-12-04): 프로세스 이해를 쉽게 하려고 백엔드(레이어별 `Controllers/Services/Contracts`)와 프론트(`api/`, `components/domain/`, `ticket-detail/`)를 기능별 폴더로 바꿨다. 백엔드 `Features/<기능>`과 프론트 `features/<기능>`이 1:1로 같은 이름이다(대응표는 `PROJECT_SUMMARY.md` 12장). 동작·API URL·DB 스키마는 바뀌지 않았다.
+  - 백엔드: 862줄 `TicketService`를 Board/Tickets/StatusWorkflow/Sla/Assignees/Observers/Comments 서비스로 분할했다. 컨트롤러는 모두 `Shared/ApiControllerBase`를 상속하고 기존 라우트를 그대로 쓴다. 변경 후 상세를 돌려줘야 하는 서비스는 `ITicketService.GetTicketDetailAsync`를 주입받는다. 엔티티→DTO 변환은 각 DTO의 `From()`과 `Tickets/TicketDetailMapper`. `Domain/`, `Data/`는 공유라 그대로.
+  - 프론트: 각 기능 폴더에 `api.ts`(API 함수 + 훅)와 `types.ts`를 둔다. 여러 기능이 서로의 캐시를 건드리므로 캐시 키(`shared/api/queryKeys.ts`)와 티켓 변경 mutation의 공통 onSuccess(`shared/api/ticketCache.ts`의 `applyTicketChange`)는 shared에 둔다.
+  - **Redux `uiSlice` 제거**: 상세 모달이 열린 티켓(`selectedTicketId`)은 이미 URL(`/tickets/:id`)과 동기화돼 있었으므로 Redux 사본을 없애고 `TicketDetailDialog`가 `useParams`로 직접 읽는다. 상세를 열려면 `navigate(`/tickets/${id}`)`, 닫으면 `/`. 이 과정에서 "새 티켓 생성 후 상세 자동 열기"가 URL을 바꾸지 않던 문제도 같이 정리됐다(이제 `/tickets/{새id}`로 이동). Redux 슬라이스는 `boardSlice` 하나만 남았다.
+  - 계획(PROJECT_SUMMARY 12장 초안)과 다르게 한 것: `lib/utils.ts`는 shadcn 전용 파일이라 `components/ui`와 같은 이유로 위치 유지. `AppHeader`는 새 티켓 다이얼로그·내보내기를 import하고 게시판에서만 쓰여서 `shared`가 아니라 `features/board`에 둠. `statusMeta.ts`는 공용 라벨(`shared/lib/enumMeta.ts`), 전이 규칙(`features/status-workflow/statusTransitions.ts`), Group/Sort 라벨(`features/board/labels.ts`)로 나눔.
 
 ## API 라우트 (Phase 3 구현 완료)
 
@@ -167,7 +178,7 @@ PATCH  /api/tickets/{id}
 PATCH  /api/tickets/{id}/status  상태 전이 + PingPongReason 변경 (위 "결정 기록" 참고)
 POST   /api/tickets/{id}/assignees
 DELETE /api/tickets/{id}/assignees/{userId}
-POST   /api/tickets/{id}/observers           참조자(CC/Supervisor) 추가, 같은 userId 재요청 시 Role만 갱신
+POST   /api/tickets/{id}/observers           참조자 추가, 이미 참조자면 변경 없이 성공(멱등)
 DELETE /api/tickets/{id}/observers/{userId}
 
 GET    /api/tickets/{id}/comments

@@ -1,17 +1,16 @@
-import { useEffect, useMemo } from "react"
-import { useNavigate, useParams } from "react-router-dom"
+import { useMemo } from "react"
+import { useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/app/hooks"
-import { openTicketDrawer } from "@/app/uiSlice"
-import { AppHeader } from "@/components/layout/AppHeader"
+import { AppHeader } from "./AppHeader"
 import { Button } from "@/components/ui/button"
-import { useTicketsQuery } from "@/api/tickets"
+import { useTicketsQuery } from "./api"
 import { BoardTable } from "./BoardTable"
 import { BoardToolbar } from "./BoardToolbar"
 import { BulkActionBar } from "./BulkActionBar"
-import { SavedViewTabs } from "./SavedViewTabs"
+import { SavedViewTabs } from "@/features/saved-views/SavedViewTabs"
 import { selectBoardQuery, setPage, setSelected } from "./boardSlice"
 import { buildMockTicketListResponse } from "./mockTickets"
-import { TicketDetailDialog } from "@/features/ticket-detail/TicketDetailDialog"
+import { TicketDetailDialog } from "@/features/tickets/TicketDetailDialog"
 
 // dev 전용 스위치: 백엔드(dotnet run) 없이 게시판 UI(필터/그룹/정렬/벌크액션)만 먼저 확인하고 싶을 때
 // ClientApp/.env.local에 VITE_USE_MOCK_TICKETS=true를 넣으면 mock 데이터로 렌더링된다.
@@ -21,13 +20,7 @@ const USE_MOCK = import.meta.env.VITE_USE_MOCK_TICKETS === "true"
 export function BoardPage() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
-  const { id } = useParams<{ id: string }>()
   const board = useAppSelector((s) => s.board)
-
-  // /tickets/:id로 바로 들어오거나 새로고침해도 해당 티켓 Sheet가 열리도록 URL -> Redux로 동기화.
-  useEffect(() => {
-    if (id) dispatch(openTicketDrawer(Number(id)))
-  }, [id, dispatch])
 
   // 조회 조건이 실제로 바뀔 때만 참조가 바뀜 (행 선택 등 화면 전용 상태 변경에는 그대로) — boardSlice.ts 참고.
   const query = useAppSelector(selectBoardQuery)
