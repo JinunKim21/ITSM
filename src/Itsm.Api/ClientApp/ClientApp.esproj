@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk/1.0.7204101">
+  <!--
+    Visual Studio가 ClientApp을 JavaScript/TypeScript 프로젝트로 인식하게 하기 위한 파일.
+    Itsm.Api.csproj가 ClientApp\**를 아이템에서 전부 제외하고 있어서, 이 파일이 없으면 VS가 .ts/.tsx를
+    "기타 파일"로 열어 tsconfig.json(경로 별칭 @/*, jsx 설정 등)을 못 읽고 전부 빨간 줄을 띄운다.
+
+    편집기 지원(IntelliSense, 타입 검사)만을 위한 프로젝트다. 빌드/배포 파이프라인은 그대로다:
+    - dotnet build / VS 빌드 때 npm install, npm run build를 돌리지 않는다(아래 두 속성).
+    - 프로덕션 번들은 여전히 Itsm.Api.csproj의 publish 타겟이 만든다.
+    - 개발 서버는 지금처럼 터미널에서 npm run dev로 띄운다.
+  -->
+  <PropertyGroup>
+    <ShouldRunNpmInstall>false</ShouldRunNpmInstall>
+    <ShouldRunBuildScript>false</ShouldRunBuildScript>
+    <StartupCommand>npm run dev</StartupCommand>
+    <BuildOutputFolder>$(MSBuildProjectDirectory)\dist</BuildOutputFolder>
+  </PropertyGroup>
+</Project>
