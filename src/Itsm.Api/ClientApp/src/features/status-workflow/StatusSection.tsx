@@ -3,7 +3,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button"
 import { useUpdateTicketStatusMutation } from "./api"
 import { ApiError } from "@/shared/api/client"
-import { CURRENT_USER_ID } from "@/shared/api/mockUsers"
 import { PING_PONG_META, STATUS_META } from "@/shared/lib/enumMeta"
 import { ALLOWED_TRANSITIONS } from "./statusTransitions"
 import { formatPausedDuration } from "@/shared/lib/format"
@@ -29,7 +28,7 @@ export function StatusSection({ ticket }: { ticket: TicketDetailDto }) {
       reason = input
     }
     updateStatus.mutate(
-      { status: next, actorUserId: CURRENT_USER_ID, updatePingPongReason: false, reason },
+      { status: next, updatePingPongReason: false, reason },
       { onError: (err) => toast.error(err instanceof ApiError ? err.message : "상태 변경에 실패했어요.") },
     )
   }
@@ -37,14 +36,14 @@ export function StatusSection({ ticket }: { ticket: TicketDetailDto }) {
   const handlePingPongChange = (value: string) => {
     const next: PingPongReason | null = value === "none" ? null : (value as PingPongReason)
     updateStatus.mutate(
-      { status: ticket.status, pingPongReason: next, actorUserId: CURRENT_USER_ID, updatePingPongReason: true },
+      { status: ticket.status, pingPongReason: next, updatePingPongReason: true },
       { onError: (err) => toast.error(err instanceof ApiError ? err.message : "지연 사유 변경에 실패했어요.") },
     )
   }
 
   const handleClose = () => {
     updateStatus.mutate(
-      { status: "Closed", actorUserId: CURRENT_USER_ID, updatePingPongReason: false },
+      { status: "Closed", updatePingPongReason: false },
       { onError: (err) => toast.error(err instanceof ApiError ? err.message : "종료에 실패했어요.") },
     )
   }
@@ -53,7 +52,7 @@ export function StatusSection({ ticket }: { ticket: TicketDetailDto }) {
     const input = window.prompt("재오픈 사유를 입력해주세요 (필수)")
     if (!input) return
     updateStatus.mutate(
-      { status: "Reopened", reason: input, actorUserId: CURRENT_USER_ID, updatePingPongReason: false },
+      { status: "Reopened", reason: input, updatePingPongReason: false },
       { onError: (err) => toast.error(err instanceof ApiError ? err.message : "재오픈에 실패했어요.") },
     )
   }

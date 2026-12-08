@@ -8,8 +8,8 @@ export interface SavedViewDto {
   createdAt: string
 }
 
+/** 소유자는 보내지 않는다 — 서버가 현재 로그인 사용자로 정한다. */
 export interface CreateSavedViewRequest {
   name: string
-  ownerUserId: number
   filtersJson: string
 }

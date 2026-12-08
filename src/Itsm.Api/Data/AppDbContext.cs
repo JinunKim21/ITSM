@@ -20,6 +20,23 @@ public class AppDbContext : DbContext
     public DbSet<SlaPolicy> SlaPolicies => Set<SlaPolicy>();
     public DbSet<SavedView> SavedViews => Set<SavedView>();
 
+    /// <summary>
+    /// 모든 DateTime은 UTC로 저장한다(DateTime.UtcNow). 그런데 SQL Server datetime2는 Kind를 보존하지 않아
+    /// 읽어오면 Kind=Unspecified가 되고, JSON에 "Z" 없이 직렬화돼 브라우저가 로컬(KST) 시각으로 오해한다
+    /// (화면에 9시간 이른 시각·"9시간 전"으로 표시되던 문제). 읽을 때 Kind=Utc를 붙여 "...Z"로 나가게 한다.
+    /// 컬럼 타입은 그대로라 마이그레이션은 필요 없다.
+    /// </summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<UtcDateTimeConverter>();
+    }
+
+    private sealed class UtcDateTimeConverter()
+        : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
+            v => v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : v,
+            v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

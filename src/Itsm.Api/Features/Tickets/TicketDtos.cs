@@ -43,8 +43,8 @@ public class TicketDetailDto
 
 /// <summary>
 /// POST /api/tickets 요청 본문.
-/// CreatedByUserId: 이 티켓 접수를 실제로 등록한 상담원(요청자 본인이 아닐 수 있음 — 전화 접수 등).
-/// 지정하지 않으면 RequesterId로 대체한다. TODO(인증 연동 전 임시 필드).
+/// RequesterId: 요청자(도움이 필요한 직원). 등록한 사람과 다를 수 있다(상담원 대리 접수 등).
+/// 등록한 사람(최초 상태 이벤트의 행위자)은 바디로 받지 않고 현재 로그인 사용자로 기록한다.
 /// </summary>
 public class CreateTicketRequest
 {
@@ -53,9 +53,17 @@ public class CreateTicketRequest
     public int RequesterId { get; set; }
     public TicketType Type { get; set; }
     public TicketPriority Priority { get; set; }
-    public int? CreatedByUserId { get; set; }
 
-    /// <summary>생성과 동시에 지정할 참조자. 생략 가능. 티켓과 같은 SaveChanges로 저장된다.</summary>
+    /// <summary>
+    /// 생성과 동시에 지정할 담당자. 생략 가능. 티켓과 같은 SaveChanges로 저장된다.
+    /// IsPrimary=true인 첫 항목이 대표 담당자가 되고, 아무도 표시하지 않았으면 첫 항목이 대표가 된다.
+    /// </summary>
+    public List<AddAssigneeRequest>? Assignees { get; set; }
+
+    /// <summary>
+    /// 생성과 동시에 지정할 참조자. 생략 가능. 티켓과 같은 SaveChanges로 저장된다.
+    /// Assignees에도 있는 사용자는 담당자로만 저장한다(담당자이면서 참조자일 수 없음).
+    /// </summary>
     public List<AddObserverRequest>? Observers { get; set; }
 }
 

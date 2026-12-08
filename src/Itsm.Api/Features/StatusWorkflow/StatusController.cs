@@ -17,5 +17,10 @@ public class StatusController : ApiControllerBase
     // PATCH /api/tickets/{id}/status
     [HttpPatch("{id:int}/status")]
     public async Task<ActionResult<TicketDetailDto>> UpdateStatus(int id, [FromBody] UpdateTicketStatusRequest request, CancellationToken ct)
-        => OkOrError(await _statusWorkflow.UpdateStatusAsync(id, request, ct));
+    {
+        var me = await GetCurrentUserAsync(ct);
+        if (me == null) return UnauthorizedUser();
+
+        return OkOrError(await _statusWorkflow.UpdateStatusAsync(id, me.Id, request, ct));
+    }
 }

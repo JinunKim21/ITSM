@@ -1,4 +1,4 @@
-import type { AssigneeDto } from "@/features/assignees/types"
+import type { AddAssigneeRequest, AssigneeDto } from "@/features/assignees/types"
 import type { AddObserverRequest, ObserverDto } from "@/features/observers/types"
 import type { PingPongReason, TicketPriority, TicketStatus, TicketType } from "@/shared/api/types"
 
@@ -51,13 +51,16 @@ export interface TicketDetailDto {
   timeline: TicketTimelineEntryDto[]
 }
 
+/** 등록한 사람은 보내지 않는다 — 서버가 현재 로그인 사용자로 기록한다. 요청자는 등록한 사람과 다를 수 있다. */
 export interface CreateTicketRequest {
   title: string
   description: string
   requesterId: number
   type: TicketType
   priority: TicketPriority
-  createdByUserId?: number
+  /** 첫 isPrimary=true 항목(없으면 첫 항목)이 대표 담당자 */
+  assignees?: AddAssigneeRequest[]
+  /** assignees에도 있는 사용자는 서버가 담당자로만 저장 */
   observers?: AddObserverRequest[]
 }
 

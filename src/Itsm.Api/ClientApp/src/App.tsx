@@ -2,7 +2,9 @@ import { Route, Routes } from "react-router-dom"
 import { BoardPage } from "@/features/board/BoardPage"
 
 // 라우팅: 게시판이 기본 화면이고, 티켓 상세는 게시판 위에 뜨는 Sheet라서
-// /tickets/:id도 같은 BoardPage를 렌더링한 뒤 id 파라미터로 해당 Sheet를 연다 (딥링크 가능하게).
+// /tickets/:id도 같은 BoardPage를 렌더링한 뒤 id 파라미터로 해당 상세 모달을 연다 (딥링크 가능하게).
+// /tickets/new도 /tickets/:id(id="new")로 매칭되며, 상세 모달이 "새 티켓" 작성 모드로 열린다.
+// (별도 /tickets/new 라우트를 두면 :id 파라미터가 사라져 모달이 열리지 않으니 추가하지 말 것)
 function App() {
   return (
     <Routes>

@@ -413,3 +413,81 @@ export function applyTicketChange(queryClient, id, detail) {
 - 공용 enum 타입(`TicketStatus` 등)은 `shared/api/types.ts`에 남겼다.
 - 백엔드에 `Shared/ApiControllerBase.cs`를 추가했다. 기존 `TicketsController`에 있던 에러 응답 변환(`ToErrorResult`)을 나뉜 컨트롤러들이 같이 쓰기 위함.
 - 부수 효과: 새 티켓을 만든 뒤 상세를 자동으로 열 때 전에는 URL이 `/`에 머물렀는데, 이제 `/tickets/{새id}`로 이동한다(uiSlice 제거 결과).
+
+## 13. 요청 → 조회 → 응답 흐름 (기능별 폴더 기준)
+
+> 프론트 경로는 `ClientApp/src/` 기준, 백엔드 경로는 `src/Itsm.Api/` 기준이다. 통신 방식(프록시, apiFetch) 자체는 7장 "프론트 → 백엔드 통신 방식" 참고.
+
+### 13.1 게시판 목록 조회 (`GET /api/tickets`)
+
+```
+[프론트] BoardPage ─ Redux(필터) ─▶ useTicketsQuery ─▶ listTickets ─▶ apiFetch ──┐
+                                                                                  │ HTTP
+[백엔드]  BoardController ─▶ BoardService ─▶ EF Core(DB) + SlaCalculator ◀────────┘
+              │
+              └─▶ JSON 응답 ─▶ apiFetch ─▶ TanStack Query 캐시 ─▶ BoardTable 렌더링
+```
+
+**① 프론트: 요청 만들기**
+
+| 단계 | 파일 | 하는 일 |
+|---|---|---|
+| 조건 읽기 | `features/board/BoardPage.tsx` | Redux `boardSlice`에서 필터·정렬·그룹·페이지를 `selectBoardQuery`로 꺼냄 |
+| 훅 호출 | `features/board/api.ts` → `useTicketsQuery(query)` | TanStack Query가 캐시 키 `["tickets","list",query]`(`shared/api/queryKeys.ts`)로 캐시를 먼저 확인. 없거나 오래됐으면 서버에 요청. 30초마다 자동 재조회 |
+| URL 만들기 | 같은 파일 `listTickets` | `?status=InProgress,Triage&groupBy=status&page=1...` 형태로 쿼리스트링 생성 |
+| 전송 | `shared/api/client.ts` → `apiFetch` | 상대경로 `/api/tickets?...`로 `fetch`. 개발 모드는 Vite(5173) 프록시가 Kestrel(5012)로 넘기고, 운영은 같은 서버라 바로 도착 |
+
+**② 백엔드: 요청 받기 → 조회**
+
+| 단계 | 파일 | 하는 일 |
+|---|---|---|
+| 라우팅 | `Features/Board/BoardController.cs` | `[Route("api/tickets")]` + `[HttpGet]`가 받음. 쿼리스트링을 파라미터로 바인딩하고, 콤마 리스트는 enum으로 직접 파싱(잘못된 값이면 400). 결과를 `TicketListQuery`에 담음 |
+| 서비스 주입 | `Program.cs`의 DI | 컨트롤러 생성자에 `IBoardService`(→ `BoardService`)가 주입됨 |
+| DB 조회 | `Features/Board/BoardService.cs` | `AppDbContext`(`Data/`)로 `Tickets`를 조회. 요청자·담당자는 `Include`로 함께 가져오고, 상태·우선순위·유형·담당자·검색 필터는 **SQL로** 처리 |
+| SLA 계산 | `Features/Sla/SlaCalculator.cs` | 조회된 티켓들의 핑퐁 정지 이벤트를 한 번에 읽어 정지시간을 계산하고, SLA 정책표를 가져옴 |
+| 가공 | `BoardService` | ① 엔티티를 목록 DTO로 변환(`AssigneeDto.From`, `SlaCalculator.ComputeIsOverdue`) ② overdue 필터 ③ 정렬 ④ 페이징 ⑤ 페이지 안에서 그룹핑(그룹 이름은 `Shared/EnumLabels.cs`). ②~⑤는 **인메모리** |
+| 응답 | `BoardController` → `Ok(result)` | `TicketListResponse`(`Features/Board/BoardDtos.cs`)를 JSON으로 직렬화. 필드는 camelCase, enum은 `"InProgress"` 같은 문자열 |
+
+**③ 프론트: 받아서 그리기**
+
+| 단계 | 파일 | 하는 일 |
+|---|---|---|
+| 파싱 | `apiFetch` | JSON을 파싱해 `TicketListResponse` 타입(`features/board/types.ts`)으로 취급. 실패 응답이면 `ApiError`를 던짐 |
+| 캐시 저장 | TanStack Query | 결과를 캐시에 넣고 `data / isLoading / isError`를 BoardPage에 돌려줌 |
+| 렌더링 | `features/board/BoardTable.tsx` + `columns.tsx` | 그룹별로 행을 그림. 각 칸은 여러 기능의 표시 컴포넌트를 씀: `StatusBadge`(status-workflow), `SlaTag`(sla), `AvatarStack`(assignees), `PriorityDot`(shared). 한글 라벨과 색은 `shared/lib/enumMeta.ts` |
+
+### 13.2 상세 열기 → 상태 변경 (`GET` 후 `PATCH`)
+
+**상세 조회**
+1. 행 클릭 → `navigate("/tickets/5")`
+2. `features/tickets/TicketDetailDialog.tsx`가 URL의 `:id`를 읽고 `useTicketQuery(5)` 호출 → `GET /api/tickets/5`
+3. 백엔드 `Features/Tickets/TicketsController` → `TicketService.GetTicketDetailAsync`
+   - 댓글·상태이력·담당자·참조자를 `Include`로 조회
+   - `SlaCalculator`로 정지시간 계산
+   - `TicketDetailMapper`가 댓글과 상태이력을 시간순 타임라인으로 합쳐 `TicketDetailDto`를 만듦
+4. 모달이 각 기능의 섹션을 조립해서 그림: `StatusSection`(status-workflow), `AssigneeSection`(assignees), `ObserverSection`(observers), `CommentTimeline`·`CommentComposer`(comments)
+
+**상태 변경**
+
+| 단계 | 파일 | 하는 일 |
+|---|---|---|
+| 버튼 클릭 | `features/status-workflow/StatusSection.tsx` | 누를 수 있는 상태는 `statusTransitions.ts`(서버 규칙 미러)로 미리 거름 |
+| 요청 | `features/status-workflow/api.ts` → `useUpdateTicketStatusMutation` | `PATCH /api/tickets/5/status` + `{status, actorUserId, ...}` |
+| 수신 | `Features/StatusWorkflow/StatusController.cs` | `IStatusWorkflowService`에 넘김 |
+| 검증·저장 | `Features/StatusWorkflow/StatusWorkflowService.cs` | `StatusTransitions.IsAllowed`로 전이를 검사하고, `TicketStatusEvent` 기록과 `ResolvedAt` 세팅 후 `SaveChanges` |
+| 응답 만들기 | 같은 서비스 | `ITicketService.GetTicketDetailAsync`로 **변경된 최신 상세**를 만들어 반환 |
+| 실패 처리 | `Shared/ServiceResult` → `Shared/ApiControllerBase.OkOrError` | 실패하면 `400/404/409 + {message}` → 프론트 `apiFetch`가 `ApiError`로 던짐 → 토스트로 메시지 표시 |
+| 화면 갱신 | `shared/api/ticketCache.ts` → `applyTicketChange` | ① 받은 상세를 상세 캐시에 바로 넣음 → 모달이 즉시 바뀜 ② `["tickets"]` 전체를 무효화 → 게시판 목록도 자동으로 다시 조회 |
+
+담당자·참조자 추가/삭제도 폴더만 다를 뿐 흐름이 똑같다(`features/assignees` ↔ `Features/Assignees`, `features/observers` ↔ `Features/Observers`). 댓글 작성은 응답이 상세가 아니라 `CommentDto`라서, `applyTicketChange` 대신 상세 캐시만 무효화해 타임라인을 다시 받아온다.
+
+### 13.3 어디를 보면 되나
+
+| 궁금한 것 | 프론트 | 백엔드 |
+|---|---|---|
+| 이 화면이 어떤 API를 부르지? | `features/<기능>/api.ts` | `Features/<기능>/*Controller.cs` |
+| 주고받는 데이터 모양은? | `features/<기능>/types.ts` | `Features/<기능>/*Dtos.cs` |
+| 실제 비즈니스 로직은? | (없음, 화면만) | `Features/<기능>/*Service.cs` |
+| 공통 처리 | `shared/api/`(fetch, 캐시 키, 캐시 갱신) | `Shared/`(ServiceResult, 에러 응답), `Data/`, `Domain/` |
+
+같은 기능이면 양쪽 폴더 이름이 짝이라, 한 기능을 볼 때 두 폴더만 열면 된다.

@@ -11,7 +11,7 @@ export interface MockUser {
 }
 
 export const MOCK_USERS: MockUser[] = [
-  { id: 1, name: "김민준", department: "IT지원팀" },
+  { id: 1, name: "김진운", department: "IT지원팀" },
   { id: 2, name: "이서연", department: "IT지원팀" },
   { id: 3, name: "박지훈", department: "IT지원팀" },
   { id: 4, name: "최유진", department: "재무팀" },
@@ -19,5 +19,3 @@ export const MOCK_USERS: MockUser[] = [
   { id: 6, name: "강도현", department: "마케팅팀" },
 ]
 
-/** 인증 연동 전까지 "현재 사용자"로 취급할 임시 값. TODO: Entra ID 연동 후 로그인 사용자로 교체. */
-export const CURRENT_USER_ID = 1

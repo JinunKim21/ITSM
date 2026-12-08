@@ -1,5 +1,6 @@
 using Itsm.Api.Data;
 using Itsm.Api.Domain;
+using Itsm.Api.Features.Assignees;
 using Itsm.Api.Features.Observers;
 using Itsm.Api.Features.Sla;
 using Itsm.Api.Shared;
@@ -12,7 +13,8 @@ public interface ITicketService
 {
     Task<TicketDetailDto?> GetTicketDetailAsync(int ticketId, CancellationToken ct = default);
 
-    Task<ServiceResult<TicketDetailDto>> CreateTicketAsync(CreateTicketRequest request, CancellationToken ct = default);
+    /// <param name="createdByUserId">등록한 사람 = 현재 로그인 사용자. 컨트롤러가 넘긴다. 요청자(request.RequesterId)와 다를 수 있다.</param>
+    Task<ServiceResult<TicketDetailDto>> CreateTicketAsync(int createdByUserId, CreateTicketRequest request, CancellationToken ct = default);
 
     Task<ServiceResult<TicketDetailDto>> UpdateTicketAsync(int ticketId, UpdateTicketRequest request, CancellationToken ct = default);
 }
@@ -48,7 +50,7 @@ public class TicketService : ITicketService
         return TicketDetailMapper.Map(ticket, pausedDuration, slaPolicies);
     }
 
-    public async Task<ServiceResult<TicketDetailDto>> CreateTicketAsync(CreateTicketRequest request, CancellationToken ct = default)
+    public async Task<ServiceResult<TicketDetailDto>> CreateTicketAsync(int createdByUserId, CreateTicketRequest request, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(request.Title))
             return ServiceResult<TicketDetailDto>.Fail("Title은 필수입니다.");
@@ -59,25 +61,30 @@ public class TicketService : ITicketService
         if (requester == null)
             return ServiceResult<TicketDetailDto>.Fail($"RequesterId {request.RequesterId}에 해당하는 사용자가 없습니다.", ServiceErrorType.NotFound);
 
-        var actorId = request.CreatedByUserId ?? request.RequesterId;
-        var actorExists = actorId == request.RequesterId || await _db.Users.AnyAsync(u => u.Id == actorId, ct);
-        if (!actorExists)
-            return ServiceResult<TicketDetailDto>.Fail($"CreatedByUserId {actorId}에 해당하는 사용자가 없습니다.", ServiceErrorType.NotFound);
-
-        // 참조자: 같은 userId가 여러 번 오면 한 번만 추가한다. 생성 시점엔 담당자가 없으므로
-        // "담당자이면서 참조자" 충돌은 여기서 발생할 수 없다.
+        // 담당자/참조자: 같은 userId가 여러 번 오면 한 번만 추가한다. 담당자로도 지정된 사람은
+        // 참조자에서 뺀다 — "참조자를 담당자로 지정하면 참조자 행 자동 제거" 규칙과 같은 결과.
+        var assigneeRequests = (request.Assignees ?? new List<AddAssigneeRequest>())
+            .DistinctBy(a => a.UserId)
+            .ToList();
+        var assigneeIds = assigneeRequests.Select(a => a.UserId).ToHashSet();
         var observerRequests = (request.Observers ?? new List<AddObserverRequest>())
             .DistinctBy(o => o.UserId)
+            .Where(o => !assigneeIds.Contains(o.UserId))
             .ToList();
-        if (observerRequests.Count > 0)
+
+        var memberIds = assigneeIds.Concat(observerRequests.Select(o => o.UserId)).ToList();
+        if (memberIds.Count > 0)
         {
-            var observerIds = observerRequests.Select(o => o.UserId).ToList();
-            var existingIds = await _db.Users.Where(u => observerIds.Contains(u.Id)).Select(u => u.Id).ToListAsync(ct);
-            var missing = observerIds.Except(existingIds).ToList();
+            var existingIds = await _db.Users.Where(u => memberIds.Contains(u.Id)).Select(u => u.Id).ToListAsync(ct);
+            var missing = memberIds.Except(existingIds).ToList();
             if (missing.Count > 0)
                 return ServiceResult<TicketDetailDto>.Fail(
-                    $"참조자 UserId {string.Join(", ", missing)}에 해당하는 사용자가 없습니다.", ServiceErrorType.NotFound);
+                    $"담당자/참조자 UserId {string.Join(", ", missing)}에 해당하는 사용자가 없습니다.", ServiceErrorType.NotFound);
         }
+
+        // 대표 담당자는 정확히 한 명(IX_TicketAssignee_OnePrimaryPerTicket): IsPrimary로 표시된 첫 항목, 없으면 첫 항목.
+        var primaryUserId = assigneeRequests.FirstOrDefault(a => a.IsPrimary)?.UserId
+            ?? assigneeRequests.FirstOrDefault()?.UserId;
 
         var now = DateTime.UtcNow;
         var ticket = new Ticket
@@ -93,6 +100,8 @@ public class TicketService : ITicketService
             UpdatedAt = now
         };
 
+        foreach (var a in assigneeRequests)
+            ticket.Assignees.Add(new TicketAssignee { UserId = a.UserId, AssignedAt = now, IsPrimary = a.UserId == primaryUserId });
         foreach (var o in observerRequests)
             ticket.Observers.Add(new TicketObserver { UserId = o.UserId, AddedAt = now });
 
@@ -104,7 +113,7 @@ public class TicketService : ITicketService
             TicketId = ticket.Id,
             FromStatus = null,
             ToStatus = TicketStatus.Received,
-            ChangedById = actorId,
+            ChangedById = createdByUserId,
             CreatedAt = now
         });
         await _db.SaveChangesAsync(ct);

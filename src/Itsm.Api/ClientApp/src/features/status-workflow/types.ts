@@ -6,6 +6,5 @@ export interface UpdateTicketStatusRequest {
   status: TicketStatus
   pingPongReason?: PingPongReason | null
   reason?: string
-  actorUserId: number
   updatePingPongReason: boolean
 }

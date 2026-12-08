@@ -1,7 +1,8 @@
-import type { ReactNode } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { useTicketQuery } from "./api"
+import { DetailColumns, MetaRow, SectionLabel } from "./detailLayout"
+import { NewTicketForm } from "./NewTicketForm"
 import { PRIORITY_META, TYPE_META } from "@/shared/lib/enumMeta"
 import { formatDateTime, formatPausedDuration } from "@/shared/lib/format"
 import { StatusBadge, PingPongTag } from "@/features/status-workflow/StatusBadge"
@@ -14,39 +15,30 @@ import { CommentTimeline } from "@/features/comments/CommentTimeline"
 import { CommentComposer } from "@/features/comments/CommentComposer"
 import { LinkIcon } from "lucide-react"
 
-function SectionLabel({ children }: { children: ReactNode }) {
-  return <div className="mb-2 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">{children}</div>
-}
-
-function MetaRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-3 py-1.5 text-xs">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="text-right font-medium text-foreground">{children}</span>
-    </div>
-  )
-}
-
 /**
  * 티켓 상세 모달. (이전에는 오른쪽 Sheet 드로어였음 — 본문/타임라인을 넓게 보기 위해 모달로 교체.)
  * 왼쪽: 요청 내용 · 연관 티켓 · 활동 내역(댓글+상태이력)+댓글 입력 — 독립 스크롤.
  * 오른쪽 사이드바: 상태/지연 사유 · 담당자 · 참조자 · 상세 정보 — 독립 스크롤.
  * 열림 상태는 URL이 기준이다: /tickets/:id면 열리고, 닫으면 "/"로 돌아간다(딥링크·새로고침 유지).
  * 다른 화면에서 상세를 열 때는 navigate(`/tickets/${id}`)만 하면 된다.
+ * /tickets/new는 같은 모달을 "새 티켓" 작성 모드(NewTicketForm)로 연다 — 만들면 /tickets/{새id}로 바뀌어 상세 보기가 된다.
  */
 export function TicketDetailDialog() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
-  const selectedTicketId = id ? Number(id) : null
+  const isNew = id === "new"
+  const selectedTicketId = id && !isNew ? Number(id) : null
   const ticketQuery = useTicketQuery(selectedTicketId)
   const ticket = ticketQuery.data
 
   const close = () => navigate("/")
 
   return (
-    <Dialog open={selectedTicketId !== null} onOpenChange={(open) => !open && close()}>
+    <Dialog open={id !== undefined} onOpenChange={(open) => !open && close()}>
       <DialogContent className="flex h-[88vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl">
-        {!ticket && (
+        {isNew && <NewTicketForm />}
+
+        {!isNew && !ticket && (
           <>
             {/* Radix Dialog는 접근성상 Title이 항상 있어야 한다 */}
             <DialogTitle className="sr-only">티켓 상세</DialogTitle>
@@ -61,7 +53,7 @@ export function TicketDetailDialog() {
           </>
         )}
 
-        {ticket && (
+        {!isNew && ticket && (
           <>
             {/* 헤더 */}
             <div className="shrink-0 border-b border-border px-7 pt-5 pb-4 pr-14">
@@ -79,8 +71,9 @@ export function TicketDetailDialog() {
             </div>
 
             {/* 본문 */}
-            <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(0,1fr)_340px]">
-              <div className="min-h-0 overflow-y-auto px-7 py-6">
+            <DetailColumns
+              main={
+                <>
                 <SectionLabel>요청 내용</SectionLabel>
                 <div className="rounded-lg border border-border bg-secondary px-4 py-3.5 text-[13.5px] leading-relaxed whitespace-pre-wrap text-foreground/85">
                   {ticket.description}
@@ -103,11 +96,12 @@ export function TicketDetailDialog() {
                 <div className="mt-6">
                   <SectionLabel>활동 내역</SectionLabel>
                   <CommentTimeline timeline={ticket.timeline} />
-                  <CommentComposer ticketId={ticket.id} />
+                  <CommentComposer ticketId={ticket.id} /> 
                 </div>
-              </div>
-
-              <aside className="min-h-0 overflow-y-auto border-t border-border bg-secondary/40 px-5 py-6 md:border-t-0 md:border-l">
+                </>
+              }
+              aside={
+                <>
                 <StatusSection ticket={ticket} />
 
                 <div className="mt-6">
@@ -122,6 +116,10 @@ export function TicketDetailDialog() {
                   <SectionLabel>상세 정보</SectionLabel>
                   <div className="divide-y divide-border rounded-lg border border-border bg-background px-3">
                     <MetaRow label="요청자">{ticket.requesterName}</MetaRow>
+                    {/* 등록자(Creator) = 최초 접수 상태 이벤트의 행위자. 요청자와 다를 수 있다(대리 접수). */}
+                    <MetaRow label="등록자">
+                      {ticket.timeline.find((e) => e.kind === "StatusChange" && e.fromStatus == null)?.changedByName ?? "—"}
+                    </MetaRow>
                     <MetaRow label="유형">{TYPE_META[ticket.type]}</MetaRow>
                     <MetaRow label="우선순위">
                       <PriorityDot priority={ticket.priority} />
@@ -135,8 +133,9 @@ export function TicketDetailDialog() {
                     </MetaRow>
                   </div>
                 </div>
-              </aside>
-            </div>
+                </>
+              }
+            />
           </>
         )}
       </DialogContent>

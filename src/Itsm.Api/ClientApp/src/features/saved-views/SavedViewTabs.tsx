@@ -1,6 +1,6 @@
 import { toast } from "sonner"
 import { useAppDispatch, useAppSelector } from "@/app/hooks"
-import { CURRENT_USER_ID } from "@/shared/api/mockUsers"
+import { useMeQuery } from "@/features/me/api"
 import { useCreateSavedViewMutation, useSavedViewsQuery } from "@/features/saved-views/api"
 import { ApiError } from "@/shared/api/client"
 import { applyQuickView, applySavedView, type BoardFilters, type QuickView } from "@/features/board/boardSlice"
@@ -20,8 +20,9 @@ const QUICK_VIEWS: { id: QuickView; label: string }[] = [
 export function SavedViewTabs() {
   const dispatch = useAppDispatch()
   const board = useAppSelector((s) => s.board)
-  const savedViewsQuery = useSavedViewsQuery(CURRENT_USER_ID)
-  const createSavedView = useCreateSavedViewMutation(CURRENT_USER_ID)
+  const me = useMeQuery().data
+  const savedViewsQuery = useSavedViewsQuery()
+  const createSavedView = useCreateSavedViewMutation()
 
   const tabClass = (active: boolean) =>
     cn(
@@ -42,7 +43,7 @@ export function SavedViewTabs() {
       search: board.search,
     }
     createSavedView.mutate(
-      { name, ownerUserId: CURRENT_USER_ID, filtersJson: JSON.stringify(filters) },
+      { name, filtersJson: JSON.stringify(filters) },
       {
         onSuccess: () => toast.success(`"${name}" 뷰를 저장했어요.`),
         onError: (err) => toast.error(err instanceof ApiError ? err.message : "뷰 저장에 실패했어요."),
@@ -56,7 +57,7 @@ export function SavedViewTabs() {
         <div
           key={v.id}
           className={tabClass(board.activeSavedViewId === null && board.activeQuickView === v.id)}
-          onClick={() => dispatch(applyQuickView({ view: v.id, currentUserId: CURRENT_USER_ID }))}
+          onClick={() => dispatch(applyQuickView({ view: v.id, currentUserId: me?.id ?? null }))}
         >
           {v.label}
         </div>

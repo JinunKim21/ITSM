@@ -97,7 +97,7 @@ const boardSlice = createSlice({
       state.selectedIds = []
     },
     /** 상단 뷰 탭(전체/내 담당/핑퐁 지연중/SLA 초과) 클릭 — 필터를 프리셋으로 한 번에 갈아끼운다. */
-    applyQuickView(state, action: PayloadAction<{ view: QuickView; currentUserId: number }>) {
+    applyQuickView(state, action: PayloadAction<{ view: QuickView; currentUserId: number | null }>) {
       const { view, currentUserId } = action.payload
       state.activeQuickView = view
       state.activeSavedViewId = null

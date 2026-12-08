@@ -1,3 +1,5 @@
+using Itsm.Api.Domain;
+using Itsm.Api.Shared.Auth;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Itsm.Api.Shared;
@@ -12,6 +14,16 @@ public abstract class ApiControllerBase : ControllerBase
         ServiceErrorType.Conflict => Conflict(new { message = error }),
         _ => BadRequest(new { message = error })
     };
+
+    /// <summary>
+    /// 현재 로그인 사용자(ICurrentUser). "누가 했는지"(요청자·행위자·작성자·소유자)는 요청 바디가 아니라 여기서 얻는다.
+    /// null이면 UnauthorizedUser()를 반환할 것.
+    /// </summary>
+    protected Task<User?> GetCurrentUserAsync(CancellationToken ct) =>
+        HttpContext.RequestServices.GetRequiredService<ICurrentUser>().GetAsync(ct);
+
+    protected ActionResult UnauthorizedUser() =>
+        Unauthorized(new { message = "로그인 사용자를 확인할 수 없습니다." });
 
     /// <summary>성공이면 200 + 값, 실패면 ToErrorResult.</summary>
     protected ActionResult<T> OkOrError<T>(ServiceResult<T> result) =>

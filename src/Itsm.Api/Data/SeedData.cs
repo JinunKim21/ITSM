@@ -21,14 +21,14 @@ public static class SeedData
         var now = DateTime.UtcNow;
 
         // ---- Users ----
-        var minjun = new User { Name = "김민준", Email = "minjun.kim@company.com", Department = "IT지원팀" };
+        var jinun = new User { Name = "김진운", Email = "jinun.kim@vatechewoo.com", Department = "IT지원팀" };
         var seoyeon = new User { Name = "이서연", Email = "seoyeon.lee@company.com", Department = "IT지원팀" };
         var jihoon = new User { Name = "박지훈", Email = "jihoon.park@company.com", Department = "IT지원팀" };
         var yujin = new User { Name = "최유진", Email = "yujin.choi@company.com", Department = "재무팀" };
         var haneul = new User { Name = "정하늘", Email = "haneul.jung@company.com", Department = "영업팀" };
         var dohyun = new User { Name = "강도현", Email = "dohyun.kang@company.com", Department = "마케팅팀" };
 
-        context.Users.AddRange(minjun, seoyeon, jihoon, yujin, haneul, dohyun);
+        context.Users.AddRange(jinun, seoyeon, jihoon, yujin, haneul, dohyun);
         await context.SaveChangesAsync();
 
         // ---- SLA Policies (Type x Priority 조합, D-3 자동종료) ----
@@ -211,12 +211,12 @@ public static class SeedData
         // ---- Assignees ----
         context.TicketAssignees.AddRange(
             new TicketAssignee { TicketId = t1035.Id, UserId = seoyeon.Id, IsPrimary = true, AssignedAt = t1035.CreatedAt.AddHours(1) },
-            new TicketAssignee { TicketId = t1036.Id, UserId = minjun.Id, IsPrimary = true, AssignedAt = t1036.CreatedAt.AddHours(1) },
+            new TicketAssignee { TicketId = t1036.Id, UserId = jinun.Id, IsPrimary = true, AssignedAt = t1036.CreatedAt.AddHours(1) },
             new TicketAssignee { TicketId = t1036.Id, UserId = jihoon.Id, IsPrimary = false, AssignedAt = t1036.CreatedAt.AddHours(2) },
-            new TicketAssignee { TicketId = t1037.Id, UserId = minjun.Id, IsPrimary = true, AssignedAt = t1037.CreatedAt.AddHours(1) },
+            new TicketAssignee { TicketId = t1037.Id, UserId = jinun.Id, IsPrimary = true, AssignedAt = t1037.CreatedAt.AddHours(1) },
             new TicketAssignee { TicketId = t1038.Id, UserId = seoyeon.Id, IsPrimary = true, AssignedAt = t1038.CreatedAt.AddHours(1) },
             new TicketAssignee { TicketId = t1039.Id, UserId = jihoon.Id, IsPrimary = true, AssignedAt = t1039.CreatedAt.AddHours(1) },
-            new TicketAssignee { TicketId = t1040.Id, UserId = minjun.Id, IsPrimary = true, AssignedAt = t1040.CreatedAt.AddHours(1) },
+            new TicketAssignee { TicketId = t1040.Id, UserId = jinun.Id, IsPrimary = true, AssignedAt = t1040.CreatedAt.AddHours(1) },
             new TicketAssignee { TicketId = t1041.Id, UserId = jihoon.Id, IsPrimary = true, AssignedAt = t1041.CreatedAt.AddHours(1) },
             new TicketAssignee { TicketId = t1042.Id, UserId = seoyeon.Id, IsPrimary = true, AssignedAt = t1042.CreatedAt.AddHours(1) }
         );
@@ -233,8 +233,8 @@ public static class SeedData
             new TicketStatusEvent { TicketId = t1039.Id, FromStatus = TicketStatus.Resolved, ToStatus = TicketStatus.Reopened, ChangedById = jihoon.Id, Reason = "동일 증상 재발", CreatedAt = now.AddHours(-6) },
 
             // HD-1040: 정상 종료 흐름
-            new TicketStatusEvent { TicketId = t1040.Id, FromStatus = TicketStatus.InProgress, ToStatus = TicketStatus.Resolved, ChangedById = minjun.Id, CreatedAt = now.AddDays(-12) },
-            new TicketStatusEvent { TicketId = t1040.Id, FromStatus = TicketStatus.Resolved, ToStatus = TicketStatus.Closed, ChangedById = minjun.Id, CreatedAt = now.AddDays(-9) },
+            new TicketStatusEvent { TicketId = t1040.Id, FromStatus = TicketStatus.InProgress, ToStatus = TicketStatus.Resolved, ChangedById = jinun.Id, CreatedAt = now.AddDays(-12) },
+            new TicketStatusEvent { TicketId = t1040.Id, FromStatus = TicketStatus.Resolved, ToStatus = TicketStatus.Closed, ChangedById = jinun.Id, CreatedAt = now.AddDays(-9) },
 
             // HD-1041: 핑퐁 정지(업체 확인중)
             new TicketStatusEvent { TicketId = t1041.Id, FromStatus = TicketStatus.Received, ToStatus = TicketStatus.InProgress, ChangedById = jihoon.Id, CreatedAt = t1041.CreatedAt.AddHours(3) },

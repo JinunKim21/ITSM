@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { useCreateCommentMutation } from "./api"
 import { ApiError } from "@/shared/api/client"
-import { CURRENT_USER_ID, MOCK_USERS } from "@/shared/api/mockUsers"
+import { MOCK_USERS } from "@/shared/api/mockUsers"
 import { cn } from "@/lib/utils"
 
 const MACROS = [
@@ -64,7 +64,6 @@ export function CommentComposer({ ticketId }: { ticketId: number }) {
     if (!body) return
     createComment.mutate(
       {
-        authorId: CURRENT_USER_ID,
         body,
         isInternal: mode === "internal",
         mentionedUserIds: extractMentionedUserIds(body),

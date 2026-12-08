@@ -25,7 +25,10 @@ public class CommentsController : ApiControllerBase
     [HttpPost("{id:int}/comments")]
     public async Task<ActionResult<CommentDto>> AddComment(int id, [FromBody] CreateCommentRequest request, CancellationToken ct)
     {
-        var result = await _comments.AddCommentAsync(id, request, ct);
+        var me = await GetCurrentUserAsync(ct);
+        if (me == null) return UnauthorizedUser();
+
+        var result = await _comments.AddCommentAsync(id, me.Id, request, ct);
         if (!result.Succeeded)
             return ToErrorResult(result.ErrorType, result.Error!);
 

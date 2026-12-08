@@ -8,6 +8,8 @@ using Itsm.Api.Features.SavedViews;
 using Itsm.Api.Features.Sla;
 using Itsm.Api.Features.StatusWorkflow;
 using Itsm.Api.Features.Tickets;
+using Itsm.Api.Shared.Auth;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -38,7 +40,23 @@ builder.Services.AddScoped<ISavedViewService, SavedViewService>();
 // Resolved -> Closed 자동 종료 배치 (Phase 3). 실제 배포 시 Hangfire/Quartz.NET 도입 고려 — CLAUDE.md 참고.
 builder.Services.AddHostedService<AutoCloseBackgroundService>();
 
-// TODO(범위 밖): Entra ID 인증(AddAuthentication/AddJwtBearer 등)은 이번 스캐폴딩에서 구성하지 않는다.
+// 현재 로그인 사용자. 컨트롤러는 "누가 했는지"를 요청 바디가 아니라 ICurrentUser(ClaimsPrincipal → User)에서 얻는다.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+
+// 인증: Entra ID 연동 전까지는 개발용 인증(DevAuth:UserEmail 사용자로 자동 로그인)만 쓴다 — appsettings.Development.json에서만 켜짐.
+// TODO(Entra ID): 아래를 builder.Services.AddAuthentication(...).AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"))
+//   등으로 교체. ICurrentUser는 oid/preferred_username 클레임으로 User를 찾으므로 그대로 동작한다.
+if (builder.Configuration.GetValue<bool>("DevAuth:Enabled"))
+{
+    builder.Services.AddAuthentication(DevAuthenticationHandler.SchemeName)
+        .AddScheme<AuthenticationSchemeOptions, DevAuthenticationHandler>(DevAuthenticationHandler.SchemeName, null);
+}
+else
+{
+    builder.Services.AddAuthentication();
+}
+
 // TODO(범위 밖): SignalR(Hubs/) 실시간 업데이트는 Hub 폴더만 준비되어 있고 등록/구현은 비워둔다.
 // TODO(범위 밖): Teams/Power BI 실제 연동, Azure Blob Storage 업로드용 서비스 등록도 비워둔다.
 
@@ -70,6 +88,7 @@ app.UseHttpsRedirection();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

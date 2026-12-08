@@ -23,7 +23,7 @@ import { exportTickets } from "@/features/export/api"
 import { updateTicketStatus } from "@/features/status-workflow/api"
 import { ticketKeys } from "@/shared/api/queryKeys"
 import { ApiError } from "@/shared/api/client"
-import { CURRENT_USER_ID, MOCK_USERS } from "@/shared/api/mockUsers"
+import { MOCK_USERS } from "@/shared/api/mockUsers"
 import { STATUS_META } from "@/shared/lib/enumMeta"
 import type { TicketStatus } from "@/shared/api/types"
 import { clearSelection } from "./boardSlice"
@@ -54,7 +54,7 @@ export function BulkActionBar() {
   const handleBulkStatus = async (status: TicketStatus, reason?: string) => {
     const results = await Promise.allSettled(
       selectedIds.map((id) =>
-        updateTicketStatus(id, { status, reason, actorUserId: CURRENT_USER_ID, updatePingPongReason: false }),
+        updateTicketStatus(id, { status, reason, updatePingPongReason: false }),
       ),
     )
     await refreshAndReport(`상태를 "${STATUS_META[status].label}"(으)로 일괄 변경`, results)

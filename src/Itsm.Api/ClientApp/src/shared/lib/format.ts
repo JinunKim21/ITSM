@@ -1,55 +1,66 @@
-/** 목업의 "12분 전", "어제", "2일 전" 스타일 상대시간 포맷 (한글). */
-export function formatRelativeTime(iso: string, now: Date = new Date()): string {
-  const date = new Date(iso)
-  const diffMs = now.getTime() - date.getTime()
-  const diffMin = Math.floor(diffMs / 60_000)
+import { getLocale, hourCycleFor } from "./locale"
 
-  if (diffMin < 1) return "방금 전"
-  if (diffMin < 60) return `${diffMin}분 전`
+// 날짜·시간 표시. 서버 시각은 UTC("...Z")로 오고, new Date()가 브라우저(OS) 시간대로 바꿔 보여준다.
+// 형식과 문구는 getLocale()(= <html lang>)을 따르는 Intl API로 만든다 — 한국어 화면이면 "3시간 전 / 12. 07. 21:22",
+// 영어면 "3 hours ago / 12/07, 09:22 PM". 하드코딩한 한국어 문구나 "MM.DD" 조립을 여기 다시 넣지 말 것.
+
+/** "방금 전 / 12분 전 / 3시간 전 / 어제 / 2일 전", 7일 이상은 날짜. */
+export function formatRelativeTime(iso: string, now: Date = new Date()): string {
+  const rtf = new Intl.RelativeTimeFormat(getLocale(), { numeric: "auto" })
+  const diffMin = Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000)
+
+  if (diffMin < 1) return rtf.format(0, "second") // "지금" / "now"
+  if (diffMin < 60) return rtf.format(-diffMin, "minute")
 
   const diffHour = Math.floor(diffMin / 60)
-  if (diffHour < 24) return `${diffHour}시간 전`
+  if (diffHour < 24) return rtf.format(-diffHour, "hour")
 
   const diffDay = Math.floor(diffHour / 24)
-  if (diffDay === 1) return "어제"
-  if (diffDay < 7) return `${diffDay}일 전`
+  if (diffDay < 7) return rtf.format(-diffDay, "day") // -1은 "어제" / "yesterday"
 
   return formatDate(iso)
 }
 
-/** "08.09" 같은 짧은 날짜 표기 (목업 스타일). */
+/** 월·일만 — "12. 07." / "12/07". */
 export function formatShortDate(iso: string): string {
-  const date = new Date(iso)
-  const mm = String(date.getMonth() + 1).padStart(2, "0")
-  const dd = String(date.getDate()).padStart(2, "0")
-  return `${mm}.${dd}`
+  return new Intl.DateTimeFormat(getLocale(), { month: "2-digit", day: "2-digit" }).format(new Date(iso))
 }
 
-/** "08.09 14:03" 타임라인용 표기. */
+/** 월·일 + 시각 (타임라인·상세 정보용) — "12. 07. 21:22" / "12/07, 09:22 PM". */
 export function formatDateTime(iso: string): string {
-  const date = new Date(iso)
-  const mm = String(date.getMonth() + 1).padStart(2, "0")
-  const dd = String(date.getDate()).padStart(2, "0")
-  const hh = String(date.getHours()).padStart(2, "0")
-  const min = String(date.getMinutes()).padStart(2, "0")
-  return `${mm}.${dd} ${hh}:${min}`
+  const locale = getLocale()
+  return new Intl.DateTimeFormat(locale, {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: hourCycleFor(locale),
+  }).format(new Date(iso))
 }
 
+/** 연·월·일 — "2026. 12. 07." / "12/07/2026". */
 export function formatDate(iso: string): string {
-  const date = new Date(iso)
-  return date.toLocaleDateString("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit" })
+  return new Intl.DateTimeFormat(getLocale(), { year: "numeric", month: "2-digit", day: "2-digit" }).format(
+    new Date(iso),
+  )
 }
 
-/** SLA 정지 누적 시간(분)을 "1일 6시간" 형태로. */
+/** SLA 정지 누적 시간(분)을 "1일 6시간" / "1 day 6 hours" 형태로. */
 export function formatPausedDuration(minutes: number): string {
+  const locale = getLocale()
+  const unit = (u: "day" | "hour", n: number) =>
+    new Intl.NumberFormat(locale, { style: "unit", unit: u, unitDisplay: "long" }).format(n)
+
   const totalHours = Math.floor(minutes / 60)
   const days = Math.floor(totalHours / 24)
   const hours = totalHours % 24
 
-  if (days === 0 && hours === 0) return "1시간 미만"
-  if (days === 0) return `${hours}시간`
-  if (hours === 0) return `${days}일`
-  return `${days}일 ${hours}시간`
+  if (days === 0 && hours === 0) {
+    // "미만"은 Intl로 만들 수 없는 문구라 다국어 메시지(i18n)가 붙으면 그쪽으로 옮길 것.
+    return locale.toLowerCase().startsWith("ko") ? "1시간 미만" : `< ${unit("hour", 1)}`
+  }
+  const parts = [days > 0 && unit("day", days), hours > 0 && unit("hour", hours)].filter(Boolean) as string[]
+  return new Intl.ListFormat(locale, { style: "narrow", type: "unit" }).format(parts)
 }
 
 export function initials(name: string): string {

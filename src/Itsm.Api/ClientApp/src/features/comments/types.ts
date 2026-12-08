@@ -11,8 +11,8 @@ export interface CommentDto {
   mentionedUserIds: number[]
 }
 
+/** 작성자는 보내지 않는다 — 서버가 현재 로그인 사용자로 정한다. */
 export interface CreateCommentRequest {
-  authorId: number
   body: string
   isInternal: boolean
   mentionedUserIds?: number[]

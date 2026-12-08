@@ -45,7 +45,7 @@ itsm/
 │       │   ├── src/
 │       │   │   ├── features/    ← 백엔드 Features/와 1:1로 같은 이름 (kebab-case). 각 폴더에 컴포넌트 + api.ts(API 함수+TanStack Query 훅) + types.ts(DTO)
 │       │   │   │   ├── board/           (BoardPage/Toolbar/Table/BulkActionBar/AppHeader, boardSlice, mockTickets)
-│       │   │   │   ├── tickets/         (CreateTicketDialog, TicketDetailDialog — 각 기능 Section을 조립)
+│       │   │   │   ├── tickets/         (TicketDetailDialog — 각 기능 Section을 조립, /tickets/new면 NewTicketForm 작성 모드)
 │       │   │   │   ├── status-workflow/ (StatusSection, StatusBadge, statusTransitions)
 │       │   │   │   ├── sla/  assignees/  observers/  comments/  saved-views/  export/
 │       │   │   ├── shared/      ← api/(client, enum types, queryKeys, ticketCache, mockUsers), lib/(enumMeta, format), components/(PriorityDot)
@@ -144,12 +144,13 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
 - **TicketAssignee 대표 담당자 유일성**: `IsPrimary=true`인 행이 티켓당 최대 1개만 존재하도록 DB 레벨 유니크 필터 인덱스(`IX_TicketAssignee_OnePrimaryPerTicket`, 조건 `[IsPrimary] = 1`)를 추가했다. 문서에 명시된 요구사항은 아니지만 "IsPrimary로 대표 아바타를 결정한다"는 설계를 애플리케이션 버그로부터 보호하기 위해 Phase 2에서 임의로 추가. **Phase 3 주의사항**: 대표 담당자를 교체할 때 기존 행의 `IsPrimary`를 먼저 `false`로 내린 뒤 신규 행을 `true`로 올리는 순서(같은 트랜잭션 내)로 처리해야 이 유니크 인덱스와 충돌하지 않는다.
 - **Hangfire/Quartz.NET 도입 메모**: 자동 종료 배치는 지금은 간단한 `IHostedService`로 구현 (Phase 3). 실제 배포 시엔 Hangfire나 Quartz.NET 도입을 고려할 수 있음 — 지금은 메모만.
 - **PingPongReason 변경 엔드포인트 위치** (Phase 3, 2026-08-14): 별도 엔드포인트를 만들지 않고 `PATCH /api/tickets/{id}/status` 하나에 얹었다. `UpdateTicketStatusRequest`에 `PingPongReason`(nullable)과 `UpdatePingPongReason`(bool, "이번 요청에서 이 필드를 건드릴지" 여부)을 함께 둬서 "상태 전이 + 핑퐁 사유 변경"을 한 번의 요청으로 처리할 수 있게 했다(예: `InProgress`로 들어오면서 동시에 정지 사유를 걸 수 있음). 상태 전이 이벤트와 핑퐁 정지/재개 이벤트는 로직상으로는 같은 트랜잭션(같은 `SaveChanges` 호출) 안에서 처리하지만, `TicketStatusEvent` 로우는 여전히 서로 별개로 기록한다(하나의 이벤트에 두 의미를 섞지 않음).
-- **`ActorUserId` 등 "누가 했는지" 필드를 요청 바디로 받음** (Phase 3): 인증이 없는 상태라 `UpdateTicketStatusRequest.ActorUserId`, `CreateCommentRequest.AuthorId`, `CreateTicketRequest.CreatedByUserId`, `CreateSavedViewRequest.OwnerUserId`처럼 "행위자"를 요청 바디에서 직접 받는다. Entra ID 인증이 붙으면 전부 `ClaimsPrincipal`에서 유도하도록 바꿔야 한다 — 각 DTO에 TODO 주석으로 표시해뒀다.
+- **"누가 했는지"(행위자) 필드** (Phase 3에는 요청 바디로 받았음 → 2026-12-07에 서버의 현재 로그인 사용자로 전환): 상태 변경 행위자, 댓글 작성자, 저장된 뷰 소유자, 티켓 등록자(Creator)는 요청 바디로 받지 않고 컨트롤러가 `ApiControllerBase.GetCurrentUserAsync()`(→ `ICurrentUser`)로 얻어 서비스에 넘긴다. 반면 **요청자(`RequesterId`)와 담당자/참조자는 사람이 직접 골라 지정하는 값**이라 바디로 받는다 — 아래 "현재 로그인 사용자" 참고.
 - **대표 담당자(`IsPrimary`) 삭제 시 자동 승격**: `DELETE /api/tickets/{id}/assignees/{userId}`로 대표 담당자를 제거하면, 남은 담당자 중 `AssignedAt`이 가장 이른 사람을 자동으로 대표로 승격시킨다. 문서에 명시된 요구사항은 아니지만, 목록 뷰 대표 아바타가 계속 비어 있는 상태를 방지하기 위한 임의 판단.
 - **SLA 초과(`IsOverdue`) 계산 방식**: `SlaPolicy.ResolutionHours`와 비교할 "경과 시간"은 `(기준시각 - CreatedAt) - CalculatePausedDuration`으로 계산한다. `Closed` 티켓은 더 이상 추적하지 않고(`false`), `Resolved` 티켓은 `ResolvedAt` 기준(제때 해결했는지), 그 외(진행중/재오픈)는 현재 시각 기준으로 판단한다. 문서에 계산식이 명시돼 있지 않아 임의로 정한 것 — SLA 정책이 더 구체화되면 재조정이 필요할 수 있다.
 - **목록 조회 페이징/그룹핑 순서**: `GET /api/tickets`는 필터링 → 정렬 → 페이징(→ totalCount는 페이징 전 기준) → 그 페이지 안에서만 그룹핑, 순서로 처리한다. 그룹별로 전체 데이터를 다 내려주는 무한 그룹 UI가 아니라 페이지 단위 게시판이 기본 요구사항이라고 판단했기 때문. 필터(`status/priority/type/assigneeId/pingPongOnly/search`)는 SQL에서, `slaState=overdue` 필터·정렬·그룹핑은 인메모리에서 처리한다(이 규모에서는 성능 문제 없음 — 핑퐁/SLA 정지 로직 설계 의도 절 참고).
 - **`SavedView` 엔티티 추가** (Phase 3): 문서에 스키마가 없어서 최소 형태로 새로 만들었다 — `Id, Name, OwnerUserId(FK), FiltersJson(string), CreatedAt`만 두고, 필터 조합 자체는 파싱/검증하지 않고 JSON 문자열째로 저장/반환한다(프론트의 쿼리 파라미터 구조를 서버가 알 필요 없게). 마이그레이션명 `AddSavedView`.
 - **티켓 번호(`TicketNumber`) 채번 방식**: `HD-`  접두사 뒤 숫자 중 현재 존재하는 최댓값 + 1로 생성한다(`Features/Tickets/TicketService.GenerateTicketNumberAsync`). 동시 생성 경합에 대한 락은 걸지 않았다 — 이 규모(상담원 ~100명)에서 초당 다수의 동시 티켓 생성이 발생할 가능성은 낮다고 보고 범위에서 제외. 실제 운영 트래픽이 커지면 DB 시퀀스나 유니크 제약 위반 시 재시도 로직 추가를 고려해야 한다.
+- **시각은 UTC로 저장, 응답은 `Z` 포함** (2026-12-07): 서버는 `DateTime.UtcNow`로 저장하지만 SQL Server `datetime2`가 `Kind`를 보존하지 않아 응답에 `Z`가 빠졌고, 브라우저가 이를 KST로 해석해 9시간 이르게 표시됐다. `AppDbContext.ConfigureConventions`에서 모든 `DateTime`/`DateTime?`을 읽을 때 `Kind=Utc`로 지정하는 변환기를 걸어 해결했다(스키마 변경 없음). 새 엔티티에도 자동 적용되며, 서버 코드에서는 `DateTime.Now` 대신 항상 `DateTime.UtcNow`를 쓸 것. 표시할 때 시간대 변환은 브라우저가 OS 시간대로 한다(미국 PC면 미국 시간). 표시 **형식**은 `shared/lib/format.ts`가 `Intl` API(`DateTimeFormat`/`RelativeTimeFormat`/`NumberFormat`/`ListFormat`)로 만들며, 로케일은 `shared/lib/locale.ts`의 `getLocale()` = `<html lang>`(지금 `index.html`에 `ko` 고정)을 따른다 — 다국어 메시지를 붙일 때 언어 변경 시 `document.documentElement.lang`만 같이 바꾸면 날짜 형식도 따라간다. 한국어는 24시간제(`hourCycleFor`). "1시간 미만"처럼 Intl로 못 만드는 문구는 i18n 메시지로 옮길 것. 서버가 시각을 문자열로 만드는 곳(내보내기·Teams 알림, 미구현)은 사용자 시간대를 따로 받아야 한다.
 - **enum JSON 직렬화**: `Program.cs`에 `JsonStringEnumConverter`를 등록해서 API 요청/응답의 enum이 숫자가 아니라 `"InProgress"` 같은 문자열로 오가도록 했다. 쿼리스트링의 콤마 구분 리스트(`status=InProgress,Triage`)는 모델 바인딩으로 자동 변환되지 않아 컨트롤러에서 수동 파싱한다.
 - **자동 종료 배치의 "행위자"**: `AutoCloseBackgroundService`가 남기는 `TicketStatusEvent.ChangedById`는 무인 액션이지만 FK가 필수라 전용 시스템 계정 없이 "대표 담당자 → 첫 담당자 → 요청자" 순으로 대체한다. Entra ID 연동 이후 전용 시스템 계정 도입을 고려할 것(TODO 주석으로 표시).
 - **TanStack Table v9 채택** (Phase 4, 2026-08-31): 설치 시점 최신 버전이 v9라 scaffold 문서의 v8 예시(`useReactTable`/`getCoreRowModel()`)와 API가 다름 — `tableFeatures()` 레지스트리 방식으로 구현하고 `rowSelectionFeature`만 등록했다. 정렬/필터/그룹핑은 TanStack 기능을 쓰지 않고 서버 결과를 그대로 렌더링만 한다(서버가 이미 필터/정렬/그룹핑을 하므로 — 위 "목록 조회 페이징/그룹핑 순서" 결정과 일관되게 테이블은 컬럼 렌더링+행선택만 담당).
@@ -157,10 +158,18 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
 - **`User` 목록 조회 API 없음 → mock 사용자 하드코딩** (Phase 4): 담당자/요청자 선택 UI용으로 `ClientApp/src/shared/api/mockUsers.ts`에 `Data/SeedData.cs`를 참고한 6명을 하드코딩해뒀다. 실제 DB id와 다를 수 있어 표시/후보 목록 용도로만 쓴다 — 진짜 사용자 조회 API가 생기면 교체 필요.
 - **프론트 mock 데이터 스위치**: 게시판은 기본적으로 실제 `GET /api/tickets`를 쓰고(TanStack Query, 30초 폴링), `ClientApp/.env.local`에 `VITE_USE_MOCK_TICKETS=true`를 두면 `features/board/mockTickets.ts`의 mock 데이터로 전환되는 개발자 전용 스위치가 있다(기본 off, `.env.example` 참고).
 - **벌크 액션은 단건 API 반복 호출**: 벌크 상태변경/담당자 지정용 전용 엔드포인트가 없어서, 선택된 티켓마다 기존 단건 API(`PATCH .../status` 등)를 `Promise.allSettled`로 반복 호출하고 성공/실패를 토스트로 부분 안내한다.
-- **"새 티켓" 생성 폼** (Phase 4 마무리, 2026-08-31): `features/tickets/CreateTicketDialog.tsx`(shadcn `Dialog`)로 구현 완료. `features/board/AppHeader.tsx`의 "새 티켓" 버튼에 연결, `useCreateTicketMutation()` 사용. `createdByUserId`는 입력 UI 없이 생략(서버가 `RequesterId`로 대체). 성공 시 방금 만든 티켓의 상세 모달을 자동으로 연다.
+- **"새 티켓" 생성 = 상세 모달의 작성 모드** (2026-12-07, 처음엔 Phase 4의 별도 `CreateTicketDialog`였음): 생성 후 결국 상세 모달에서 담당자를 지정하게 되므로, 상세 모달 레이아웃 그대로 `/tickets/new` 라우트에서 작성 모드(`features/tickets/NewTicketForm.tsx`)로 연다. 제목·요청 내용·요청자/유형/우선순위와 함께 **담당자·참조자까지 지정해 한 번의 POST로 생성**하고, 성공하면 `/tickets/{새id}`로 `replace` 이동해 같은 모달이 상세 보기로 바뀐다. 이를 위해 `CreateTicketRequest.Assignees`(선택)를 추가했다 — 티켓과 같은 `SaveChanges`로 저장, `IsPrimary=true`인 첫 항목(없으면 첫 항목)이 대표 담당자, 담당자와 겹치는 참조자는 담당자로만 저장. 담당자 칩 UI는 `features/assignees/AssigneePicker.tsx`로 공용화(상세 모달의 `AssigneeSection`도 이걸 씀). 요청자·담당자는 폼에서 직접 고르고, 등록자(Creator)는 서버가 현재 로그인 사용자로 기록한다.
 - **벌크 "재오픈" 사유 입력** (Phase 4 마무리, 2026-08-31): `Reopened`는 서버가 `Reason`을 필수로 요구하므로, `BulkActionBar.tsx`에서 `Reopened` 선택 시 바로 호출하지 않고 `Dialog`+`Textarea`로 사유를 먼저 받는다(벌크 작업이라 인라인 입력보다 명시적 확인 단계가 낫다고 판단). 나머지 상태는 사유 없이 즉시 호출.
 
 - **참조자(Observer) 추가** (2026-12-03): 담당자가 아닌 참조자를 `TicketObserver`(복합키 `TicketId+UserId`, `AddedAt`) 별도 테이블로 추가했다. 마이그레이션명은 `AddTicketObserver`. `TicketAssignee`에 Role 컬럼을 넣지 않은 이유는 담당자 필터, `AssigneeCount`, 담당자별 그룹핑, 대표 담당자 유니크 인덱스, 자동종료 행위자 대체 로직이 모두 "TicketAssignee 행 = 담당자"를 전제로 하기 때문이다. 한 사람이 같은 티켓의 담당자이면서 참조자일 수는 없다. 담당자를 참조자로 추가하려 하면 409를 반환하고, 참조자를 담당자로 지정하면 참조자 행은 같은 트랜잭션에서 자동 제거된다. 참조자는 상세 DTO(`Observers`)에만 노출하고 목록 DTO에는 넣지 않았다. 티켓을 만들 때 `CreateTicketRequest.Observers`(선택)로 참조자를 함께 지정할 수 있고, 티켓과 같은 `SaveChanges`에서 저장된다(같은 userId가 중복으로 오면 한 번만 추가). 이미 있는 티켓은 상세 모달에서 추가/해제한다. 칩 UI는 `features/observers/ObserverPicker.tsx`로 공용화해 새 티켓 다이얼로그와 상세 모달이 함께 쓴다. 목록 조회는 `observerId` 쿼리 파라미터로 "내가 참조 중인 티켓"을 필터링할 수 있다(프론트 필터 UI는 아직 없음). Teams 알림이 붙으면 참조자도 알림 대상에 포함해야 한다. **역할 구분 제거 (2026-12-04)**: 처음엔 `ObserverRole{Cc,Supervisor}` 역할 컬럼이 있었으나 CC와 감독을 나눌 필요가 없다는 사용자 판단으로 제거했다(마이그레이션 `RemoveObserverRole`, 기존 참조자 행은 유지되고 Role 컬럼만 삭제). 이미 참조자인 사용자를 다시 POST하면 변경 없이 성공(멱등).
+
+- **현재 로그인 사용자(`ICurrentUser`) + 개발용 인증** (2026-12-07): 행위자(상태 변경자·댓글 작성자·저장된 뷰 소유자·티켓 등록자)는 요청 바디가 아니라 서버가 현재 로그인 사용자로 정한다. Entra ID 연동을 전제로 ASP.NET Core 인증 파이프라인을 그대로 쓴다.
+  - `Shared/Auth/ICurrentUser`: `HttpContext.User`(ClaimsPrincipal)에서 DB `User`를 찾는다 — `oid` 클레임 → `User.EntraObjectId`, 없으면 `preferred_username`/이메일 → `User.Email`. 이메일로 찾았는데 `oid`가 있으면 `EntraObjectId`를 채워 연결한다(Entra 첫 로그인 시 기존 사용자 매칭). 인증 방식과 무관하므로 Entra 연동 시 이 클래스는 그대로 둔다.
+  - `Shared/Auth/DevAuthenticationHandler`: `DevAuth:Enabled=true`일 때만 등록(`appsettings.Development.json`에만 켜져 있음). 모든 요청을 `DevAuth:UserEmail`(기본 김진운) 사용자로 로그인시킨다. 다른 사람으로 테스트하려면 이 값을 시드 사용자 이메일로 바꾸고 API를 재시작. **Entra 연동 시 `Program.cs`의 이 등록을 `AddMicrosoftIdentityWebApi` 등으로 교체**하면 된다(TODO 주석 있음). 그 외 환경에서는 인증 방식이 없어 현재 사용자가 필요한 API(`/api/me`, 티켓 생성, 상태 변경, 댓글, 저장된 뷰)가 401이다.
+  - `GET /api/me`(`Features/Me`) → 프론트 `features/me/api.ts`의 `useMeQuery()`. 헤더 오른쪽에 현재 사용자를 표시하고, "내 담당" 빠른 뷰에 쓴다.
+  - **등록자(Creator) ≠ 요청자**: 티켓을 만든 사람은 요청자일 필요가 없다(상담원 대리 접수 등). 그래서 `CreateTicketRequest.RequesterId`는 바디로 받아 폼에서 직접 고르고, 등록자는 별도 컬럼 없이 최초 상태 이벤트(`FromStatus=null`)의 `ChangedById`로 남는다. 상세 모달 "상세 정보"의 "등록자"는 타임라인의 이 이벤트에서 읽어 표시한다. 담당자도 마찬가지로 직접 지정한다. (`CreatedByUserId` 바디 필드는 없앴다.)
+  - 저장된 뷰는 항상 본인 것만 조회·생성한다(`GET /api/saved-views`에 `ownerUserId` 파라미터 없음). "내 담당" 빠른 뷰는 `useMeQuery()`의 id로 필터링한다. 프론트의 `CURRENT_USER_ID` 상수는 제거했다.
+  - 권한 확인(예: 대리 접수·관리자 기능은 상담원/관리자만)은 아직 없다 — Entra ID 역할(Role) 클레임이 붙을 때 추가.
 
 - **기능별 폴더 재구성** (2026-12-04): 프로세스 이해를 쉽게 하려고 백엔드(레이어별 `Controllers/Services/Contracts`)와 프론트(`api/`, `components/domain/`, `ticket-detail/`)를 기능별 폴더로 바꿨다. 백엔드 `Features/<기능>`과 프론트 `features/<기능>`이 1:1로 같은 이름이다(대응표는 `PROJECT_SUMMARY.md` 12장). 동작·API URL·DB 스키마는 바뀌지 않았다.
   - 백엔드: 862줄 `TicketService`를 Board/Tickets/StatusWorkflow/Sla/Assignees/Observers/Comments 서비스로 분할했다. 컨트롤러는 모두 `Shared/ApiControllerBase`를 상속하고 기존 라우트를 그대로 쓴다. 변경 후 상세를 돌려줘야 하는 서비스는 `ITicketService.GetTicketDetailAsync`를 주입받는다. 엔티티→DTO 변환은 각 DTO의 `From()`과 `Tickets/TicketDetailMapper`. `Domain/`, `Data/`는 공유라 그대로.
@@ -173,7 +182,7 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
 ```
 GET    /api/tickets              필터/그룹핑/정렬/페이징, 응답은 groups + totalCount
 GET    /api/tickets/{id}         댓글+상태이력 병합 타임라인 포함
-POST   /api/tickets
+POST   /api/tickets              요청자·담당자(Assignees)·참조자(Observers) 지정, 등록자 = 현재 로그인 사용자
 PATCH  /api/tickets/{id}
 PATCH  /api/tickets/{id}/status  상태 전이 + PingPongReason 변경 (위 "결정 기록" 참고)
 POST   /api/tickets/{id}/assignees
@@ -187,13 +196,15 @@ POST   /api/tickets/{id}/comments
 GET    /api/tickets/export?format=xlsx|csv   ← 스텁, 501 반환 (TODO)
 GET    /api/tickets/export/powerbi           ← 스텁, 501 반환 (TODO)
 
-GET    /api/saved-views?ownerUserId=
+GET    /api/me                   현재 로그인 사용자 (개발 환경은 DevAuth:UserEmail 사용자)
+
+GET    /api/saved-views              내 저장된 뷰 (소유자 = 현재 로그인 사용자)
 POST   /api/saved-views
 ```
 
 ## 지금은 하지 않는 것 (범위 제외, TODO 주석만)
 
-- Entra ID 실제 인증 연동 (인증 없이 동작, `User.EntraObjectId`만 nullable로 준비)
+- Entra ID 실제 인증 연동 (개발용 인증 + `ICurrentUser`까지 준비됨 — Program.cs의 인증 등록만 교체하면 됨, `User.EntraObjectId` nullable)
 - SignalR 실시간 업데이트 (`Hubs/` 폴더만 존재, 구현은 비워둠)
 - Teams/Power BI 실제 연동 (엔드포인트 시그니처만, 내부 로직은 TODO)
 - Azure Blob Storage 실제 업로드 (Attachment 엔드포인트는 스텁)

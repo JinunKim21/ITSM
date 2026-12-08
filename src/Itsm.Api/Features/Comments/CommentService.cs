@@ -11,7 +11,8 @@ public interface ICommentService
     /// <summary>티켓이 없으면 null.</summary>
     Task<List<CommentDto>?> GetCommentsAsync(int ticketId, CancellationToken ct = default);
 
-    Task<ServiceResult<CommentDto>> AddCommentAsync(int ticketId, CreateCommentRequest request, CancellationToken ct = default);
+    /// <param name="authorId">작성자 = 현재 로그인 사용자. 컨트롤러가 넘긴다.</param>
+    Task<ServiceResult<CommentDto>> AddCommentAsync(int ticketId, int authorId, CreateCommentRequest request, CancellationToken ct = default);
 }
 
 public class CommentService : ICommentService
@@ -38,7 +39,7 @@ public class CommentService : ICommentService
         return comments.Select(CommentDto.From).ToList();
     }
 
-    public async Task<ServiceResult<CommentDto>> AddCommentAsync(int ticketId, CreateCommentRequest request, CancellationToken ct = default)
+    public async Task<ServiceResult<CommentDto>> AddCommentAsync(int ticketId, int authorId, CreateCommentRequest request, CancellationToken ct = default)
     {
         var ticketExists = await _db.Tickets.AnyAsync(t => t.Id == ticketId, ct);
         if (!ticketExists)
@@ -46,10 +47,6 @@ public class CommentService : ICommentService
 
         if (string.IsNullOrWhiteSpace(request.Body))
             return ServiceResult<CommentDto>.Fail("Body는 비워둘 수 없습니다.");
-
-        var author = await _db.Users.FindAsync([request.AuthorId], ct);
-        if (author == null)
-            return ServiceResult<CommentDto>.Fail($"AuthorId {request.AuthorId}에 해당하는 사용자가 없습니다.", ServiceErrorType.NotFound);
 
         var mentionIds = request.MentionedUserIds?.Distinct().ToList() ?? [];
         if (mentionIds.Count > 0)
@@ -59,10 +56,14 @@ public class CommentService : ICommentService
                 return ServiceResult<CommentDto>.Fail("MentionedUserIds에 존재하지 않는 사용자가 포함되어 있습니다.");
         }
 
+        var author = await _db.Users.FindAsync([authorId], ct);
+        if (author == null)
+            return ServiceResult<CommentDto>.Fail($"작성자 UserId {authorId}에 해당하는 사용자가 없습니다.", ServiceErrorType.NotFound);
+
         var comment = new TicketComment
         {
             TicketId = ticketId,
-            AuthorId = request.AuthorId,
+            AuthorId = authorId,
             Body = request.Body,
             IsInternal = request.IsInternal,
             CreatedAt = DateTime.UtcNow

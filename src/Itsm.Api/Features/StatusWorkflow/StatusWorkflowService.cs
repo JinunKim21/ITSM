@@ -9,7 +9,8 @@ namespace Itsm.Api.Features.StatusWorkflow;
 /// <summary>상태 전이 + 핑퐁(SLA 정지 사유) 설정/해제.</summary>
 public interface IStatusWorkflowService
 {
-    Task<ServiceResult<TicketDetailDto>> UpdateStatusAsync(int ticketId, UpdateTicketStatusRequest request, CancellationToken ct = default);
+    /// <param name="actorUserId">변경한 사람 = 현재 로그인 사용자. 컨트롤러가 넘긴다.</param>
+    Task<ServiceResult<TicketDetailDto>> UpdateStatusAsync(int ticketId, int actorUserId, UpdateTicketStatusRequest request, CancellationToken ct = default);
 }
 
 public class StatusWorkflowService : IStatusWorkflowService
@@ -23,15 +24,11 @@ public class StatusWorkflowService : IStatusWorkflowService
         _tickets = tickets;
     }
 
-    public async Task<ServiceResult<TicketDetailDto>> UpdateStatusAsync(int ticketId, UpdateTicketStatusRequest request, CancellationToken ct = default)
+    public async Task<ServiceResult<TicketDetailDto>> UpdateStatusAsync(int ticketId, int actorUserId, UpdateTicketStatusRequest request, CancellationToken ct = default)
     {
         var ticket = await _db.Tickets.FirstOrDefaultAsync(t => t.Id == ticketId, ct);
         if (ticket == null)
             return ServiceResult<TicketDetailDto>.Fail("티켓을 찾을 수 없습니다.", ServiceErrorType.NotFound);
-
-        var actor = await _db.Users.FindAsync([request.ActorUserId], ct);
-        if (actor == null)
-            return ServiceResult<TicketDetailDto>.Fail($"ActorUserId {request.ActorUserId}에 해당하는 사용자가 없습니다.", ServiceErrorType.NotFound);
 
         var now = DateTime.UtcNow;
         var fromStatus = ticket.Status;
@@ -50,7 +47,7 @@ public class StatusWorkflowService : IStatusWorkflowService
                 TicketId = ticketId,
                 FromStatus = fromStatus,
                 ToStatus = request.Status,
-                ChangedById = request.ActorUserId,
+                ChangedById = actorUserId,
                 Reason = request.Reason,
                 CreatedAt = now
             });
@@ -79,7 +76,7 @@ public class StatusWorkflowService : IStatusWorkflowService
                     ToStatus = request.Status,
                     PingPongReason = null,
                     IsSlaPauseEvent = true,
-                    ChangedById = request.ActorUserId,
+                    ChangedById = actorUserId,
                     Reason = "상태 전이로 인한 SLA 정지 자동 해제",
                     CreatedAt = now
                 });
@@ -106,7 +103,7 @@ public class StatusWorkflowService : IStatusWorkflowService
                     ToStatus = ticket.Status,
                     PingPongReason = newReason,
                     IsSlaPauseEvent = true,
-                    ChangedById = request.ActorUserId,
+                    ChangedById = actorUserId,
                     Reason = request.Reason,
                     CreatedAt = now
                 });
