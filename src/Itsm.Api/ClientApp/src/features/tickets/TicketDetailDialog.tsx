@@ -95,8 +95,10 @@ export function TicketDetailDialog() {
 
                 <div className="mt-6">
                   <SectionLabel>활동 내역</SectionLabel>
-                  <CommentTimeline timeline={ticket.timeline} />
-                  <CommentComposer ticketId={ticket.id} /> 
+                  <CommentComposer ticketId={ticket.id} />
+                  <div className="mt-4">
+                    <CommentTimeline key={ticket.id} timeline={ticket.timeline} />
+                  </div>
                 </div>
                 </>
               }

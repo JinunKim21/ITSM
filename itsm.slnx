@@ -1,6 +1,9 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/Itsm.Api/ClientApp/ClientApp.esproj" />
+    <Project Path="src/Itsm.Api/ClientApp/ClientApp.esproj">
+      <Build />
+      <Deploy />
+    </Project>
     <Project Path="src/Itsm.Api/Itsm.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
