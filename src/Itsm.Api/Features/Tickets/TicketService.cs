@@ -16,7 +16,8 @@ public interface ITicketService
     /// <param name="createdByUserId">등록한 사람 = 현재 로그인 사용자. 컨트롤러가 넘긴다. 요청자(request.RequesterId)와 다를 수 있다.</param>
     Task<ServiceResult<TicketDetailDto>> CreateTicketAsync(int createdByUserId, CreateTicketRequest request, CancellationToken ct = default);
 
-    Task<ServiceResult<TicketDetailDto>> UpdateTicketAsync(int ticketId, UpdateTicketRequest request, CancellationToken ct = default);
+    /// <param name="expectedVersion">클라이언트가 보고 있던 버전(If-Match). null이면 검사 안 함. 다르면 VersionConflictException(→ 409).</param>
+    Task<ServiceResult<TicketDetailDto>> UpdateTicketAsync(int ticketId, UpdateTicketRequest request, byte[]? expectedVersion = null, CancellationToken ct = default);
 }
 
 public class TicketService : ITicketService
@@ -122,11 +123,13 @@ public class TicketService : ITicketService
         return ServiceResult<TicketDetailDto>.Success(detail!);
     }
 
-    public async Task<ServiceResult<TicketDetailDto>> UpdateTicketAsync(int ticketId, UpdateTicketRequest request, CancellationToken ct = default)
+    public async Task<ServiceResult<TicketDetailDto>> UpdateTicketAsync(int ticketId, UpdateTicketRequest request, byte[]? expectedVersion = null, CancellationToken ct = default)
     {
         var ticket = await _db.Tickets.FirstOrDefaultAsync(t => t.Id == ticketId, ct);
         if (ticket == null)
             return ServiceResult<TicketDetailDto>.Fail("티켓을 찾을 수 없습니다.", ServiceErrorType.NotFound);
+
+        TicketVersion.EnsureMatches(ticket, expectedVersion);
 
         if (request.Title != null)
         {

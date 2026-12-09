@@ -101,6 +101,7 @@ public class BoardService : IBoardService
             CreatedAt = t.CreatedAt,
             UpdatedAt = t.UpdatedAt,
             ResolvedAt = t.ResolvedAt,
+            Version = TicketVersion.Format(t.RowVersion),
             IsSlaPaused = t.PingPongReason != null,
             IsOverdue = SlaCalculator.ComputeIsOverdue(t, pausedDuration, slaPolicies)
         };

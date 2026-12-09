@@ -2,6 +2,7 @@ using Itsm.Api.Domain;
 using Itsm.Api.Features.Assignees;
 using Itsm.Api.Features.Observers;
 using Itsm.Api.Features.Sla;
+using Itsm.Api.Shared;
 
 namespace Itsm.Api.Features.Tickets;
 
@@ -62,6 +63,7 @@ public static class TicketDetailMapper
             ResolvedAt = ticket.ResolvedAt,
             ClosedAt = ticket.ClosedAt,
             DuplicateOfTicketId = ticket.DuplicateOfTicketId,
+            Version = TicketVersion.Format(ticket.RowVersion),
             Assignees = ticket.Assignees
                 .OrderByDescending(a => a.IsPrimary)
                 .ThenBy(a => a.AssignedAt)

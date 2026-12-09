@@ -10,7 +10,8 @@ namespace Itsm.Api.Features.StatusWorkflow;
 public interface IStatusWorkflowService
 {
     /// <param name="actorUserId">변경한 사람 = 현재 로그인 사용자. 컨트롤러가 넘긴다.</param>
-    Task<ServiceResult<TicketDetailDto>> UpdateStatusAsync(int ticketId, int actorUserId, UpdateTicketStatusRequest request, CancellationToken ct = default);
+    /// <param name="expectedVersion">클라이언트가 보고 있던 버전(If-Match). null이면 검사 안 함. 다르면 VersionConflictException(→ 409).</param>
+    Task<ServiceResult<TicketDetailDto>> UpdateStatusAsync(int ticketId, int actorUserId, UpdateTicketStatusRequest request, byte[]? expectedVersion = null, CancellationToken ct = default);
 }
 
 public class StatusWorkflowService : IStatusWorkflowService
@@ -24,11 +25,14 @@ public class StatusWorkflowService : IStatusWorkflowService
         _tickets = tickets;
     }
 
-    public async Task<ServiceResult<TicketDetailDto>> UpdateStatusAsync(int ticketId, int actorUserId, UpdateTicketStatusRequest request, CancellationToken ct = default)
+    public async Task<ServiceResult<TicketDetailDto>> UpdateStatusAsync(int ticketId, int actorUserId, UpdateTicketStatusRequest request, byte[]? expectedVersion = null, CancellationToken ct = default)
     {
         var ticket = await _db.Tickets.FirstOrDefaultAsync(t => t.Id == ticketId, ct);
         if (ticket == null)
             return ServiceResult<TicketDetailDto>.Fail("티켓을 찾을 수 없습니다.", ServiceErrorType.NotFound);
+
+        // 전이 규칙 검사보다 먼저: 오래된 화면에서 보낸 요청은 "전이 불가"(400)가 아니라 충돌(409)로 안내한다.
+        TicketVersion.EnsureMatches(ticket, expectedVersion);
 
         var now = DateTime.UtcNow;
         var fromStatus = ticket.Status;

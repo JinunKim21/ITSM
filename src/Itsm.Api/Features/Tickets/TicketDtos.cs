@@ -27,6 +27,12 @@ public class TicketDetailDto
 
     public int? DuplicateOfTicketId { get; set; }
 
+    /// <summary>
+    /// 티켓 버전(Ticket.RowVersion의 base64). 필드/상태 수정 요청 때 If-Match 헤더로 그대로 돌려보낸다.
+    /// 해석하지 말 것 — 같은지만 비교하는 값이다. 담당자·참조자 변경으로도 바뀐다.
+    /// </summary>
+    public string Version { get; set; } = null!;
+
     public List<AssigneeDto> Assignees { get; set; } = new();
 
     /// <summary>담당자가 아닌 참조자. 목록 DTO에는 노출하지 않는다.</summary>

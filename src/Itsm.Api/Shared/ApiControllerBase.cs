@@ -28,4 +28,24 @@ public abstract class ApiControllerBase : ControllerBase
     /// <summary>성공이면 200 + 값, 실패면 ToErrorResult.</summary>
     protected ActionResult<T> OkOrError<T>(ServiceResult<T> result) =>
         result.Succeeded ? Ok(result.Value) : ToErrorResult(result.ErrorType, result.Error!);
+
+    /// <summary>
+    /// If-Match 헤더(클라이언트가 보고 있던 티켓 버전)를 읽는다. 헤더가 없으면 expected=null(검사 안 함).
+    /// false면 형식 오류 → InvalidIfMatch()를 반환할 것.
+    /// </summary>
+    protected bool TryReadIfMatch(out byte[]? expected) =>
+        TicketVersion.TryParseIfMatch(Request.Headers.IfMatch.ToString(), out expected);
+
+    protected ActionResult InvalidIfMatch() =>
+        BadRequest(new { message = "If-Match 헤더 형식이 올바르지 않습니다. 티켓 응답의 version 값을 그대로 보내 주세요." });
+
+    /// <summary>응답에 ETag(티켓 버전)를 붙인다.</summary>
+    protected void SetETag(string version) => Response.Headers.ETag = TicketVersion.ToETag(version);
+
+    /// <summary>OkOrError와 같되, 성공하면 새 버전을 ETag로도 붙인다.</summary>
+    protected ActionResult<T> OkOrErrorWithETag<T>(ServiceResult<T> result, Func<T, string> version)
+    {
+        if (result.Succeeded) SetETag(version(result.Value!));
+        return OkOrError(result);
+    }
 }

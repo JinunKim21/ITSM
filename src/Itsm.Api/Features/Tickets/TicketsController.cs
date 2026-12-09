@@ -18,7 +18,10 @@ public class TicketsController : ApiControllerBase
     public async Task<ActionResult<TicketDetailDto>> GetTicket(int id, CancellationToken ct)
     {
         var detail = await _ticketService.GetTicketDetailAsync(id, ct);
-        return detail == null ? NotFound() : Ok(detail);
+        if (detail == null) return NotFound();
+
+        SetETag(detail.Version);
+        return Ok(detail);
     }
 
     // POST /api/tickets
@@ -37,7 +40,12 @@ public class TicketsController : ApiControllerBase
     }
 
     // PATCH /api/tickets/{id}
+    // If-Match: 보고 있던 티켓 버전(선택). 있으면 그 사이 다른 사람이 바꿨을 때 409 VersionConflict.
     [HttpPatch("{id:int}")]
     public async Task<ActionResult<TicketDetailDto>> UpdateTicket(int id, [FromBody] UpdateTicketRequest request, CancellationToken ct)
-        => OkOrError(await _ticketService.UpdateTicketAsync(id, request, ct));
+    {
+        if (!TryReadIfMatch(out var expectedVersion)) return InvalidIfMatch();
+
+        return OkOrErrorWithETag(await _ticketService.UpdateTicketAsync(id, request, expectedVersion, ct), d => d.Version);
+    }
 }
