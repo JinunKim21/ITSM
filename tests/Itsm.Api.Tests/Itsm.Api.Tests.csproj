@@ -21,6 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- ASP.NET Core 타입(필터, HttpContext 등)을 테스트에서 직접 만들기 위함 -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Itsm.Api\Itsm.Api.csproj" />
   </ItemGroup>
 

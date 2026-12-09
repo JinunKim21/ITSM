@@ -28,6 +28,14 @@ public class Ticket
     public DateTime? ResolvedAt { get; set; }
     public DateTime? ClosedAt { get; set; }
 
+    /// <summary>
+    /// 낙관적 동시성 토큰(SQL Server rowversion). 티켓 행이 UPDATE될 때마다 DB가 자동으로 올린다.
+    /// EF가 UPDATE의 WHERE 절에 이 값을 넣으므로, 읽은 뒤 저장하기 전에 다른 요청이 같은 티켓을 바꿨으면
+    /// DbUpdateConcurrencyException이 난다(→ Shared/ConcurrencyConflictFilter가 409로 바꿈).
+    /// 코드에서 직접 값을 쓰지 말 것.
+    /// </summary>
+    public byte[] RowVersion { get; set; } = null!;
+
     /// <summary>이 티켓이 다른 티켓의 중복으로 판정된 경우 원본 티켓 참조.</summary>
     public int? DuplicateOfTicketId { get; set; }
     public Ticket? DuplicateOfTicket { get; set; }

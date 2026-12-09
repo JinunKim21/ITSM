@@ -16,7 +16,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(options =>
+        // 낙관적 동시성 충돌(Ticket.RowVersion) → 409 { code: "VersionConflict" }. 서비스마다 catch하지 않고 여기서 일괄 처리.
+        options.Filters.Add<Itsm.Api.Shared.ConcurrencyConflictFilter>())
     // enum을 숫자가 아닌 문자열("InProgress" 등)로 주고받기 위함 — 쿼리스트링 파싱(BoardController)과
     // 요청/응답 바디 직렬화 방식을 일치시킨다.
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));

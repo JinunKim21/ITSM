@@ -95,6 +95,11 @@ public class AssigneeService : IAssigneeService
             return ServiceResult<TicketDetailDto>.Fail("해당 담당자가 이 티켓에 배정되어 있지 않습니다.", ServiceErrorType.NotFound);
 
         var wasPrimary = target.IsPrimary;
+
+        // SaveChanges를 여러 번 나눠 하므로(대표 승격 시 유니크 인덱스 순서 때문) 트랜잭션으로 묶는다.
+        // 마지막 저장에서 동시 수정 충돌(RowVersion)이 나도 담당자만 지워진 채 남지 않도록.
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+
         _db.TicketAssignees.Remove(target);
         await _db.SaveChangesAsync(ct);
 
@@ -116,6 +121,7 @@ public class AssigneeService : IAssigneeService
 
         ticket.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
 
         var detail = await _tickets.GetTicketDetailAsync(ticketId, ct);
         return ServiceResult<TicketDetailDto>.Success(detail!);

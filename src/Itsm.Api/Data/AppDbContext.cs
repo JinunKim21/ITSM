@@ -65,6 +65,9 @@ public class AppDbContext : DbContext
             entity.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
             entity.Property(t => t.PingPongReason).HasConversion<string>().HasMaxLength(30);
 
+            // 낙관적 동시성 토큰 — 동시 수정 충돌 감지(CLAUDE.md 결정 기록 "동시 수정 충돌 감지" 참고).
+            entity.Property(t => t.RowVersion).IsRowVersion();
+
             entity.HasIndex(t => t.TicketNumber).IsUnique();
             entity.HasIndex(t => t.Status);
             entity.HasIndex(t => t.Priority);

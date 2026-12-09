@@ -58,23 +58,42 @@ public class AutoCloseBackgroundService : BackgroundService
         var policyLookup = slaPolicies.ToDictionary(p => (p.Type, p.Priority));
 
         var resolvedTickets = await db.Tickets
-            .Include(t => t.Assignees)
+            .AsNoTracking()
             .Where(t => t.Status == TicketStatus.Resolved && t.ResolvedAt != null)
+            .Select(t => new { t.Id, t.Type, t.Priority, t.ResolvedAt })
             .ToListAsync(ct);
 
-        var toClose = resolvedTickets
-            .Where(t => policyLookup.TryGetValue((t.Type, t.Priority), out var policy)
-                        && t.ResolvedAt!.Value.AddDays(policy.AutoCloseDaysAfterResolved) <= now)
+        var candidateIds = resolvedTickets
+            .Where(t => IsDue(t.Type, t.Priority, t.ResolvedAt))
+            .Select(t => t.Id)
             .ToList();
 
-        if (toClose.Count == 0)
+        if (candidateIds.Count == 0)
         {
             _logger.LogDebug("자동 종료 대상 티켓 없음.");
             return;
         }
 
-        foreach (var ticket in toClose)
+        // 티켓마다 따로 읽고 따로 저장한다. 후보를 고른 뒤 저장하기 전에 사용자가 같은 티켓을
+        // 재오픈하는 등 수정하면 RowVersion 충돌이 나는데, 그 티켓만 건너뛰고 나머지는 계속 닫는다
+        // (예전에는 한 번에 저장해서, 그 사이 재오픈된 티켓을 Closed로 덮어쓸 수 있었다).
+        var closed = 0;
+        var skipped = 0;
+        foreach (var ticketId in candidateIds)
         {
+            db.ChangeTracker.Clear();
+
+            var ticket = await db.Tickets
+                .Include(t => t.Assignees)
+                .FirstOrDefaultAsync(t => t.Id == ticketId, ct);
+
+            // 후보를 고른 뒤 이미 상태가 바뀌었으면 대상이 아니다.
+            if (ticket is not { Status: TicketStatus.Resolved } || !IsDue(ticket.Type, ticket.Priority, ticket.ResolvedAt))
+            {
+                skipped++;
+                continue;
+            }
+
             // 시스템(무인) 액션이지만 TicketStatusEvent.ChangedById는 필수 FK라 자연인 사용자가 필요하다.
             // Entra ID 연동 전이라 "system" 사용자를 별도로 만들지 않고, 대표 담당자 -> 요청자 순으로 대체한다.
             // TODO: Entra ID 연동 이후에는 전용 시스템 계정을 두는 것을 고려.
@@ -97,9 +116,26 @@ public class AutoCloseBackgroundService : BackgroundService
             ticket.Status = TicketStatus.Closed;
             ticket.ClosedAt = now;
             ticket.UpdatedAt = now;
+
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                closed++;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // 그 사이 다른 사용자가 이 티켓을 수정했다. 건너뛰고, 여전히 대상이면 다음 주기에 다시 닫는다.
+                _logger.LogInformation("자동 종료 건너뜀(동시 수정 충돌): TicketId={TicketId}", ticketId);
+                skipped++;
+            }
         }
 
-        await db.SaveChangesAsync(ct);
-        _logger.LogInformation("자동 종료 배치: {Count}건 Closed로 전환됨.", toClose.Count);
+        db.ChangeTracker.Clear();
+        _logger.LogInformation("자동 종료 배치: {Closed}건 Closed로 전환, {Skipped}건 건너뜀.", closed, skipped);
+
+        bool IsDue(TicketType type, TicketPriority priority, DateTime? resolvedAt) =>
+            resolvedAt != null
+            && policyLookup.TryGetValue((type, priority), out var policy)
+            && resolvedAt.Value.AddDays(policy.AutoCloseDaysAfterResolved) <= now;
     }
 }
