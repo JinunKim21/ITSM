@@ -24,6 +24,6 @@ public class StatusController : ApiControllerBase
         var me = await GetCurrentUserAsync(ct);
         if (me == null) return UnauthorizedUser();
 
-        return OkOrErrorWithETag(await _statusWorkflow.UpdateStatusAsync(id, me.Id, request, expectedVersion, ct), d => d.Version);
+        return OkOrError(await _statusWorkflow.UpdateStatusAsync(id, me.Id, request, expectedVersion, ct));
     }
 }

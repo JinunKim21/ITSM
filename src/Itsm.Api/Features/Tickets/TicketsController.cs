@@ -20,7 +20,6 @@ public class TicketsController : ApiControllerBase
         var detail = await _ticketService.GetTicketDetailAsync(id, ct);
         if (detail == null) return NotFound();
 
-        SetETag(detail.Version);
         return Ok(detail);
     }
 
@@ -46,6 +45,6 @@ public class TicketsController : ApiControllerBase
     {
         if (!TryReadIfMatch(out var expectedVersion)) return InvalidIfMatch();
 
-        return OkOrErrorWithETag(await _ticketService.UpdateTicketAsync(id, request, expectedVersion, ct), d => d.Version);
+        return OkOrError(await _ticketService.UpdateTicketAsync(id, request, expectedVersion, ct));
     }
 }

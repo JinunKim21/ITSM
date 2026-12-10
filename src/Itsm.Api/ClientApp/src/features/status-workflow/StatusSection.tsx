@@ -1,23 +1,48 @@
 import { toast } from "sonner"
+import { useQueryClient } from "@tanstack/react-query"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import { useUpdateTicketStatusMutation } from "./api"
 import { ApiError } from "@/shared/api/client"
+import { ticketKeys } from "@/shared/api/queryKeys"
+import { isVersionConflict } from "@/shared/api/versionConflict"
 import { PING_PONG_META, STATUS_META } from "@/shared/lib/enumMeta"
 import { ALLOWED_TRANSITIONS } from "./statusTransitions"
 import { formatPausedDuration } from "@/shared/lib/format"
 import type { PingPongReason, TicketStatus } from "@/shared/api/types"
 import type { TicketDetailDto } from "@/features/tickets/types"
+import type { UpdateTicketStatusRequest } from "./types"
 import { PauseIcon } from "lucide-react"
 
 const ALL_PING_PONG: PingPongReason[] = ["UserReply", "VendorCheck", "ConditionChange", "Question"]
 
 export function StatusSection({ ticket }: { ticket: TicketDetailDto }) {
+  const queryClient = useQueryClient()
   const updateStatus = useUpdateTicketStatusMutation(ticket.id)
 
   // 현재 상태 + 서버 AllowedTransitions가 허용하는 다음 상태만 셀렉트 옵션으로 노출.
   // 현재 상태를 다시 선택하는 것도 유효한 요청이다(핑퐁 사유만 바뀌는 케이스 — CLAUDE.md 결정 기록 참고).
   const selectableStatuses = [ticket.status, ...ALLOWED_TRANSITIONS[ticket.status]]
+
+  /**
+   * 상태/핑퐁 변경 요청. 보고 있던 티켓의 버전을 If-Match로 보낸다.
+   * 그 사이 다른 사람이 바꿨으면(409 VersionConflict) 안내만 하고 최신 내용을 다시 불러온다 — 사용자가 확인 후 다시 누르면 된다.
+   */
+  const submit = (body: UpdateTicketStatusRequest, failMessage: string) => {
+    updateStatus.mutate(
+      { body, version: ticket.version },
+      {
+        onError: (err) => {
+          if (isVersionConflict(err)) {
+            toast.warning("다른 사용자가 먼저 이 티켓을 수정했어요. 최신 내용으로 새로고침했으니 확인 후 다시 시도해 주세요.")
+            void queryClient.invalidateQueries({ queryKey: ticketKeys.all })
+            return
+          }
+          toast.error(err instanceof ApiError ? err.message : failMessage)
+        },
+      },
+    )
+  }
 
   const handleStatusChange = (next: TicketStatus) => {
     if (next === ticket.status) return
@@ -27,34 +52,22 @@ export function StatusSection({ ticket }: { ticket: TicketDetailDto }) {
       if (!input) return
       reason = input
     }
-    updateStatus.mutate(
-      { status: next, updatePingPongReason: false, reason },
-      { onError: (err) => toast.error(err instanceof ApiError ? err.message : "상태 변경에 실패했어요.") },
-    )
+    submit({ status: next, updatePingPongReason: false, reason }, "상태 변경에 실패했어요.")
   }
 
   const handlePingPongChange = (value: string) => {
     const next: PingPongReason | null = value === "none" ? null : (value as PingPongReason)
-    updateStatus.mutate(
-      { status: ticket.status, pingPongReason: next, updatePingPongReason: true },
-      { onError: (err) => toast.error(err instanceof ApiError ? err.message : "지연 사유 변경에 실패했어요.") },
-    )
+    submit({ status: ticket.status, pingPongReason: next, updatePingPongReason: true }, "지연 사유 변경에 실패했어요.")
   }
 
   const handleClose = () => {
-    updateStatus.mutate(
-      { status: "Closed", updatePingPongReason: false },
-      { onError: (err) => toast.error(err instanceof ApiError ? err.message : "종료에 실패했어요.") },
-    )
+    submit({ status: "Closed", updatePingPongReason: false }, "종료에 실패했어요.")
   }
 
   const handleReopen = () => {
     const input = window.prompt("재오픈 사유를 입력해주세요 (필수)")
     if (!input) return
-    updateStatus.mutate(
-      { status: "Reopened", reason: input, updatePingPongReason: false },
-      { onError: (err) => toast.error(err instanceof ApiError ? err.message : "재오픈에 실패했어요.") },
-    )
+    submit({ status: "Reopened", reason: input, updatePingPongReason: false }, "재오픈에 실패했어요.")
   }
 
   const daysSinceResolved = ticket.resolvedAt

@@ -24,9 +24,6 @@ public class TicketListItemDto
     public DateTime UpdatedAt { get; set; }
     public DateTime? ResolvedAt { get; set; }
 
-    /// <summary>티켓 버전(상세 DTO의 Version과 같은 값). 목록에서 하는 벌크 상태 변경이 If-Match로 보낸다.</summary>
-    public string Version { get; set; } = null!;
-
     /// <summary>PingPongReason != null 여부를 그대로 노출 (SLA 타이머 정지 표시용).</summary>
     public bool IsSlaPaused { get; set; }
 

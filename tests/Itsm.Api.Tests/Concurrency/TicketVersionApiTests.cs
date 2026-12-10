@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 namespace Itsm.Api.Tests.Concurrency;
 
 /// <summary>
-/// 동시 수정 충돌 감지 2단계: 버전 노출(version/ETag) + If-Match 검사. 실제 HTTP 파이프라인
+/// 동시 수정 충돌 감지: 상세 DTO의 version + If-Match 검사. 실제 HTTP 파이프라인
 /// (헤더 해석 → 컨트롤러 → 서비스 → ConcurrencyConflictFilter)을 테스트 DB에 붙여 검증한다.
 /// 개발용 인증(DevAuth)이 켜진 Development 환경으로 뜨므로 현재 사용자는 시드 사용자다.
 /// </summary>
@@ -37,11 +37,11 @@ public class TicketVersionApiTests : IDisposable
         _factory.Dispose();
     }
 
-    private async Task<(JsonElement Body, string? ETag)> GetTicketAsync(int id)
+    private async Task<JsonElement> GetTicketAsync(int id)
     {
         var res = await _client.GetAsync($"/api/tickets/{id}");
         res.EnsureSuccessStatusCode();
-        return (await res.Content.ReadFromJsonAsync<JsonElement>(), res.Headers.ETag?.Tag);
+        return await res.Content.ReadFromJsonAsync<JsonElement>();
     }
 
     private Task<HttpResponseMessage> PatchAsync(string url, object body, string? ifMatch)
@@ -54,53 +54,25 @@ public class TicketVersionApiTests : IDisposable
     private static string Quote(string version) => $"\"{version}\"";
 
     [Fact]
-    public async Task 상세_조회는_version과_같은_값의_ETag를_준다()
-    {
-        var id = await _db.CreateTicketAsync(TicketStatus.InProgress);
-
-        var (body, etag) = await GetTicketAsync(id);
-
-        var version = body.GetProperty("version").GetString();
-        Assert.False(string.IsNullOrEmpty(version));
-        Assert.Equal(Quote(version!), etag);
-    }
-
-    [Fact]
-    public async Task 목록에도_version이_있다()
-    {
-        var id = await _db.CreateTicketAsync(TicketStatus.InProgress);
-        var (detail, _) = await GetTicketAsync(id);
-
-        var list = await _client.GetFromJsonAsync<JsonElement>("/api/tickets?pageSize=500");
-        var item = list.GetProperty("groups").EnumerateArray()
-            .SelectMany(g => g.GetProperty("items").EnumerateArray())
-            .Single(i => i.GetProperty("id").GetInt32() == id);
-
-        Assert.Equal(detail.GetProperty("version").GetString(), item.GetProperty("version").GetString());
-    }
-
-    [Fact]
     public async Task 현재_버전으로_수정하면_200이고_버전이_바뀐다()
     {
         var id = await _db.CreateTicketAsync(TicketStatus.InProgress);
-        var (before, _) = await GetTicketAsync(id);
+        var before = await GetTicketAsync(id);
         var v1 = before.GetProperty("version").GetString()!;
 
         var res = await PatchAsync($"/api/tickets/{id}", new { title = "새 제목" }, Quote(v1));
 
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         var after = await res.Content.ReadFromJsonAsync<JsonElement>();
-        var v2 = after.GetProperty("version").GetString()!;
-        Assert.NotEqual(v1, v2);
-        Assert.Equal(Quote(v2), res.Headers.ETag?.Tag);
+        Assert.NotEqual(v1, after.GetProperty("version").GetString());
         Assert.Equal("새 제목", after.GetProperty("title").GetString());
     }
 
     [Fact]
-    public async Task 낡은_버전으로_수정하면_409와_최신_상세를_준다()
+    public async Task 낡은_버전으로_수정하면_409이고_저장되지_않는다()
     {
         var id = await _db.CreateTicketAsync(TicketStatus.InProgress);
-        var (seenByA, _) = await GetTicketAsync(id);
+        var seenByA = await GetTicketAsync(id);
         var staleVersion = seenByA.GetProperty("version").GetString()!;
 
         // B가 먼저 우선순위를 바꾼다.
@@ -113,12 +85,9 @@ public class TicketVersionApiTests : IDisposable
         Assert.Equal(HttpStatusCode.Conflict, a.StatusCode);
         var body = await a.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("VersionConflict", body.GetProperty("code").GetString());
-        var current = body.GetProperty("current");
-        Assert.Equal("Urgent", current.GetProperty("priority").GetString());
-        Assert.NotEqual("A의 제목", current.GetProperty("title").GetString());
-        Assert.Equal(Quote(current.GetProperty("version").GetString()!), a.Headers.ETag?.Tag);
 
-        var (latest, _) = await GetTicketAsync(id);
+        var latest = await GetTicketAsync(id);
+        Assert.Equal("Urgent", latest.GetProperty("priority").GetString()); // B의 변경은 유지
         Assert.Equal("동시성 테스트", latest.GetProperty("title").GetString()); // A의 변경은 저장되지 않음
     }
 
@@ -126,7 +95,7 @@ public class TicketVersionApiTests : IDisposable
     public async Task 낡은_버전의_상태_변경은_전이_규칙_오류보다_충돌로_먼저_안내한다()
     {
         var id = await _db.CreateTicketAsync(TicketStatus.InProgress);
-        var (seenByA, _) = await GetTicketAsync(id);
+        var seenByA = await GetTicketAsync(id);
         var staleVersion = seenByA.GetProperty("version").GetString()!;
 
         // B가 해결 처리한다.
@@ -140,11 +109,11 @@ public class TicketVersionApiTests : IDisposable
         Assert.Equal(HttpStatusCode.Conflict, a.StatusCode);
         var body = await a.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("VersionConflict", body.GetProperty("code").GetString());
-        Assert.Equal("Resolved", body.GetProperty("current").GetProperty("status").GetString());
+        Assert.Equal("Resolved", (await GetTicketAsync(id)).GetProperty("status").GetString());
     }
 
     [Fact]
-    public async Task If_Match가_없으면_지금처럼_검사_없이_처리한다()
+    public async Task If_Match가_없으면_검사_없이_처리한다()
     {
         var id = await _db.CreateTicketAsync(TicketStatus.InProgress);
         await PatchAsync($"/api/tickets/{id}", new { priority = "Urgent" }, ifMatch: null);

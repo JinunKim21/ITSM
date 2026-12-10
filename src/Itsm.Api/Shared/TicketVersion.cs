@@ -8,11 +8,8 @@ namespace Itsm.Api.Shared;
 /// </summary>
 public static class TicketVersion
 {
-    /// <summary>rowversion 8바이트 → base64 문자열(DTO의 Version, ETag 값).</summary>
+    /// <summary>rowversion 8바이트 → base64 문자열(상세 DTO의 Version).</summary>
     public static string Format(byte[] rowVersion) => Convert.ToBase64String(rowVersion);
-
-    /// <summary>ETag/If-Match 헤더 형식(따옴표 포함).</summary>
-    public static string ToETag(string version) => $"\"{version}\"";
 
     /// <summary>
     /// If-Match 헤더를 해석한다. 헤더가 없거나 "*"이면 expected=null(검사 안 함)로 성공.

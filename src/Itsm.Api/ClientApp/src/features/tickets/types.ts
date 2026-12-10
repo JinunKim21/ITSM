@@ -43,6 +43,11 @@ export interface TicketDetailDto {
   resolvedAt: string | null
   closedAt: string | null
   duplicateOfTicketId: number | null
+  /**
+   * 티켓 버전(서버 RowVersion의 base64). 필드/상태 수정 때 If-Match로 그대로 돌려보낸다 — 해석하지 말 것.
+   * 그 사이 다른 사람이 티켓을 바꿨으면 서버가 409 VersionConflict로 거절한다(shared/api/versionConflict.ts).
+   */
+  version: string
   assignees: AssigneeDto[]
   observers: ObserverDto[]
   isSlaPaused: boolean

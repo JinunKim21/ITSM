@@ -38,14 +38,4 @@ public abstract class ApiControllerBase : ControllerBase
 
     protected ActionResult InvalidIfMatch() =>
         BadRequest(new { message = "If-Match 헤더 형식이 올바르지 않습니다. 티켓 응답의 version 값을 그대로 보내 주세요." });
-
-    /// <summary>응답에 ETag(티켓 버전)를 붙인다.</summary>
-    protected void SetETag(string version) => Response.Headers.ETag = TicketVersion.ToETag(version);
-
-    /// <summary>OkOrError와 같되, 성공하면 새 버전을 ETag로도 붙인다.</summary>
-    protected ActionResult<T> OkOrErrorWithETag<T>(ServiceResult<T> result, Func<T, string> version)
-    {
-        if (result.Succeeded) SetETag(version(result.Value!));
-        return OkOrError(result);
-    }
 }
