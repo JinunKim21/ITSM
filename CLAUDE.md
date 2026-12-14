@@ -260,7 +260,7 @@ GET    /api/admin/change-logs?take=200       최신순
 ## 지금은 하지 않는 것 (범위 제외, TODO 주석만)
 
 - Entra ID 실제 인증 연동 (개발용 인증 + `ICurrentUser`까지 준비됨 — Program.cs의 인증 등록만 교체하면 됨, `User.EntraObjectId` nullable)
-- SignalR 실시간 업데이트 (`Hubs/` 폴더만 존재, 구현은 비워둠)
+- SignalR 실시간 업데이트 (`Hubs/` 폴더만 존재, 구현은 비워둠). **2026-12-14 보류 결정(사용자)**: 부하 문제가 아니라 아직 필요가 없어서 — 게시판 30초 폴링 + 저장 시 동시 수정 감지로 충분하다고 봄. 다시 검토할 때: 상담원이 "새 티켓이 늦게 보인다/같은 티켓을 동시에 잡는다"고 할 때, 화면 내 알림(벨)이 필요할 때. 그 전에 폴링 간격 단축·상세 모달 주기 재조회 같은 싼 방법을 먼저 고려.
 - Teams/Power BI 실제 연동 (엔드포인트 시그니처만, 내부 로직은 TODO)
 - Azure Blob Storage 연동 (첨부파일은 지금 서버 로컬 폴더에 저장 — `IAttachmentStorage` 구현만 추가하면 됨)
 - SSR, 별도 Node.js 런타임/서버 — 이 프로젝트는 처음부터 끝까지 "Vite 정적 빌드 + 단일 Kestrel 서버" 구조로 간다
