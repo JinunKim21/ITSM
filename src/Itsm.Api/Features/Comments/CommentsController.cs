@@ -17,7 +17,9 @@ public class CommentsController : ApiControllerBase
     [HttpGet("{id:int}/comments")]
     public async Task<ActionResult<List<CommentDto>>> GetComments(int id, CancellationToken ct)
     {
-        var comments = await _comments.GetCommentsAsync(id, ct);
+        // 로그인 사용자가 없으면 공개 댓글만 (내부 메모는 이 티켓 담당자에게만 보인다).
+        var me = await GetCurrentUserAsync(ct);
+        var comments = await _comments.GetCommentsAsync(id, me?.Id, ct);
         return comments == null ? NotFound() : Ok(comments);
     }
 

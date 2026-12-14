@@ -18,5 +18,6 @@ public enum ServiceErrorType
 {
     BadRequest,
     NotFound,
-    Conflict
+    Conflict,
+    Forbidden
 }

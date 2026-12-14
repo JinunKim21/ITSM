@@ -21,13 +21,21 @@ function statusChangeText(entry: TicketTimelineEntryDto): string {
 /** 처음에 보여줄 건수. 나머지는 "이전 활동 더 보기"로 이 단위만큼 펼친다. */
 const PAGE_SIZE = 20
 
-type TimelineFilter = "all" | "Comment" | "StatusChange"
+type TimelineFilter = "all" | "Comment" | "Internal" | "StatusChange"
 
-const FILTERS: { value: TimelineFilter; label: string }[] = [
+/** "내부 대화"는 이 티켓의 담당자에게만 보인다(서버가 canViewInternalNotes로 알려줌). "댓글"은 공개·내부를 모두 포함. */
+const FILTERS: { value: TimelineFilter; label: string; internalOnly?: boolean }[] = [
   { value: "all", label: "전체" },
   { value: "Comment", label: "댓글" },
+  { value: "Internal", label: "내부 대화", internalOnly: true },
   { value: "StatusChange", label: "상태 변경" },
 ]
+
+function matchesFilter(entry: TicketTimelineEntryDto, filter: TimelineFilter): boolean {
+  if (filter === "all") return true
+  if (filter === "Internal") return entry.kind === "Comment" && entry.isInternal === true
+  return entry.kind === filter
+}
 
 /**
  * 활동 내역(댓글 + 상태 변경 이력). 최신이 위로 오도록 내림차순으로 표시하고,
@@ -35,9 +43,18 @@ const FILTERS: { value: TimelineFilter; label: string }[] = [
  * 데이터는 상세 DTO로 전부 받아오고 화면에서만 잘라낸다(서버 페이징 아님).
  * 다른 티켓으로 이동하면 필터/펼친 상태를 초기화하도록 부모에서 key={ticket.id}를 준다.
  */
-export function CommentTimeline({ timeline }: { timeline: TicketTimelineEntryDto[] }) {
-  const [filter, setFilter] = useState<TimelineFilter>("all")
+export function CommentTimeline({
+  timeline,
+  canViewInternal,
+}: {
+  timeline: TicketTimelineEntryDto[]
+  canViewInternal: boolean
+}) {
+  const [selectedFilter, setFilter] = useState<TimelineFilter>("all")
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  // 보던 중 담당자에서 빠지면 "내부 대화" 탭이 사라지므로 전체로 돌린다.
+  const filter = selectedFilter === "Internal" && !canViewInternal ? "all" : selectedFilter
+  const filters = FILTERS.filter((f) => canViewInternal || !f.internalOnly)
 
   const sortedDesc = useMemo(
     () => [...timeline].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
@@ -46,13 +63,14 @@ export function CommentTimeline({ timeline }: { timeline: TicketTimelineEntryDto
   const counts: Record<TimelineFilter, number> = useMemo(
     () => ({
       all: timeline.length,
-      Comment: timeline.filter((e) => e.kind === "Comment").length,
-      StatusChange: timeline.filter((e) => e.kind === "StatusChange").length,
+      Comment: timeline.filter((e) => matchesFilter(e, "Comment")).length,
+      Internal: timeline.filter((e) => matchesFilter(e, "Internal")).length,
+      StatusChange: timeline.filter((e) => matchesFilter(e, "StatusChange")).length,
     }),
     [timeline],
   )
 
-  const filtered = filter === "all" ? sortedDesc : sortedDesc.filter((e) => e.kind === filter)
+  const filtered = sortedDesc.filter((e) => matchesFilter(e, filter))
   const visible = filtered.slice(0, visibleCount)
   const hiddenCount = filtered.length - visible.length
 
@@ -64,7 +82,7 @@ export function CommentTimeline({ timeline }: { timeline: TicketTimelineEntryDto
   return (
     <div>
       <div className="flex w-fit gap-0.5 rounded-md bg-muted p-0.5">
-        {FILTERS.map((f) => (
+        {filters.map((f) => (
           <button
             key={f.value}
             type="button"

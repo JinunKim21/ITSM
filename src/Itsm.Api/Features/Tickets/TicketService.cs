@@ -4,6 +4,7 @@ using Itsm.Api.Features.Assignees;
 using Itsm.Api.Features.Observers;
 using Itsm.Api.Features.Sla;
 using Itsm.Api.Shared;
+using Itsm.Api.Shared.Auth;
 using Microsoft.EntityFrameworkCore;
 
 namespace Itsm.Api.Features.Tickets;
@@ -11,6 +12,7 @@ namespace Itsm.Api.Features.Tickets;
 /// <summary>티켓 생성·수정·상세 조회. 상세 조회는 다른 기능(담당자/참조자/상태)도 변경 후 응답을 만들 때 쓴다.</summary>
 public interface ITicketService
 {
+    /// <summary>내부 메모는 현재 로그인 사용자가 이 티켓의 담당자일 때만 Timeline에 포함된다.</summary>
     Task<TicketDetailDto?> GetTicketDetailAsync(int ticketId, CancellationToken ct = default);
 
     /// <param name="createdByUserId">등록한 사람 = 현재 로그인 사용자. 컨트롤러가 넘긴다. 요청자(request.RequesterId)와 다를 수 있다.</param>
@@ -24,11 +26,13 @@ public class TicketService : ITicketService
 {
     private readonly AppDbContext _db;
     private readonly ISlaCalculator _sla;
+    private readonly ICurrentUser _currentUser;
 
-    public TicketService(AppDbContext db, ISlaCalculator sla)
+    public TicketService(AppDbContext db, ISlaCalculator sla, ICurrentUser currentUser)
     {
         _db = db;
         _sla = sla;
+        _currentUser = currentUser;
     }
 
     public async Task<TicketDetailDto?> GetTicketDetailAsync(int ticketId, CancellationToken ct = default)
@@ -48,7 +52,10 @@ public class TicketService : ITicketService
         var pausedDuration = await _sla.CalculatePausedDurationAsync(ticketId, now, ct);
         var slaPolicies = await _sla.GetPolicyLookupAsync(ct);
 
-        return TicketDetailMapper.Map(ticket, pausedDuration, slaPolicies);
+        // 상세는 여러 기능(담당자·참조자·상태 변경)이 변경 후 응답으로도 돌려주므로,
+        // 내부 메모를 볼 수 있는지는 호출자마다 넘기지 않고 여기서 현재 사용자로 판단한다.
+        var viewer = await _currentUser.GetAsync(ct);
+        return TicketDetailMapper.Map(ticket, pausedDuration, slaPolicies, viewer?.Id);
     }
 
     public async Task<ServiceResult<TicketDetailDto>> CreateTicketAsync(int createdByUserId, CreateTicketRequest request, CancellationToken ct = default)

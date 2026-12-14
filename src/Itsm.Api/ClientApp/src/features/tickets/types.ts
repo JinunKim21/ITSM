@@ -53,6 +53,8 @@ export interface TicketDetailDto {
   isSlaPaused: boolean
   isOverdue: boolean
   pausedDurationMinutes: number
+  /** 현재 사용자가 이 티켓의 담당자라 내부 메모를 보고 쓸 수 있는지. false면 timeline에서 내부 메모가 이미 빠져 있다. */
+  canViewInternalNotes: boolean
   timeline: TicketTimelineEntryDto[]
 }
 

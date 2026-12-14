@@ -12,6 +12,7 @@ public abstract class ApiControllerBase : ControllerBase
     {
         ServiceErrorType.NotFound => NotFound(new { message = error }),
         ServiceErrorType.Conflict => Conflict(new { message = error }),
+        ServiceErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, new { message = error }),
         _ => BadRequest(new { message = error })
     };
 

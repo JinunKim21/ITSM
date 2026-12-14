@@ -95,9 +95,18 @@ export function TicketDetailDialog() {
 
                 <div className="mt-6">
                   <SectionLabel>활동 내역</SectionLabel>
-                  <CommentComposer ticketId={ticket.id} />
+                  <CommentComposer
+                    key={ticket.id}
+                    ticketId={ticket.id}
+                    canWriteInternal={ticket.canViewInternalNotes}
+                    assignees={ticket.assignees}
+                  />
                   <div className="mt-4">
-                    <CommentTimeline key={ticket.id} timeline={ticket.timeline} />
+                    <CommentTimeline
+                      key={ticket.id}
+                      timeline={ticket.timeline}
+                      canViewInternal={ticket.canViewInternalNotes}
+                    />
                   </div>
                 </div>
                 </>

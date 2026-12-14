@@ -267,3 +267,74 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - 백엔드: `dotnet build -c Release` 경고·오류 0, `dotnet ef migrations has-pending-model-changes` → 변경 없음. 별도 임시 DB(`ItsmSmokeTest`, 확인 후 삭제)로 API를 5099 포트에 띄워 전 엔드포인트 curl 확인(성공, 400 잘못된 enum/전이, 404, 409 담당자→참조자, 501 export 스텁, `/api` 미존재 경로 404).
 - 프론트: `npx tsc -b --noEmit` 통과, `npx oxlint src` shadcn 기존 경고 외 0, `npm run build` 통과.
 - 미검증: 브라우저 실제 클릭 동작(상세 모달 열기/닫기 URL 이동, 새 티켓 생성 후 자동 열기 등). Debug 빌드는 당시 실행 중이던 API 프로세스가 출력 파일을 잠그고 있어 Release로만 빌드했다.
+
+## 2026-12-07 — 현재 로그인 사용자 + 새 티켓 작성 모드 + UTC 시각 처리 (완료, 커밋 `0ee35e3`)
+
+### 현재 로그인 사용자
+- `Shared/Auth/ICurrentUser`: `oid` 클레임 → `User.EntraObjectId`, 없으면 이메일로 `User` 매칭. `DevAuthenticationHandler`는 `DevAuth:Enabled=true`(`appsettings.Development.json`)일 때만 등록.
+- 상태 변경자·댓글 작성자·저장된 뷰 소유자·티켓 등록자는 요청 바디 대신 서버가 현재 사용자로 기록. 요청자·담당자·참조자는 계속 바디로 지정.
+- `GET /api/me` 추가, 프론트 `useMeQuery()`로 헤더 표시·"내 담당" 뷰에 사용. `CURRENT_USER_ID` 상수 제거.
+
+### 새 티켓 = 상세 모달의 작성 모드
+- `CreateTicketDialog` 제거, `/tickets/new`에서 `NewTicketForm`으로 작성. `CreateTicketRequest.Assignees`로 담당자·참조자까지 한 번의 POST, 성공 시 `/tickets/{id}`로 replace 이동. `AssigneePicker` 공용화.
+
+### 시각 처리
+- `AppDbContext.ConfigureConventions`로 `DateTime`을 `Kind=Utc`로 읽어 응답에 `Z` 포함(브라우저가 KST로 오해석해 9시간 이르게 보이던 문제). `format.ts`는 Intl API 기반, 로케일은 `<html lang>`.
+
+## 2026-12-08 — VS 편집기 지원 + 상세 활동 내역 개선 (완료, 커밋 `216fea7`, `eb1c412`)
+
+- `ClientApp/ClientApp.esproj` 추가: `Itsm.Api.csproj`가 `ClientApp\**`를 Remove해서 VS가 .ts/.tsx를 "기타 파일"로 열던 문제. `ShouldRunNpmInstall`/`ShouldRunBuildScript`=false라 빌드·배포 파이프라인 영향 없음.
+- 활동 내역: 최신순 표시, 댓글 입력창을 위로, `전체 / 댓글 / 상태 변경` 필터(건수), 최근 20건 + "이전 활동 더 보기". 화면에서만 자르고 서버 페이징은 아님.
+
+## 2026-12-09 ~ 12-10 — 동시 수정 충돌 감지 (완료, 커밋 `81e1fec`, `a169ca1`, `41ad102`)
+
+### 목표
+"내가 보는 동안 다른 사람이 바꿨다"를 알려주는 것까지. 바뀐 내용 비교·재적용 UI, 자동 재시도는 이 규모에 과하다고 판단해 범위에서 뺐다(2단계까지 만든 뒤 3단계에서 축소).
+
+### 1단계 — 서버 안 경합 차단
+- `Ticket.RowVersion`(SQL Server `rowversion`, 마이그레이션 `AddTicketRowVersion`). 저장 직전 끼어들기는 EF Core가 `DbUpdateConcurrencyException`으로 감지.
+- `Shared/ConcurrencyConflictFilter`(전역 MVC 필터)가 409 `{ code: "VersionConflict", message }`로 변환.
+- `AutoCloseBackgroundService`: 티켓마다 다시 읽고 따로 저장, 충돌 시 그 티켓만 건너뜀(후보 선정 후 사용자가 재오픈한 티켓을 Closed로 덮어쓰던 문제 수정).
+- `AssigneeService.RemoveAssigneeAsync`: 여러 번의 `SaveChanges`를 트랜잭션으로 묶음.
+
+### 2단계 — 버전 노출 + If-Match
+- 상세 DTO에 `version`(base64). `PATCH /api/tickets/{id}`, `PATCH /api/tickets/{id}/status`가 `If-Match`를 선택적으로 받음 — 없거나 `*`면 검사 안 함, 형식 오류 400, 불일치 409. 버전 비교는 업무 규칙 검사보다 먼저(낡은 화면 요청을 400이 아닌 409로 안내).
+
+### 3단계 — 프론트 적용 + 최소안으로 축소
+- `StatusSection`이 보던 `ticket.version`을 `If-Match`로 전송(`shared/api/versionConflict.ts`). 409 `VersionConflict`면 "다른 사용자가 먼저 수정했어요" 토스트 + 티켓 쿼리 재조회.
+- 축소한 것: 409 응답의 최신 상세(`current`)와 ETag 헤더 제거, 목록 DTO의 `version` 제거, 벌크 상태 변경은 검사 안 함.
+
+### 검증 (2026-12-11 재확인)
+- `dotnet test itsm.slnx` 15개 전부 통과 (`tests/Itsm.Api.Tests/Concurrency`: LocalDB 실행마다 임시 DB, `InterleaveBeforeSaveInterceptor`로 저장 직전 경합 재현, WebApplicationFactory HTTP 테스트).
+- 프론트 `npx tsc -b` 에러 0.
+- 미검증: 브라우저 두 개로 실제 충돌 토스트가 뜨는지 수동 확인.
+
+### 남겨 둔 것
+- 필드 편집 UI가 없어 `updateTicket`/`useUpdateTicketMutation`의 `version` 인자는 준비만 됨 — 화면을 만들 때 `StatusSection`과 같은 방식으로 연결.
+- 담당자·참조자·댓글 API는 `If-Match`를 받지 않음(담당자·참조자 변경은 `UpdatedAt`을 바꾸므로 버전은 올라감).
+- 테스트 프로젝트 빌드 시 `System.Security.Cryptography.Pkcs` 9.0.11 취약점 경고(NU1902/NU1903, 간접 참조) — 패키지 업데이트로 정리 필요.
+
+## 2026-12-11 — 인증/권한 방향 논의 (결정, 내부 메모만 구현 — 아래 다음 항목)
+
+- **Entra ID는 로그인(신원 확인)만 담당**. 앱 등록은 ITSM 전용으로 따로 만들되 로그인 기본 권한만 사용. 다른 사내 앱의 앱 등록을 공유하지 않음(권한 섞임·토큰 audience 공유·운영 결합 문제).
+- **전역 역할(상담원/관리자/요청자) 없음**. 누구나 요청자도 담당자도 될 수 있고, 요청자·담당자·참조자는 티켓마다 정해지는 관계(기존 `RequesterId`/`TicketAssignee`/`TicketObserver`). `User.Role` 컬럼은 추가하지 않는다.
+- 필요해지는 것: 첫 로그인 시 `User` 자동 생성(JIT), 관리자 페이지(SLA 정책) 접근자는 설정의 관리자 이메일 목록 정도로.
+- **내부 메모 = 그 티켓 담당자들끼리의 대화**. 담당자만 작성·조회, 담당자에서 빠지면 안 보이고 새로 지정되면 이전 것까지 보임. 참조자에게도 안 보임(참조자는 요청자 쪽 사람일 수 있어서 — 내부 메모가 필요한 사람은 담당자로 지정).
+- 미정: 게시판 목록을 전 직원이 다 볼지, 상태 변경·담당자 지정을 담당자만 할지.
+
+## 2026-12-11 — 내부 메모를 담당자에게만 공개 + "내부 대화" 탭 (완료)
+
+### 백엔드
+- `Features/Comments/InternalNoteAccess.CanView(assignees, userId)`: 판단 기준은 "이 티켓의 담당자인가" 하나.
+- 상세(`TicketService.GetTicketDetailAsync`): `ICurrentUser`를 주입받아 현재 사용자로 판단. 상세는 담당자·참조자·상태 변경 API도 변경 후 응답으로 돌려주므로 호출자마다 사용자를 넘기지 않고 여기서 정한다. 담당자가 아니면(비로그인 포함) `Timeline`에서 내부 메모를 빼고, `TicketDetailDto.CanViewInternalNotes`로 알려준다.
+- `GET /api/tickets/{id}/comments`: 같은 기준으로 내부 메모 제외(비로그인은 공개 댓글만).
+- `POST /api/tickets/{id}/comments`: 담당자가 아닌데 `IsInternal=true`면 **403**(`ServiceErrorType.Forbidden` 신설), 내부 메모에서 담당자가 아닌 사람을 멘션하면 400(멘션해도 그 사람은 메모를 볼 수 없으므로).
+
+### 프론트
+- `CommentTimeline`: 필터 `전체 / 댓글 / 내부 대화 / 상태 변경`. "내부 대화" 탭은 `canViewInternalNotes`일 때만 보이고, "댓글"은 공개·내부를 모두 포함. 보던 중 담당자에서 빠지면 전체 탭으로 돌아간다.
+- `CommentComposer`: 담당자에게만 공개/내부 토글이 보인다. 내부 메모 모드에서는 멘션 후보가 이 티켓 담당자뿐. 안내 문구를 "이 티켓 담당자들끼리만 보여요(요청자·참조자는 볼 수 없음)"로 변경.
+
+### 검증
+- `dotnet test itsm.slnx -c Release` 21개 통과(신규 `tests/Itsm.Api.Tests/Comments/InternalNoteAccessTests.cs` 6개: 담당자 조회, 요청자·참조자·무관한 사용자·비로그인 제외, 담당자 교체 시 가시성, 비담당자 작성 403, 비담당자 멘션 400, 공개 댓글은 누구나). 실행 중이던 API 프로세스가 Debug 출력을 잠그고 있어 Release로 실행.
+- 프론트 `npx tsc -b` 에러 0, `oxlint`(comments·tickets) 0.
+- 미검증: 브라우저 실제 화면. 개발용 인증은 `DevAuth:UserEmail` 한 사람으로 고정이라, 비담당자 화면은 그 값을 바꿔 API를 재시작해야 확인 가능.

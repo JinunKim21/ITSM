@@ -44,6 +44,12 @@ public class TicketDetailDto
     /// <summary>SlaCalculator.CalculatePausedDurationAsync 결과 (분 단위, 소수 가능).</summary>
     public double PausedDurationMinutes { get; set; }
 
+    /// <summary>
+    /// 현재 사용자가 이 티켓의 내부 메모를 보고 쓸 수 있는지(= 이 티켓의 담당자인지).
+    /// false면 Timeline에서 내부 메모가 이미 빠져 있다. 프론트는 이 값으로 내부 메모 탭과 작성 토글을 보인다.
+    /// </summary>
+    public bool CanViewInternalNotes { get; set; }
+
     public List<TicketTimelineEntryDto> Timeline { get; set; } = new();
 }
 

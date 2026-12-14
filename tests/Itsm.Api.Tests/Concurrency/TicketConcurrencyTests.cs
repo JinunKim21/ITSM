@@ -22,7 +22,7 @@ public class TicketConcurrencyTests
     public TicketConcurrencyTests(SqlServerTestDatabase db) => _db = db;
 
     private static StatusWorkflowService StatusService(AppDbContext db) =>
-        new(db, new TicketService(db, new SlaCalculator(db)));
+        new(db, new TicketService(db, new SlaCalculator(db), new FixedCurrentUser(db, null)));
 
     private static UpdateTicketStatusRequest SetPingPong(PingPongReason reason) => new()
     {
@@ -162,7 +162,7 @@ public class TicketConcurrencyTests
 
         await using (var dbA = _db.CreateContext(interleave))
         {
-            var service = new AssigneeService(dbA, new TicketService(dbA, new SlaCalculator(dbA)));
+            var service = new AssigneeService(dbA, new TicketService(dbA, new SlaCalculator(dbA), new FixedCurrentUser(dbA, null)));
             await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => service.RemoveAssigneeAsync(ticketId, assigneeId));
         }
         Assert.True(interleave.Fired);

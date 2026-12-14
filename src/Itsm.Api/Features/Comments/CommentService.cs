@@ -8,10 +8,11 @@ namespace Itsm.Api.Features.Comments;
 /// <summary>댓글 조회/작성(공개 댓글·내부 메모, @멘션).</summary>
 public interface ICommentService
 {
-    /// <summary>티켓이 없으면 null.</summary>
-    Task<List<CommentDto>?> GetCommentsAsync(int ticketId, CancellationToken ct = default);
+    /// <summary>티켓이 없으면 null. viewerUserId가 이 티켓의 담당자가 아니면(null 포함) 내부 메모는 빠진다.</summary>
+    Task<List<CommentDto>?> GetCommentsAsync(int ticketId, int? viewerUserId, CancellationToken ct = default);
 
     /// <param name="authorId">작성자 = 현재 로그인 사용자. 컨트롤러가 넘긴다.</param>
+    /// <remarks>내부 메모는 이 티켓의 담당자만 쓸 수 있고(아니면 403), 멘션도 담당자만 가능하다(아니면 400).</remarks>
     Task<ServiceResult<CommentDto>> AddCommentAsync(int ticketId, int authorId, CreateCommentRequest request, CancellationToken ct = default);
 }
 
@@ -24,13 +25,17 @@ public class CommentService : ICommentService
         _db = db;
     }
 
-    public async Task<List<CommentDto>?> GetCommentsAsync(int ticketId, CancellationToken ct = default)
+    public async Task<List<CommentDto>?> GetCommentsAsync(int ticketId, int? viewerUserId, CancellationToken ct = default)
     {
         if (!await _db.Tickets.AnyAsync(t => t.Id == ticketId, ct))
             return null;
 
+        var assignees = await _db.TicketAssignees.Where(a => a.TicketId == ticketId).ToListAsync(ct);
+        var canViewInternal = InternalNoteAccess.CanView(assignees, viewerUserId);
+
         var comments = await _db.TicketComments
             .Where(c => c.TicketId == ticketId)
+            .Where(c => canViewInternal || !c.IsInternal)
             .Include(c => c.Author)
             .Include(c => c.Mentions)
             .OrderBy(c => c.CreatedAt)
@@ -54,6 +59,18 @@ public class CommentService : ICommentService
             var validCount = await _db.Users.CountAsync(u => mentionIds.Contains(u.Id), ct);
             if (validCount != mentionIds.Count)
                 return ServiceResult<CommentDto>.Fail("MentionedUserIds에 존재하지 않는 사용자가 포함되어 있습니다.");
+        }
+
+        if (request.IsInternal)
+        {
+            // 내부 메모 = 이 티켓 담당자들끼리의 대화 (InternalNoteAccess 참고).
+            var assignees = await _db.TicketAssignees.Where(a => a.TicketId == ticketId).ToListAsync(ct);
+            if (!InternalNoteAccess.CanView(assignees, authorId))
+                return ServiceResult<CommentDto>.Fail("내부 메모는 이 티켓의 담당자만 작성할 수 있습니다.", ServiceErrorType.Forbidden);
+
+            // 담당자가 아닌 사람은 멘션해도 그 메모를 볼 수 없으므로 막는다.
+            if (mentionIds.Any(id => !InternalNoteAccess.CanView(assignees, id)))
+                return ServiceResult<CommentDto>.Fail("내부 메모에서는 이 티켓의 담당자만 멘션할 수 있습니다.");
         }
 
         var author = await _db.Users.FindAsync([authorId], ct);

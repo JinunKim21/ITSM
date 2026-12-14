@@ -1,5 +1,6 @@
 using Itsm.Api.Domain;
 using Itsm.Api.Features.Assignees;
+using Itsm.Api.Features.Comments;
 using Itsm.Api.Features.Observers;
 using Itsm.Api.Features.Sla;
 using Itsm.Api.Shared;
@@ -12,13 +13,16 @@ namespace Itsm.Api.Features.Tickets;
 /// </summary>
 public static class TicketDetailMapper
 {
-    public static TicketDetailDto Map(Ticket ticket, TimeSpan pausedDuration, Dictionary<(TicketType, TicketPriority), SlaPolicy> slaPolicies)
+    /// <param name="viewerUserId">상세를 보는 현재 사용자. 이 티켓의 담당자가 아니면(null 포함) 내부 메모를 뺀다.</param>
+    public static TicketDetailDto Map(Ticket ticket, TimeSpan pausedDuration, Dictionary<(TicketType, TicketPriority), SlaPolicy> slaPolicies, int? viewerUserId)
     {
+        var canViewInternal = InternalNoteAccess.CanView(ticket.Assignees, viewerUserId);
+
         // 댓글(TicketComment)과 상태변경 로그(TicketStatusEvent)는 DB에서는 분리된 테이블이지만,
         // 상세 화면 타임라인에서만 시간순으로 병합한다 (설계 원칙, CLAUDE.md 참고).
         var timeline = new List<TicketTimelineEntryDto>();
 
-        timeline.AddRange(ticket.Comments.Select(c => new TicketTimelineEntryDto
+        timeline.AddRange(ticket.Comments.Where(c => canViewInternal || !c.IsInternal).Select(c => new TicketTimelineEntryDto
         {
             Kind = "Comment",
             CreatedAt = c.CreatedAt,
@@ -76,6 +80,7 @@ public static class TicketDetailMapper
             IsSlaPaused = ticket.PingPongReason != null,
             IsOverdue = SlaCalculator.ComputeIsOverdue(ticket, pausedDuration, slaPolicies),
             PausedDurationMinutes = pausedDuration.TotalMinutes,
+            CanViewInternalNotes = canViewInternal,
             Timeline = timeline
         };
     }
