@@ -45,6 +45,7 @@ export interface TicketListQuery {
   priority: TicketPriority[]
   type: TicketType[]
   assigneeId: number | null
+  observerId: number | null
   pingPongOnly: boolean
   slaState: SlaStateOption
   search: string

@@ -13,6 +13,7 @@ import { PlusIcon } from "lucide-react"
 const QUICK_VIEWS: { id: QuickView; label: string }[] = [
   { id: "all", label: "전체" },
   { id: "mine", label: "내 담당" },
+  { id: "observing", label: "내 참조" },
   { id: "pingpong", label: "핑퐁 지연중" },
   { id: "overdue", label: "SLA 초과" },
 ]
@@ -38,6 +39,7 @@ export function SavedViewTabs() {
       priority: board.priority,
       type: board.type,
       assigneeId: board.assigneeId,
+      observerId: board.observerId ?? null,
       pingPongOnly: board.pingPongOnly,
       slaState: board.slaState,
       search: board.search,

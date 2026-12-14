@@ -11,6 +11,7 @@ export function listTickets(query: TicketListQuery): Promise<TicketListResponse>
     priority: query.priority.join(","),
     type: query.type.join(","),
     assigneeId: query.assigneeId,
+    observerId: query.observerId,
     pingPongOnly: query.pingPongOnly ? true : undefined,
     slaState: query.slaState,
     search: query.search,

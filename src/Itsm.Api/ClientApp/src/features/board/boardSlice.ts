@@ -6,13 +6,15 @@ import type { GroupByOption, SlaStateOption, SortByOption, SortDirOption, Ticket
 // Redux는 "게시판 화면의 클라이언트 UI 상태"만 담당한다 — 필터/그룹/정렬/페이지/행 선택/빠른 뷰 탭.
 // 이 상태가 그대로 GET /api/tickets의 쿼리 파라미터로 변환된다(features/board/BoardPage.tsx 참고).
 
-export type QuickView = "all" | "mine" | "pingpong" | "overdue"
+export type QuickView = "all" | "mine" | "observing" | "pingpong" | "overdue"
 
 export interface BoardFilters {
   status: TicketStatus[]
   priority: TicketPriority[]
   type: TicketType[]
   assigneeId: number | null
+  /** "내 참조" — 이 사용자가 참조자(TicketObserver)인 티켓만. 저장된 뷰 JSON에는 없을 수 있다(이 필드 추가 전에 저장된 뷰). */
+  observerId?: number | null
   pingPongOnly: boolean
   slaState: SlaStateOption
   search: string
@@ -35,6 +37,7 @@ const EMPTY_FILTERS: BoardFilters = {
   priority: [],
   type: [],
   assigneeId: null,
+  observerId: null,
   pingPongOnly: false,
   slaState: null,
   search: "",
@@ -96,7 +99,7 @@ const boardSlice = createSlice({
     clearSelection(state) {
       state.selectedIds = []
     },
-    /** 상단 뷰 탭(전체/내 담당/핑퐁 지연중/SLA 초과) 클릭 — 필터를 프리셋으로 한 번에 갈아끼운다. */
+    /** 상단 뷰 탭(전체/내 담당/내 참조/핑퐁 지연중/SLA 초과) 클릭 — 필터를 프리셋으로 한 번에 갈아끼운다. */
     applyQuickView(state, action: PayloadAction<{ view: QuickView; currentUserId: number | null }>) {
       const { view, currentUserId } = action.payload
       state.activeQuickView = view
@@ -106,6 +109,7 @@ const boardSlice = createSlice({
       state.priority = []
       state.type = []
       state.assigneeId = view === "mine" ? currentUserId : null
+      state.observerId = view === "observing" ? currentUserId : null
       state.pingPongOnly = view === "pingpong"
       state.slaState = view === "overdue" ? "overdue" : null
     },
@@ -113,7 +117,8 @@ const boardSlice = createSlice({
     applySavedView(state, action: PayloadAction<{ id: number; filters: BoardFilters }>) {
       state.activeSavedViewId = action.payload.id
       state.page = 1
-      Object.assign(state, action.payload.filters)
+      // 빈 필터에서 시작해 덮어쓴다 — 예전에 저장된 뷰 JSON에 없는 필드(observerId 등)가 이전 탭 값으로 남지 않게.
+      Object.assign(state, EMPTY_FILTERS, action.payload.filters)
     },
   },
 })
@@ -150,6 +155,7 @@ export const selectBoardQuery = createSelector(
     (s: BoardRootState) => s.board.priority,
     (s: BoardRootState) => s.board.type,
     (s: BoardRootState) => s.board.assigneeId,
+    (s: BoardRootState) => s.board.observerId ?? null,
     (s: BoardRootState) => s.board.pingPongOnly,
     (s: BoardRootState) => s.board.slaState,
     (s: BoardRootState) => s.board.search,
@@ -164,6 +170,7 @@ export const selectBoardQuery = createSelector(
     priority,
     type,
     assigneeId,
+    observerId,
     pingPongOnly,
     slaState,
     search,
@@ -177,6 +184,7 @@ export const selectBoardQuery = createSelector(
     priority,
     type,
     assigneeId,
+    observerId,
     pingPongOnly,
     slaState,
     search,
