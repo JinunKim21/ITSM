@@ -1,5 +1,6 @@
 using Itsm.Api.Data;
 using Itsm.Api.Domain;
+using Itsm.Api.Features.Admin;
 using Microsoft.EntityFrameworkCore;
 
 namespace Itsm.Api.Features.Sla;
@@ -11,7 +12,8 @@ namespace Itsm.Api.Features.Sla;
 /// </summary>
 public class AutoCloseBackgroundService : BackgroundService
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
+    /// <summary>설정을 읽지 못할 때 쓰는 주기.</summary>
+    private static readonly TimeSpan FallbackInterval = TimeSpan.FromHours(1);
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<AutoCloseBackgroundService> _logger;
@@ -24,7 +26,8 @@ public class AutoCloseBackgroundService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // 기동 직후 바로 한 번 실행하고, 이후 Interval마다 반복.
+        // 기동 직후 바로 한 번 실행하고, 이후 관리자 설정(AutoClose.IntervalMinutes)의 주기마다 반복.
+        // 주기는 매번 다시 읽으므로 관리자가 바꾸면 지금 대기가 끝난 다음 주기부터 적용된다.
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -38,12 +41,27 @@ public class AutoCloseBackgroundService : BackgroundService
 
             try
             {
-                await Task.Delay(Interval, stoppingToken);
+                await Task.Delay(await GetIntervalAsync(stoppingToken), stoppingToken);
             }
             catch (OperationCanceledException)
             {
                 break;
             }
+        }
+    }
+
+    private async Task<TimeSpan> GetIntervalAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var settings = scope.ServiceProvider.GetRequiredService<IAppSettings>();
+            return TimeSpan.FromMinutes(await settings.GetIntAsync(AppSettingDefinitions.AutoCloseIntervalMinutes, ct));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "자동 종료 주기 설정을 읽지 못해 기본 주기({Interval})를 씁니다.", FallbackInterval);
+            return FallbackInterval;
         }
     }
 

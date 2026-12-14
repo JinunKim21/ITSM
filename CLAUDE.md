@@ -34,7 +34,8 @@ itsm/
 │       │   ├── Tickets/         생성·수정·상세 + TicketDetailMapper (상세 DTO 공용 변환)
 │       │   ├── StatusWorkflow/  상태 전이 규칙(StatusTransitions) + 핑퐁 사유
 │       │   ├── Sla/             SlaCalculator(정지시간·초과 판정) + AutoCloseBackgroundService
-│       │   ├── Assignees/  Observers/  Comments/  SavedViews/  Export(501 스텁)
+│       │   ├── Assignees/  Observers/  Comments/  SavedViews/  Me/  Export(501 스텁)
+│       │   ├── Admin/           관리자 페이지 API(SLA 정책·전역 설정·관리자 지정·변경 이력) + AdminOnly 필터 + 첫 관리자 부트스트랩
 │       ├── Shared/          ← ServiceResult, ApiControllerBase(에러 응답 변환), EnumLabels
 │       ├── Hubs/           ← SignalR (Phase 1: 폴더만, 구현은 TODO)
 │       ├── Data/
@@ -47,7 +48,8 @@ itsm/
 │       │   │   │   ├── board/           (BoardPage/Toolbar/Table/BulkActionBar/AppHeader, boardSlice, mockTickets)
 │       │   │   │   ├── tickets/         (TicketDetailDialog — 각 기능 Section을 조립, /tickets/new면 NewTicketForm 작성 모드)
 │       │   │   │   ├── status-workflow/ (StatusSection, StatusBadge, statusTransitions)
-│       │   │   │   ├── sla/  assignees/  observers/  comments/  saved-views/  export/
+│       │   │   │   ├── sla/  assignees/  observers/  comments/  saved-views/  me/  export/
+│       │   │   │   ├── admin/           (/admin 관리자 페이지 — SLA 정책·일반 설정·관리자·변경 이력 탭)
 │       │   │   ├── shared/      ← api/(client, enum types, queryKeys, ticketCache, mockUsers), lib/(enumMeta, format), components/(PriorityDot)
 │       │   │   ├── app/         ← Redux store 조립 (슬라이스는 board 하나, 서버 상태는 TanStack Query)
 │       │   │   ├── components/ui/     ← shadcn/ui (`npx shadcn add`로 생성, 프로젝트 코드로 취급)
@@ -184,7 +186,17 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
   - `GET /api/me`(`Features/Me`) → 프론트 `features/me/api.ts`의 `useMeQuery()`. 헤더 오른쪽에 현재 사용자를 표시하고, "내 담당" 빠른 뷰에 쓴다.
   - **등록자(Creator) ≠ 요청자**: 티켓을 만든 사람은 요청자일 필요가 없다(상담원 대리 접수 등). 그래서 `CreateTicketRequest.RequesterId`는 바디로 받아 폼에서 직접 고르고, 등록자는 별도 컬럼 없이 최초 상태 이벤트(`FromStatus=null`)의 `ChangedById`로 남는다. 상세 모달 "상세 정보"의 "등록자"는 타임라인의 이 이벤트에서 읽어 표시한다. 담당자도 마찬가지로 직접 지정한다. (`CreatedByUserId` 바디 필드는 없앴다.)
   - 저장된 뷰는 항상 본인 것만 조회·생성한다(`GET /api/saved-views`에 `ownerUserId` 파라미터 없음). "내 담당" 빠른 뷰는 `useMeQuery()`의 id로 필터링한다. 프론트의 `CURRENT_USER_ID` 상수는 제거했다.
-  - 권한 확인(예: 대리 접수·관리자 기능은 상담원/관리자만)은 아직 없다 — Entra ID 역할(Role) 클레임이 붙을 때 추가.
+  - 관리자 권한은 `User.IsAdmin`으로 판단한다(아래 "관리자 페이지"). 그 외 권한 확인(예: 대리 접수는 상담원만)은 아직 없다.
+
+- **관리자 페이지 + 관리자 권한** (2026-12-14): `/admin`(프론트 `features/admin/AdminPage.tsx`, 탭: SLA 정책 / 일반 설정 / 관리자 / 변경 이력), 백엔드 `Features/Admin`. 마이그레이션 `AddAdminSettings`.
+  - **관리자 판단 = `User.IsAdmin`(bool 컬럼)**. 2026-12-11 논의에서는 "설정 파일의 관리자 이메일 목록" 정도로 생각했지만, 화면에서 관리자를 지정/해제하려고 DB 컬럼으로 정했다(사용자 결정). 전역 역할 체계(`User.Role`)는 여전히 없다 — 관리자 여부 하나만 있다. Entra App Role(예: `ITSM.Admin`)도 인정하려면 `AdminOnlyAttribute`에서 클레임을 함께 확인하면 된다.
+  - **권한 확인**: `Features/Admin/AdminOnlyAttribute`(액션 필터)가 비로그인 401, 비관리자 403(`{ message }`)을 낸다. `[Authorize(Policy)]`를 쓰지 않은 이유는 개발용 인증이 꺼진 환경에 기본 인증 스킴이 없어 Challenge가 예외를 던지고, 다른 API들의 `{ message }` 응답 형식과 맞추려고. `GET /api/me`의 `isAdmin`은 헤더의 "관리자" 버튼 표시용일 뿐이다.
+  - **첫 관리자**: 기동 시 `AdminBootstrap`이 **관리자가 한 명도 없을 때만** `Admin:BootstrapEmails`의 사용자를 관리자로 만든다(모든 환경). 관리자가 있으면 아무것도 안 하므로 화면에서 해제한 사람이 재시작으로 되살아나지 않는다. `appsettings.Development.json`에는 김진운, base `appsettings.json`은 빈 배열 — **운영 배포 시 첫 관리자 이메일을 넣을 것**(그 사용자가 `Users`에 이미 있어야 함. JIT 사용자 생성은 아직 없음).
+  - **마지막 관리자는 해제 불가**(409) — 0명이 되면 아무도 관리자 페이지에 못 들어온다. 동시에 서로를 해제하는 경합은 막지 않았다(이 규모에선 무시).
+  - **SLA 정책**: 기존 `SlaPolicy` 테이블을 그대로 편집한다(유형×우선순위 8행). 범위 검사: 시간 1~8760, 최초 응답 ≤ 해결 목표, 자동 종료 1~365일. 낙관적 동시성은 걸지 않았다(나중 저장이 이김, 변경 이력에 둘 다 남음). 저장하면 프론트가 티켓 쿼리를 무효화해 SLA 초과 표시가 바로 바뀐다.
+  - **일반 설정 저장소**: `AppSetting`(Key PK, Value 문자열, UpdatedAt/UpdatedById). 어떤 키가 있는지·기본값·허용 범위는 코드의 `Features/Admin/AppSettingDefinitions.All`이 정하고, 테이블엔 관리자가 바꾼 값만 들어간다(행 없으면 기본값, 범위를 벗어난 저장값도 기본값으로 읽음). 읽기는 `IAppSettings.GetIntAsync(key)`. 지금 정의는 `AutoClose.IntervalMinutes`(자동 종료 배치 주기, 기본 60분, 5~1440) 하나 — 배치가 매 주기 다시 읽으므로 "현재 대기가 끝난 다음 주기부터" 적용된다. **새 설정 추가 = 정의 한 줄 + 쓰는 곳에서 `GetIntAsync`**, 마이그레이션·프론트 수정 불필요(화면은 서버가 준 목록을 그대로 그림). 지금은 정수만 지원.
+  - **변경 이력**: `SettingChangeLog` — 값 하나가 바뀔 때마다 한 행(Category `SlaPolicy`/`AppSetting`/`UserAdmin`, Target, Field, Old/New, 변경자, 시각). 변경과 같은 `SaveChanges`로 저장, 값이 그대로면 남기지 않는다. 서버는 원시 값(`"Hardware/Urgent"`, `"true"`)을 저장하고 한글 표시는 프론트(`ChangeLogPanel`)가 한다.
+  - 테스트: `tests/Itsm.Api.Tests/Admin/AdminServiceTests.cs`.
 
 - **기능별 폴더 재구성** (2026-12-04): 프로세스 이해를 쉽게 하려고 백엔드(레이어별 `Controllers/Services/Contracts`)와 프론트(`api/`, `components/domain/`, `ticket-detail/`)를 기능별 폴더로 바꿨다. 백엔드 `Features/<기능>`과 프론트 `features/<기능>`이 1:1로 같은 이름이다(대응표는 `PROJECT_SUMMARY.md` 12장). 동작·API URL·DB 스키마는 바뀌지 않았다.
   - 백엔드: 862줄 `TicketService`를 Board/Tickets/StatusWorkflow/Sla/Assignees/Observers/Comments 서비스로 분할했다. 컨트롤러는 모두 `Shared/ApiControllerBase`를 상속하고 기존 라우트를 그대로 쓴다. 변경 후 상세를 돌려줘야 하는 서비스는 `ITicketService.GetTicketDetailAsync`를 주입받는다. 엔티티→DTO 변환은 각 DTO의 `From()`과 `Tickets/TicketDetailMapper`. `Domain/`, `Data/`는 공유라 그대로.
@@ -215,6 +227,15 @@ GET    /api/me                   현재 로그인 사용자 (개발 환경은 De
 
 GET    /api/saved-views              내 저장된 뷰 (소유자 = 현재 로그인 사용자)
 POST   /api/saved-views
+
+# 관리자 전용 ([AdminOnly] — 비로그인 401, 비관리자 403). 아래 "관리자 페이지" 결정 기록 참고
+GET    /api/admin/sla-policies
+PUT    /api/admin/sla-policies/{id}          { firstResponseHours, resolutionHours, autoCloseDaysAfterResolved }
+GET    /api/admin/settings                   정의(AppSettingDefinitions) + 현재 값
+PUT    /api/admin/settings/{key}             { value }
+GET    /api/admin/users
+PUT    /api/admin/users/{userId}/admin       { isAdmin } — 마지막 관리자 해제는 409
+GET    /api/admin/change-logs?take=200       최신순
 ```
 
 ## 지금은 하지 않는 것 (범위 제외, TODO 주석만)
@@ -227,5 +248,5 @@ POST   /api/saved-views
 
 ## 앞으로 필요한 것 (메모, 미구현)
 
-- **관리자 페이지 + SLA 정책 관리** (2026-12-04 논의): 현재 자동종료 일수(`SlaPolicy.AutoCloseDaysAfterResolved`, 시드값 3일)와 응답/해결 목표 시간(`FirstResponseHours`, `ResolutionHours`)은 이를 조회/수정하는 API나 화면이 없어 DB를 직접 고쳐야만 바꿀 수 있다. 관리자용 페이지를 따로 두고, 거기서 유형×우선순위별 SLA 정책 값을 수정할 수 있게 해야 한다. Entra ID 연동 시 API·화면 모두 관리자만 접근 가능하도록 막을 것.
-  - 정할 것: 정책을 바꿨을 때 이미 해결됨 상태인 티켓에도 소급 적용할지. 지금 구조(`AutoCloseBackgroundService`와 `IsOverdue` 계산이 매번 정책 테이블을 새로 읽음)는 소급 적용된다. 해결 시점 규칙을 고정하려면 `Resolved` 전이 시점에 자동종료 예정 시각을 티켓에 저장하는 방식으로 바꿔야 한다.
+- **SLA 정책 소급 적용 여부 재검토**: 지금은 정책을 바꾸면 진행 중·해결됨 티켓에도 바로 적용된다(`AutoCloseBackgroundService`와 `IsOverdue` 계산이 매번 정책 테이블을 새로 읽음 — 관리자 페이지 안내 문구에도 그렇게 적혀 있음). 해결 시점 규칙을 고정하려면 `Resolved` 전이 시점에 자동종료 예정 시각을 티켓에 저장하는 방식으로 바꿔야 한다.
+- **`FirstResponseHours`는 값만 관리**: 관리자 페이지에서 편집할 수 있지만 아직 어떤 화면/판정에도 쓰이지 않는다(최초 응답 시각 개념이 없음).

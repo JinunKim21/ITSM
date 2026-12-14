@@ -19,6 +19,8 @@ public class AppDbContext : DbContext
     public DbSet<TicketAttachment> TicketAttachments => Set<TicketAttachment>();
     public DbSet<SlaPolicy> SlaPolicies => Set<SlaPolicy>();
     public DbSet<SavedView> SavedViews => Set<SavedView>();
+    public DbSet<AppSetting> AppSettings => Set<AppSetting>();
+    public DbSet<SettingChangeLog> SettingChangeLogs => Set<SettingChangeLog>();
 
     /// <summary>
     /// 모든 DateTime은 UTC로 저장한다(DateTime.UtcNow). 그런데 SQL Server datetime2는 Kind를 보존하지 않아
@@ -225,6 +227,36 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(v => v.OwnerUserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---- AppSetting (관리자 전역 설정) ----
+        modelBuilder.Entity<AppSetting>(entity =>
+        {
+            entity.HasKey(s => s.Key);
+            entity.Property(s => s.Key).HasMaxLength(100);
+            entity.Property(s => s.Value).IsRequired().HasMaxLength(1000);
+
+            entity.HasOne(s => s.UpdatedBy)
+                .WithMany()
+                .HasForeignKey(s => s.UpdatedById)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---- SettingChangeLog (관리자 설정 변경 감사 로그) ----
+        modelBuilder.Entity<SettingChangeLog>(entity =>
+        {
+            entity.Property(l => l.Category).IsRequired().HasMaxLength(30);
+            entity.Property(l => l.Target).IsRequired().HasMaxLength(100);
+            entity.Property(l => l.Field).IsRequired().HasMaxLength(100);
+            entity.Property(l => l.OldValue).HasMaxLength(1000);
+            entity.Property(l => l.NewValue).HasMaxLength(1000);
+
+            entity.HasIndex(l => l.ChangedAt);
+
+            entity.HasOne(l => l.ChangedBy)
+                .WithMany()
+                .HasForeignKey(l => l.ChangedById)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

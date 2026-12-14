@@ -12,7 +12,7 @@ import { useNavigate } from "react-router-dom"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { useMeQuery } from "@/features/me/api"
 import { avatarColor, initials } from "@/shared/lib/format"
-import { ChevronDownIcon, MessageSquareIcon, PlusIcon } from "lucide-react"
+import { ChevronDownIcon, MessageSquareIcon, PlusIcon, SettingsIcon } from "lucide-react"
 
 /** 스텁 엔드포인트(export 등) 호출 결과를 토스트로 안내. 501이면 "아직 구현되지 않았습니다"로 자연스럽게 표시. */
 async function runStub(label: string, fn: () => Promise<unknown>) {
@@ -68,6 +68,13 @@ export function AppHeader() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+
+        {me?.isAdmin && (
+          <Button variant="ghost" size="sm" onClick={() => navigate("/admin")}>
+            <SettingsIcon className="size-4" />
+            관리자
+          </Button>
+        )}
 
         <Button size="sm" onClick={() => navigate("/tickets/new")}>
           <PlusIcon className="size-4" />

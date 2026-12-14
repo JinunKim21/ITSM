@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Itsm.Api.Data;
+using Itsm.Api.Features.Admin;
 using Itsm.Api.Features.Assignees;
 using Itsm.Api.Features.Board;
 using Itsm.Api.Features.Comments;
@@ -38,6 +39,8 @@ builder.Services.AddScoped<IAssigneeService, AssigneeService>();
 builder.Services.AddScoped<IObserverService, ObserverService>();
 builder.Services.AddScoped<ICommentService, CommentService>();
 builder.Services.AddScoped<ISavedViewService, SavedViewService>();
+builder.Services.AddScoped<IAdminService, AdminService>();
+builder.Services.AddScoped<IAppSettings, AppSettings>();
 
 // Resolved -> Closed 자동 종료 배치 (Phase 3). 실제 배포 시 Hangfire/Quartz.NET 도입 고려 — CLAUDE.md 참고.
 builder.Services.AddHostedService<AutoCloseBackgroundService>();
@@ -78,6 +81,9 @@ if (app.Environment.IsDevelopment())
         await SeedData.EnsureSeededAsync(db);
     }
 }
+
+// 관리자가 한 명도 없으면 Admin:BootstrapEmails의 사용자를 관리자로 지정한다(모든 환경). 이후 관리자는 관리자 페이지에서 관리.
+await AdminBootstrap.RunAtStartupAsync(app.Services);
 
 app.UseHttpsRedirection();
 

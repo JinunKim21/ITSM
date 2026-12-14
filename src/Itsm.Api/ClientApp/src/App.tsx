@@ -1,5 +1,6 @@
 import { Route, Routes } from "react-router-dom"
 import { BoardPage } from "@/features/board/BoardPage"
+import { AdminPage } from "@/features/admin/AdminPage"
 
 // 라우팅: 게시판이 기본 화면이고, 티켓 상세는 게시판 위에 뜨는 Sheet라서
 // /tickets/:id도 같은 BoardPage를 렌더링한 뒤 id 파라미터로 해당 상세 모달을 연다 (딥링크 가능하게).
@@ -10,6 +11,7 @@ function App() {
     <Routes>
       <Route path="/" element={<BoardPage />} />
       <Route path="/tickets/:id" element={<BoardPage />} />
+      <Route path="/admin" element={<AdminPage />} />
     </Routes>
   )
 }

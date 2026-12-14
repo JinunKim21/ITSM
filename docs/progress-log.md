@@ -338,3 +338,26 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - `dotnet test itsm.slnx -c Release` 21개 통과(신규 `tests/Itsm.Api.Tests/Comments/InternalNoteAccessTests.cs` 6개: 담당자 조회, 요청자·참조자·무관한 사용자·비로그인 제외, 담당자 교체 시 가시성, 비담당자 작성 403, 비담당자 멘션 400, 공개 댓글은 누구나). 실행 중이던 API 프로세스가 Debug 출력을 잠그고 있어 Release로 실행.
 - 프론트 `npx tsc -b` 에러 0, `oxlint`(comments·tickets) 0.
 - 미검증: 브라우저 실제 화면. 개발용 인증은 `DevAuth:UserEmail` 한 사람으로 고정이라, 비담당자 화면은 그 값을 바꿔 API를 재시작해야 확인 가능.
+
+## 2026-12-14 — 관리자 권한 + 관리자 페이지 (완료)
+
+사용자 결정: 관리자 판단은 DB `User.IsAdmin` 컬럼(12-11 논의의 "설정 파일 이메일 목록" 대신 — 화면에서 지정/해제하려고). 첫 버전 범위는 SLA 정책 편집, 관리자 지정 화면, 설정 변경 이력, 일반 설정 저장소. 소급 적용 여부는 답이 없어 현재 동작(소급 적용) 유지.
+
+### 백엔드 (`Features/Admin`, 마이그레이션 `AddAdminSettings`)
+- `User.IsAdmin` 추가, 신규 테이블 `AppSettings`(key-value), `SettingChangeLogs`(감사 로그).
+- `AdminOnlyAttribute`: 비로그인 401, 비관리자 403. `AdminController`(`/api/admin/...`) 전체에 적용.
+- `AdminBootstrap`: 관리자가 0명일 때만 `Admin:BootstrapEmails`의 사용자를 관리자로(Program.cs 기동 시, 모든 환경).
+- `AdminService`: SLA 정책 수정(범위 검사), 전역 설정 수정(`AppSettingDefinitions` 기준 검사), 관리자 지정/해제(마지막 관리자 해제 409, 멱등), 변경 이력 조회. 바뀐 값마다 `SettingChangeLog` 한 행.
+- `AutoCloseBackgroundService`: 고정 1시간 주기 → 설정 `AutoClose.IntervalMinutes`(기본 60)를 매 주기 읽음.
+- `GET /api/me`에 `isAdmin`.
+
+### 프론트 (`features/admin`)
+- `/admin` 라우트, 헤더에 관리자에게만 "관리자" 버튼. 탭(`?tab=`): SLA 정책(행별 편집·저장·되돌리기) / 일반 설정(서버 정의 목록 그대로) / 관리자(지정·해제, 본인 해제 시 확인) / 변경 이력(최신 200건, 한글 표시).
+- SLA 정책 저장 시 티켓 쿼리 무효화 → SLA 초과 표시 즉시 갱신.
+
+### 검증
+- `dotnet test -c Release` 30개 통과(신규 `Admin/AdminServiceTests.cs` 9개: 부트스트랩, 마지막 관리자, 멱등·이력, SLA 변경 이력·범위 검사, 전역 설정 기본값/변경/범위/없는 키). 사용자가 띄워 둔 API가 Debug 출력을 잠그고 있어 Release로 빌드·마이그레이션 생성.
+- 새 빌드를 5099 포트로 따로 띄워 실제 API 확인(개발 DB `ItsmDb`에 마이그레이션 적용됨): 김진운 부트스트랩 관리자 지정, 400/409 검증, Account/Normal 해결 목표 72→8760h에서 SLA 초과 8→5건, 되돌려 8건. `DevAuth__UserEmail`을 이서연으로 바꿔 띄우면 `/api/admin/*` 403. 이 확인 과정에서 개발 DB에 SLA 정책 변경 이력 몇 행이 남음(값은 원래대로 복구).
+- 프론트 `npx tsc -b` 에러 0, `oxlint`(admin) 0.
+- 미검증: 브라우저 실제 화면.
+- (같은 날 후속) 관리자 페이지 탭이 내용과 한 줄로 나란히 붙던 문제 수정: shadcn `tabs.tsx`/`separator.tsx`가 Base UI식 변형(`data-horizontal:`, `data-active:`)을 쓰는데 이 프로젝트는 Radix라 `data-orientation`/`data-state` 속성만 있어 전혀 매칭되지 않았다(Tabs 루트가 flex-row로 남고, 선택 탭 표시도 안 됨). `data-[orientation=…]:`, `data-[state=active]:`로 치환. 관리자 페이지 탭 막대는 전체 폭 밑줄 탭(게시판 뷰 탭과 같은 모양) + 아래로 내용. 앞으로 `npx shadcn add`로 받는 컴포넌트도 같은 변형을 쓰면 같은 치환이 필요하다.
