@@ -381,3 +381,11 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - `dotnet test -c Release` 39개 통과(신규 `Tickets/TicketSaveTests.cs` 7개, `Assignees/AddAssigneeTests.cs` 2개).
 - 새 빌드를 5099 포트로 띄워 실제 API 확인: 참조자 추가 저장 200 → 같은 옛 버전으로 다시 저장 409 VersionConflict → 허용 안 되는 전이 400 → 원래대로 되돌림 200(개발 DB 티켓 id 2의 참조자를 잠깐 바꿨다가 복구, `UpdatedAt`은 바뀜).
 - 프론트 `npx tsc -b` 0, `oxlint` 0. 미검증: 브라우저 실제 화면.
+
+## 2026-12-14 — 쓰지 않는 개별 API 삭제 (완료)
+
+상세 모달이 "저장"(`PATCH /api/tickets/{id}`)으로 바뀌면서 화면 어디에서도 부르지 않게 된 API를 지웠다.
+
+- 삭제: `DELETE /api/tickets/{id}/assignees/{userId}`(`AssigneeService.RemoveAssigneeAsync`), `POST`/`DELETE /api/tickets/{id}/observers`(`ObserversController`, `ObserverService` 전체 + DI 등록). 프론트 `features/observers/api.ts` 삭제, `features/assignees/api.ts`는 일괄 지정이 쓰는 `addAssignee`만 남김.
+- 남김: `PATCH .../status`(게시판 일괄 상태 변경), `POST .../assignees`(게시판 일괄 담당자 지정).
+- 테스트: 담당자 해제 API로 "중간 저장 후 충돌 시 롤백"을 확인하던 `TicketConcurrencyTests`의 테스트를 같은 상황을 저장 API(`UpdateTicketAsync`로 담당자 교체)로 재현하도록 바꿨다. 39/39 통과.

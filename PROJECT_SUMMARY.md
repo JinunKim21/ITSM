@@ -113,12 +113,9 @@ Closed     → (전이 불가)
 GET    /api/tickets                          필터/그룹핑/정렬/페이징 (groups + totalCount)
 GET    /api/tickets/{id}                     상세 + 댓글·상태이력 병합 타임라인
 POST   /api/tickets                          생성 (Observers 동시 지정 가능)
-PATCH  /api/tickets/{id}
+PATCH  /api/tickets/{id}                     상세 모달 "저장": 필드·상태·핑퐁·담당자·참조자(전체 목록) 한 트랜잭션
 PATCH  /api/tickets/{id}/status              상태 전이 + 핑퐁 사유 변경
-POST   /api/tickets/{id}/assignees
-DELETE /api/tickets/{id}/assignees/{userId}
-POST   /api/tickets/{id}/observers           이미 참조자면 변경 없이 성공(멱등)
-DELETE /api/tickets/{id}/observers/{userId}
+POST   /api/tickets/{id}/assignees           담당자 한 명 추가 (게시판 일괄 지정 전용)
 GET    /api/tickets/{id}/comments
 POST   /api/tickets/{id}/comments
 GET    /api/tickets/export?format=xlsx|csv   스텁 (501)
@@ -278,12 +275,12 @@ src/Itsm.Api/
 │   │   │                                 ComputeIsOverdue, GetSlaPolicyLookupAsync
 │   │   └── AutoCloseBackgroundService.cs
 │   ├── Assignees/
-│   │   ├── AssigneesController.cs     POST /{id}/assignees, DELETE /{id}/assignees/{userId}
-│   │   ├── AssigneeService.cs         ← Add/RemoveAssigneeAsync
+│   │   ├── AssigneesController.cs     POST /{id}/assignees (일괄 지정용)
+│   │   ├── AssigneeService.cs         ← AddAssigneeAsync
+│   │   ├── AssigneeSync.cs            ← 저장 시 담당자 목록 맞추기
 │   │   └── AssigneeDtos.cs
 │   ├── Observers/
-│   │   ├── ObserversController.cs     POST/DELETE /{id}/observers
-│   │   ├── ObserverService.cs         ← Add/RemoveObserverAsync
+│   │   ├── ObserverSync.cs            ← 저장 시 참조자 목록 맞추기 (개별 API 없음)
 │   │   └── ObserverDtos.cs
 │   ├── Comments/
 │   │   ├── CommentsController.cs      GET/POST /{id}/comments

@@ -139,19 +139,20 @@ public class TicketConcurrencyTests
     }
 
     [Fact]
-    public async Task 담당자_제거_중_충돌이_나면_담당자_삭제도_롤백된다()
+    public async Task 저장에서_담당자를_뺀_뒤_충돌이_나면_담당자_변경도_롤백된다()
     {
         var ticketId = await _db.CreateTicketAsync(TicketStatus.InProgress);
-        int assigneeId;
+        int actorId, assigneeId;
         await using (var setup = _db.CreateContext())
         {
             var users = await setup.Users.OrderBy(u => u.Id).Select(u => u.Id).Take(2).ToListAsync();
+            actorId = users[0];
             assigneeId = users[1];
             setup.TicketAssignees.Add(new TicketAssignee { TicketId = ticketId, UserId = assigneeId, IsPrimary = true, AssignedAt = DateTime.UtcNow });
             await setup.SaveChangesAsync();
         }
 
-        // 담당자 행 삭제는 먼저 저장되고, 티켓 UpdatedAt을 저장하는 마지막 단계에서 충돌이 나도록 끼워 넣는다.
+        // 담당자 교체(기존 대표 제거 → 새 대표 추가)는 중간 저장이 있고, 티켓 UpdatedAt을 저장하는 마지막 단계에서 충돌이 나도록 끼워 넣는다.
         var interleave = new InterleaveBeforeSaveInterceptor(Touches(ticketId), async () =>
         {
             await using var dbB = _db.CreateContext();
@@ -162,12 +163,16 @@ public class TicketConcurrencyTests
 
         await using (var dbA = _db.CreateContext(interleave))
         {
-            var service = new AssigneeService(dbA, new TicketService(dbA, new SlaCalculator(dbA), new FixedCurrentUser(dbA, null)));
-            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => service.RemoveAssigneeAsync(ticketId, assigneeId));
+            var service = new TicketService(dbA, new SlaCalculator(dbA), new FixedCurrentUser(dbA, null));
+            var request = new UpdateTicketRequest { Assignees = [new AddAssigneeRequest { UserId = actorId, IsPrimary = true }] };
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => service.UpdateTicketAsync(ticketId, actorId, request));
         }
         Assert.True(interleave.Fired);
 
         await using var verify = _db.CreateContext();
-        Assert.True(await verify.TicketAssignees.AnyAsync(a => a.TicketId == ticketId && a.UserId == assigneeId));
+        var assignees = await verify.TicketAssignees.Where(a => a.TicketId == ticketId).ToListAsync();
+        var only = Assert.Single(assignees);
+        Assert.Equal(assigneeId, only.UserId);
+        Assert.True(only.IsPrimary);
     }
 }
