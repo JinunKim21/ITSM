@@ -30,15 +30,30 @@ import { clearSelection } from "./boardSlice"
 
 const ALL_STATUSES: TicketStatus[] = ["Received", "Triage", "InProgress", "Resolved", "Reopened", "Closed"]
 
+/** 메뉴에서 고른, 아직 실행하지 않은 일괄 작업. 확인 다이얼로그에서 "실행"을 눌러야 서버에 보낸다. */
+type PendingAction = { kind: "status"; status: TicketStatus } | { kind: "assignee"; userId: number }
+
+const userName = (userId: number) => MOCK_USERS.find((u) => u.id === userId)?.name ?? String(userId)
+
+/**
+ * 게시판 일괄 작업. 메뉴에서 고르면 바로 실행하지 않고 확인 다이얼로그를 먼저 띄운다 —
+ * 여러 티켓에 한꺼번에 적용되고(나중엔 티켓마다 알림도 나감) 되돌리기 어려워서.
+ * 재오픈은 서버가 사유를 필수로 요구하므로 같은 다이얼로그에서 사유를 받는다.
+ */
 export function BulkActionBar() {
   const dispatch = useAppDispatch()
   const selectedIds = useAppSelector((s) => s.board.selectedIds)
   const queryClient = useQueryClient()
-  // Reopened는 서버가 Reason을 필수로 요구한다(재오픈 전이 규칙) — 벌크로 걸 때도 사유를 먼저 받는다.
-  const [reopenDialogOpen, setReopenDialogOpen] = useState(false)
-  const [reopenReason, setReopenReason] = useState("")
+  const [pending, setPending] = useState<PendingAction | null>(null)
+  const [reason, setReason] = useState("")
+  const [running, setRunning] = useState(false)
 
   if (selectedIds.length === 0) return null
+
+  const ask = (action: PendingAction) => {
+    setReason("")
+    setPending(action)
+  }
 
   const refreshAndReport = async (label: string, results: PromiseSettledResult<unknown>[]) => {
     await queryClient.invalidateQueries({ queryKey: ticketKeys.all })
@@ -51,37 +66,29 @@ export function BulkActionBar() {
     }
   }
 
-  const handleBulkStatus = async (status: TicketStatus, reason?: string) => {
-    const results = await Promise.allSettled(
-      selectedIds.map((id) =>
-        updateTicketStatus(id, { status, reason, updatePingPongReason: false }),
-      ),
-    )
-    await refreshAndReport(`상태를 "${STATUS_META[status].label}"(으)로 일괄 변경`, results)
-  }
+  const needsReason = pending?.kind === "status" && pending.status === "Reopened"
 
-  const handleStatusMenuSelect = (status: TicketStatus) => {
-    if (status === "Reopened") {
-      setReopenReason("")
-      setReopenDialogOpen(true)
-      return
+  const run = async () => {
+    if (!pending || (needsReason && !reason.trim())) return
+    setRunning(true)
+    try {
+      if (pending.kind === "status") {
+        const { status } = pending
+        const results = await Promise.allSettled(
+          selectedIds.map((id) =>
+            updateTicketStatus(id, { status, reason: reason.trim() || undefined, updatePingPongReason: false }),
+          ),
+        )
+        await refreshAndReport(`상태를 "${STATUS_META[status].label}"(으)로 일괄 변경`, results)
+      } else {
+        const { userId } = pending
+        const results = await Promise.allSettled(selectedIds.map((id) => addAssignee(id, { userId, isPrimary: false })))
+        await refreshAndReport(`"${userName(userId)}" 담당자 일괄 지정`, results)
+      }
+    } finally {
+      setRunning(false)
+      setPending(null)
     }
-    void handleBulkStatus(status)
-  }
-
-  const handleConfirmReopen = () => {
-    const reason = reopenReason.trim()
-    if (!reason) return
-    setReopenDialogOpen(false)
-    void handleBulkStatus("Reopened", reason)
-  }
-
-  const handleBulkAssignee = async (userId: number) => {
-    const results = await Promise.allSettled(
-      selectedIds.map((id) => addAssignee(id, { userId, isPrimary: false })),
-    )
-    const name = MOCK_USERS.find((u) => u.id === userId)?.name ?? String(userId)
-    await refreshAndReport(`"${name}" 담당자 일괄 지정`, results)
   }
 
   const handleExport = async () => {
@@ -92,6 +99,13 @@ export function BulkActionBar() {
       toast.info(err instanceof ApiError ? err.message : "내보내기에 실패했어요.")
     }
   }
+
+  const title =
+    pending?.kind === "status"
+      ? `상태를 "${STATUS_META[pending.status].label}"(으)로 바꿀까요?`
+      : pending?.kind === "assignee"
+        ? `"${userName(pending.userId)}"님을 담당자로 지정할까요?`
+        : ""
 
   return (
     <div className="mb-3 flex flex-wrap items-center gap-3.5 rounded-[10px] border border-primary bg-primary/10 px-4 py-2.5 text-sm">
@@ -107,7 +121,7 @@ export function BulkActionBar() {
           </DropdownMenuTrigger>
           <DropdownMenuContent>
             {MOCK_USERS.map((u) => (
-              <DropdownMenuItem key={u.id} onSelect={() => void handleBulkAssignee(u.id)}>
+              <DropdownMenuItem key={u.id} onSelect={() => ask({ kind: "assignee", userId: u.id })}>
                 {u.name} · {u.department}
               </DropdownMenuItem>
             ))}
@@ -122,7 +136,7 @@ export function BulkActionBar() {
           </DropdownMenuTrigger>
           <DropdownMenuContent>
             {ALL_STATUSES.map((s) => (
-              <DropdownMenuItem key={s} onSelect={() => handleStatusMenuSelect(s)}>
+              <DropdownMenuItem key={s} onSelect={() => ask({ kind: "status", status: s })}>
                 {STATUS_META[s].label}
               </DropdownMenuItem>
             ))}
@@ -137,27 +151,31 @@ export function BulkActionBar() {
         </Button>
       </div>
 
-      <Dialog open={reopenDialogOpen} onOpenChange={setReopenDialogOpen}>
+      <Dialog open={pending !== null} onOpenChange={(open) => !open && !running && setPending(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>재오픈 사유 입력</DialogTitle>
+            <DialogTitle>{title}</DialogTitle>
             <DialogDescription>
-              선택한 {selectedIds.length}건을 &quot;재오픈&quot; 상태로 바꿉니다. 사유는 필수예요.
+              선택한 <b className="text-foreground">{selectedIds.length}건</b>에 한꺼번에 적용돼요.
+              {pending?.kind === "status" && " 전이 규칙에 맞지 않는 티켓은 건너뛰어요."}
+              {pending?.kind === "assignee" && " 이미 담당자인 티켓은 그대로예요(대표 담당자는 바뀌지 않음)."}
             </DialogDescription>
           </DialogHeader>
-          <Textarea
-            value={reopenReason}
-            onChange={(e) => setReopenReason(e.target.value)}
-            placeholder="예: 동일 증상 재발 확인됨"
-            rows={3}
-            autoFocus
-          />
+          {needsReason && (
+            <Textarea
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="재오픈 사유 (필수) — 예: 동일 증상 재발 확인됨"
+              rows={3}
+              autoFocus
+            />
+          )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setReopenDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setPending(null)} disabled={running}>
               취소
             </Button>
-            <Button onClick={handleConfirmReopen} disabled={!reopenReason.trim()}>
-              재오픈 확정
+            <Button onClick={() => void run()} disabled={running || (needsReason && !reason.trim())}>
+              {running ? "처리 중..." : `${selectedIds.length}건 적용`}
             </Button>
           </DialogFooter>
         </DialogContent>

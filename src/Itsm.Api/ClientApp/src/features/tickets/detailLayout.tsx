@@ -6,6 +6,16 @@ export function SectionLabel({ children }: { children: ReactNode }) {
   return <div className="mb-2 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">{children}</div>
 }
 
+/** 섹션 제목 옆 "변경됨" 표시 — 저장하지 않은 변경이 있는 섹션. */
+export function ChangedMark({ show }: { show: boolean }) {
+  if (!show) return null
+  return (
+    <span className="ml-1.5 rounded bg-primary/15 px-1.5 py-px text-[10px] font-semibold tracking-normal text-primary normal-case">
+      변경됨
+    </span>
+  )
+}
+
 export function MetaRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 py-1.5 text-xs">

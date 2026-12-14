@@ -361,3 +361,23 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - 프론트 `npx tsc -b` 에러 0, `oxlint`(admin) 0.
 - 미검증: 브라우저 실제 화면.
 - (같은 날 후속) 관리자 페이지 탭이 내용과 한 줄로 나란히 붙던 문제 수정: shadcn `tabs.tsx`/`separator.tsx`가 Base UI식 변형(`data-horizontal:`, `data-active:`)을 쓰는데 이 프로젝트는 Radix라 `data-orientation`/`data-state` 속성만 있어 전혀 매칭되지 않았다(Tabs 루트가 flex-row로 남고, 선택 탭 표시도 안 됨). `data-[orientation=…]:`, `data-[state=active]:`로 치환. 관리자 페이지 탭 막대는 전체 폭 밑줄 탭(게시판 뷰 탭과 같은 모양) + 아래로 내용. 앞으로 `npx shadcn add`로 받는 컴포넌트도 같은 변형을 쓰면 같은 치환이 필요하다.
+
+## 2026-12-14 — 상세 모달 "저장" 버튼 방식 + 일괄 작업 확인 단계 (완료)
+
+배경: 담당자 지정·변경 때 메일을 보낼 예정인데, 고르는 즉시 반영되면 실수로 누른 사람에게도 메일이 가고 한 번 손볼 때 여러 통이 간다(사용자 지적). 사용자 결정: 상태 변경도 저장 버튼에 포함, 일괄 작업도 확인 단계, 기존 개별 API는 남김.
+
+### 백엔드
+- `PATCH /api/tickets/{id}` 확장: 상태·핑퐁 사유·담당자(전체 목록)·참조자(전체 목록)를 한 트랜잭션으로. 전부 검사 후 적용, 변경 없으면 저장 안 함. 현재 사용자 필요.
+- 규칙 분리: `StatusChange.Apply`(PATCH /status와 공용, `StatusWorkflowService`는 이걸 호출만), `AssigneeSync`, `ObserverSync`.
+- `AddAssigneeAsync` 버그 수정: IsPrimary=false로 다시 추가하면 기존 대표가 풀리던 것, 담당자 없던 티켓에 대표 없이 추가되던 것(게시판 일괄 지정 경로).
+
+### 프론트
+- `useTicketEdits`(저장 전 변경), 상세 모달 하단 저장 바(변경 요약·취소·저장), 섹션별 "변경됨", 닫기/이동 확인, `beforeunload`.
+- 재오픈 사유: prompt → 상태 아래 입력칸. 해결됨 박스의 "재오픈/지금 종료"도 저장 전 변경으로.
+- 버전 충돌(409) 시 편집을 버리고 최신 내용 다시 불러옴.
+- `BulkActionBar`: 상태·담당자 일괄 작업 모두 확인 다이얼로그("N건 적용"), 재오픈 사유는 같은 다이얼로그.
+
+### 검증
+- `dotnet test -c Release` 39개 통과(신규 `Tickets/TicketSaveTests.cs` 7개, `Assignees/AddAssigneeTests.cs` 2개).
+- 새 빌드를 5099 포트로 띄워 실제 API 확인: 참조자 추가 저장 200 → 같은 옛 버전으로 다시 저장 409 VersionConflict → 허용 안 되는 전이 400 → 원래대로 되돌림 200(개발 DB 티켓 id 2의 참조자를 잠깐 바꿨다가 복구, `UpdatedAt`은 바뀜).
+- 프론트 `npx tsc -b` 0, `oxlint` 0. 미검증: 브라우저 실제 화면.

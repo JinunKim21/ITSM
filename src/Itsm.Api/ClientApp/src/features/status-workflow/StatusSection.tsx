@@ -1,74 +1,25 @@
-import { toast } from "sonner"
-import { useQueryClient } from "@tanstack/react-query"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
-import { useUpdateTicketStatusMutation } from "./api"
-import { ApiError } from "@/shared/api/client"
-import { ticketKeys } from "@/shared/api/queryKeys"
-import { isVersionConflict } from "@/shared/api/versionConflict"
+import { Textarea } from "@/components/ui/textarea"
+import { ChangedMark } from "@/features/tickets/detailLayout"
+import type { TicketEdits } from "@/features/tickets/useTicketEdits"
 import { PING_PONG_META, STATUS_META } from "@/shared/lib/enumMeta"
 import { ALLOWED_TRANSITIONS } from "./statusTransitions"
 import { formatPausedDuration } from "@/shared/lib/format"
 import type { PingPongReason, TicketStatus } from "@/shared/api/types"
 import type { TicketDetailDto } from "@/features/tickets/types"
-import type { UpdateTicketStatusRequest } from "./types"
 import { PauseIcon } from "lucide-react"
 
 const ALL_PING_PONG: PingPongReason[] = ["UserReply", "VendorCheck", "ConditionChange", "Question"]
 
-export function StatusSection({ ticket }: { ticket: TicketDetailDto }) {
-  const queryClient = useQueryClient()
-  const updateStatus = useUpdateTicketStatusMutation(ticket.id)
-
-  // 현재 상태 + 서버 AllowedTransitions가 허용하는 다음 상태만 셀렉트 옵션으로 노출.
-  // 현재 상태를 다시 선택하는 것도 유효한 요청이다(핑퐁 사유만 바뀌는 케이스 — CLAUDE.md 결정 기록 참고).
+/**
+ * 상세 모달의 상태·지연 사유 섹션. 고르는 즉시 서버에 보내지 않고 "저장 전 변경"(useTicketEdits)에 담는다 —
+ * 상세 모달 하단의 "저장"이 담당자·참조자 변경과 함께 PATCH /api/tickets/{id} 한 번으로 보낸다.
+ * 전이 규칙은 서버(StatusChange)와 같은 ALLOWED_TRANSITIONS를 따르고, 한 번 저장에 한 단계만 전이한다.
+ */
+export function StatusSection({ ticket, edits }: { ticket: TicketDetailDto; edits: TicketEdits }) {
+  // 저장된 상태 + 거기서 갈 수 있는 다음 상태만 노출(저장 전에 되돌리려면 원래 상태를 다시 고르면 된다).
   const selectableStatuses = [ticket.status, ...ALLOWED_TRANSITIONS[ticket.status]]
-
-  /**
-   * 상태/핑퐁 변경 요청. 보고 있던 티켓의 버전을 If-Match로 보낸다.
-   * 그 사이 다른 사람이 바꿨으면(409 VersionConflict) 안내만 하고 최신 내용을 다시 불러온다 — 사용자가 확인 후 다시 누르면 된다.
-   */
-  const submit = (body: UpdateTicketStatusRequest, failMessage: string) => {
-    updateStatus.mutate(
-      { body, version: ticket.version },
-      {
-        onError: (err) => {
-          if (isVersionConflict(err)) {
-            toast.warning("다른 사용자가 먼저 이 티켓을 수정했어요. 최신 내용으로 새로고침했으니 확인 후 다시 시도해 주세요.")
-            void queryClient.invalidateQueries({ queryKey: ticketKeys.all })
-            return
-          }
-          toast.error(err instanceof ApiError ? err.message : failMessage)
-        },
-      },
-    )
-  }
-
-  const handleStatusChange = (next: TicketStatus) => {
-    if (next === ticket.status) return
-    let reason: string | undefined
-    if (next === "Reopened") {
-      const input = window.prompt("재오픈 사유를 입력해주세요 (필수)")
-      if (!input) return
-      reason = input
-    }
-    submit({ status: next, updatePingPongReason: false, reason }, "상태 변경에 실패했어요.")
-  }
-
-  const handlePingPongChange = (value: string) => {
-    const next: PingPongReason | null = value === "none" ? null : (value as PingPongReason)
-    submit({ status: ticket.status, pingPongReason: next, updatePingPongReason: true }, "지연 사유 변경에 실패했어요.")
-  }
-
-  const handleClose = () => {
-    submit({ status: "Closed", updatePingPongReason: false }, "종료에 실패했어요.")
-  }
-
-  const handleReopen = () => {
-    const input = window.prompt("재오픈 사유를 입력해주세요 (필수)")
-    if (!input) return
-    submit({ status: "Reopened", reason: input, updatePingPongReason: false }, "재오픈에 실패했어요.")
-  }
 
   const daysSinceResolved = ticket.resolvedAt
     ? Math.floor((Date.now() - new Date(ticket.resolvedAt).getTime()) / (1000 * 60 * 60 * 24))
@@ -76,10 +27,13 @@ export function StatusSection({ ticket }: { ticket: TicketDetailDto }) {
 
   return (
     <div>
-      <div className="mb-2 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">상태</div>
+      <div className="mb-2 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
+        상태
+        <ChangedMark show={edits.changed.status || edits.changed.pingPong} />
+      </div>
       {/* 상세 모달의 좁은 사이드바(340px)에 맞춰 세로로 쌓는다 */}
       <div className="flex flex-col gap-2">
-        <Select value={ticket.status} onValueChange={(v) => handleStatusChange(v as TicketStatus)}>
+        <Select value={edits.status} onValueChange={(v) => edits.setStatus(v as TicketStatus)}>
           <SelectTrigger className="flex-1 font-mono">
             <SelectValue />
           </SelectTrigger>
@@ -92,10 +46,20 @@ export function StatusSection({ ticket }: { ticket: TicketDetailDto }) {
           </SelectContent>
         </Select>
 
+        {edits.changed.status && edits.status === "Reopened" && (
+          <Textarea
+            value={edits.statusReason}
+            onChange={(e) => edits.setStatusReason(e.target.value)}
+            placeholder="재오픈 사유 (필수) — 예: 동일 증상 재발 확인됨"
+            rows={2}
+            className="text-xs"
+          />
+        )}
+
         <Select
-          value={ticket.pingPongReason ?? "none"}
-          onValueChange={handlePingPongChange}
-          disabled={ticket.status !== "InProgress"}
+          value={edits.pingPongReason ?? "none"}
+          onValueChange={(v) => edits.setPingPongReason(v === "none" ? null : (v as PingPongReason))}
+          disabled={edits.status !== "InProgress"}
         >
           <SelectTrigger className="flex-1 font-mono">
             <SelectValue />
@@ -128,14 +92,24 @@ export function StatusSection({ ticket }: { ticket: TicketDetailDto }) {
             ✓ 해결됨{daysSinceResolved !== null && ` · 해결 후 ${daysSinceResolved}일 경과`}
           </div>
           <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
-            요청자 확인이 없으면 영업일 기준 며칠 후 자동으로 종료돼요(정책값은 SlaPolicy 기준). 문제가 재발하면
-            요청자가 직접 재오픈할 수 있어요.
+            요청자 확인이 없으면 SLA 정책의 기한이 지난 뒤 자동으로 종료돼요. 문제가 재발하면 재오픈하세요. 고른 뒤
+            아래 <b className="text-foreground">저장</b>을 눌러야 반영돼요.
           </p>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" className="flex-1" onClick={handleReopen}>
+            <Button
+              variant={edits.status === "Reopened" ? "default" : "outline"}
+              size="sm"
+              className="flex-1"
+              onClick={() => edits.setStatus("Reopened")}
+            >
               재오픈
             </Button>
-            <Button size="sm" className="flex-1" onClick={handleClose}>
+            <Button
+              variant={edits.status === "Closed" ? "default" : "outline"}
+              size="sm"
+              className="flex-1"
+              onClick={() => edits.setStatus("Closed")}
+            >
               지금 종료
             </Button>
           </div>

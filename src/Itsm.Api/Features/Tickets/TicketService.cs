@@ -3,6 +3,7 @@ using Itsm.Api.Domain;
 using Itsm.Api.Features.Assignees;
 using Itsm.Api.Features.Observers;
 using Itsm.Api.Features.Sla;
+using Itsm.Api.Features.StatusWorkflow;
 using Itsm.Api.Shared;
 using Itsm.Api.Shared.Auth;
 using Microsoft.EntityFrameworkCore;
@@ -18,8 +19,10 @@ public interface ITicketService
     /// <param name="createdByUserId">등록한 사람 = 현재 로그인 사용자. 컨트롤러가 넘긴다. 요청자(request.RequesterId)와 다를 수 있다.</param>
     Task<ServiceResult<TicketDetailDto>> CreateTicketAsync(int createdByUserId, CreateTicketRequest request, CancellationToken ct = default);
 
+    /// <summary>상세 모달의 "저장": 일반 필드·상태·핑퐁 사유·담당자·참조자를 한 트랜잭션으로 바꾼다.</summary>
+    /// <param name="actorUserId">변경한 사람 = 현재 로그인 사용자(상태 이벤트의 행위자). 컨트롤러가 넘긴다.</param>
     /// <param name="expectedVersion">클라이언트가 보고 있던 버전(If-Match). null이면 검사 안 함. 다르면 VersionConflictException(→ 409).</param>
-    Task<ServiceResult<TicketDetailDto>> UpdateTicketAsync(int ticketId, UpdateTicketRequest request, byte[]? expectedVersion = null, CancellationToken ct = default);
+    Task<ServiceResult<TicketDetailDto>> UpdateTicketAsync(int ticketId, int actorUserId, UpdateTicketRequest request, byte[]? expectedVersion = null, CancellationToken ct = default);
 }
 
 public class TicketService : ITicketService
@@ -130,43 +133,83 @@ public class TicketService : ITicketService
         return ServiceResult<TicketDetailDto>.Success(detail!);
     }
 
-    public async Task<ServiceResult<TicketDetailDto>> UpdateTicketAsync(int ticketId, UpdateTicketRequest request, byte[]? expectedVersion = null, CancellationToken ct = default)
+    public async Task<ServiceResult<TicketDetailDto>> UpdateTicketAsync(int ticketId, int actorUserId, UpdateTicketRequest request, byte[]? expectedVersion = null, CancellationToken ct = default)
     {
-        var ticket = await _db.Tickets.FirstOrDefaultAsync(t => t.Id == ticketId, ct);
+        var ticket = await _db.Tickets
+            .Include(t => t.Assignees)
+            .Include(t => t.Observers)
+            .FirstOrDefaultAsync(t => t.Id == ticketId, ct);
         if (ticket == null)
             return ServiceResult<TicketDetailDto>.Fail("티켓을 찾을 수 없습니다.", ServiceErrorType.NotFound);
 
+        // 업무 규칙 검사보다 먼저: 오래된 화면에서 보낸 저장은 "규칙 위반"이 아니라 충돌(409)로 안내한다.
         TicketVersion.EnsureMatches(ticket, expectedVersion);
 
-        if (request.Title != null)
-        {
-            if (string.IsNullOrWhiteSpace(request.Title))
-                return ServiceResult<TicketDetailDto>.Fail("Title은 비워둘 수 없습니다.");
-            ticket.Title = request.Title.Trim();
-        }
-
-        if (request.Description != null)
-        {
-            if (string.IsNullOrWhiteSpace(request.Description))
-                return ServiceResult<TicketDetailDto>.Fail("Description은 비워둘 수 없습니다.");
-            ticket.Description = request.Description;
-        }
-
-        if (request.Type is { } type) ticket.Type = type;
-        if (request.Priority is { } priority) ticket.Priority = priority;
+        // ---- 1) 전부 검사 (아직 아무것도 바꾸지 않음) ----
+        if (request.Title != null && string.IsNullOrWhiteSpace(request.Title))
+            return ServiceResult<TicketDetailDto>.Fail("Title은 비워둘 수 없습니다.");
+        if (request.Description != null && string.IsNullOrWhiteSpace(request.Description))
+            return ServiceResult<TicketDetailDto>.Fail("Description은 비워둘 수 없습니다.");
 
         if (request.DuplicateOfTicketId is { } dupId)
         {
             if (dupId == ticketId)
                 return ServiceResult<TicketDetailDto>.Fail("자기 자신을 중복 원본으로 지정할 수 없습니다.");
-            var dupExists = await _db.Tickets.AnyAsync(t => t.Id == dupId, ct);
-            if (!dupExists)
+            if (!await _db.Tickets.AnyAsync(t => t.Id == dupId, ct))
                 return ServiceResult<TicketDetailDto>.Fail($"DuplicateOfTicketId {dupId}에 해당하는 티켓이 없습니다.", ServiceErrorType.NotFound);
-            ticket.DuplicateOfTicketId = dupId;
         }
 
-        ticket.UpdatedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync(ct);
+        var memberIds = (request.Assignees?.Select(a => a.UserId) ?? [])
+            .Concat(request.Observers?.Select(o => o.UserId) ?? [])
+            .Distinct()
+            .ToList();
+        if (memberIds.Count > 0)
+        {
+            var existing = await _db.Users.Where(u => memberIds.Contains(u.Id)).Select(u => u.Id).ToListAsync(ct);
+            var missing = memberIds.Except(existing).ToList();
+            if (missing.Count > 0)
+                return ServiceResult<TicketDetailDto>.Fail($"UserId {string.Join(", ", missing)}에 해당하는 사용자가 없습니다.", ServiceErrorType.NotFound);
+        }
+
+        // ---- 2) 적용 ----
+        var now = DateTime.UtcNow;
+        var changed = false;
+
+        // 상태 규칙 검사(StatusChange)도 실패하면 아무것도 바꾸지 않으므로, 일반 필드보다 먼저 한다.
+        var statusError = StatusChange.Apply(_db, ticket, actorUserId, request.Status, request.StatusReason,
+            request.UpdatePingPongReason, request.PingPongReason, now, out var statusChanged);
+        if (statusError != null)
+            return ServiceResult<TicketDetailDto>.Fail(statusError);
+        changed |= statusChanged;
+
+        if (request.Title != null && request.Title.Trim() != ticket.Title) { ticket.Title = request.Title.Trim(); changed = true; }
+        if (request.Description != null && request.Description != ticket.Description) { ticket.Description = request.Description; changed = true; }
+        if (request.Type is { } type && type != ticket.Type) { ticket.Type = type; changed = true; }
+        if (request.Priority is { } priority && priority != ticket.Priority) { ticket.Priority = priority; changed = true; }
+        if (request.DuplicateOfTicketId is { } dup && dup != ticket.DuplicateOfTicketId) { ticket.DuplicateOfTicketId = dup; changed = true; }
+
+        // 담당자 동기화는 대표 담당자 유니크 인덱스 때문에 중간 저장이 있을 수 있어 트랜잭션으로 묶는다.
+        // 마지막 저장에서 동시 수정 충돌(RowVersion)이 나면 커밋되지 않으므로 전부 되돌아간다.
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+
+        if (request.Assignees != null)
+            changed |= await AssigneeSync.ApplyAsync(_db, ticket, request.Assignees, now, ct);
+
+        if (request.Assignees != null || request.Observers != null)
+        {
+            var assigneeIds = request.Assignees?.Select(a => a.UserId).ToHashSet()
+                ?? ticket.Assignees.Select(a => a.UserId).ToHashSet();
+            var observerIds = request.Observers?.Select(o => o.UserId)
+                ?? ticket.Observers.Select(o => o.UserId);
+            changed |= ObserverSync.Apply(_db, ticket, observerIds, assigneeIds, now);
+        }
+
+        if (changed)
+        {
+            ticket.UpdatedAt = now;
+            await _db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
 
         var detail = await GetTicketDetailAsync(ticketId, ct);
         return ServiceResult<TicketDetailDto>.Success(detail!);

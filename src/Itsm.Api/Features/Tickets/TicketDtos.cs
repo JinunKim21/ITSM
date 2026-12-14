@@ -79,7 +79,11 @@ public class CreateTicketRequest
     public List<AddObserverRequest>? Observers { get; set; }
 }
 
-/// <summary>PATCH /api/tickets/{id} — 상태를 제외한 일반 필드 수정. 모든 필드는 선택적(null이면 미변경).</summary>
+/// <summary>
+/// PATCH /api/tickets/{id} — 상세 모달의 "저장" 한 번에 보내는 변경 묶음. 모든 필드는 선택적(null이면 미변경).
+/// 한 트랜잭션으로 저장되므로 일부만 반영되는 일이 없고, 나중에 알림(메일·Teams)도 "저장 1번 = 알림 1건"으로 묶을 수 있다.
+/// 실제로 바뀐 게 없으면 저장하지 않는다(버전·UpdatedAt 그대로).
+/// </summary>
 public class UpdateTicketRequest
 {
     public string? Title { get; set; }
@@ -87,4 +91,23 @@ public class UpdateTicketRequest
     public TicketType? Type { get; set; }
     public TicketPriority? Priority { get; set; }
     public int? DuplicateOfTicketId { get; set; }
+
+    /// <summary>목표 상태. 현재 상태와 같으면 전이 없음. 규칙은 PATCH /status와 같다(StatusChange).</summary>
+    public TicketStatus? Status { get; set; }
+
+    /// <summary>상태 변경 사유. Reopened로 바꿀 때 필수.</summary>
+    public string? StatusReason { get; set; }
+
+    /// <summary>true일 때만 PingPongReason을 반영한다(null로 지우기와 "안 건드림"을 구분).</summary>
+    public bool UpdatePingPongReason { get; set; }
+    public PingPongReason? PingPongReason { get; set; }
+
+    /// <summary>
+    /// 저장 후의 담당자 "전체 목록". null이면 담당자는 그대로, 빈 목록이면 모두 해제.
+    /// 대표 담당자: IsPrimary=true인 첫 항목 → 없으면 기존 대표(남아 있으면) → 없으면 첫 항목.
+    /// </summary>
+    public List<AddAssigneeRequest>? Assignees { get; set; }
+
+    /// <summary>저장 후의 참조자 "전체 목록". null이면 그대로. 담당자인 사람은 목록에 있어도 참조자로 넣지 않는다.</summary>
+    public List<AddObserverRequest>? Observers { get; set; }
 }

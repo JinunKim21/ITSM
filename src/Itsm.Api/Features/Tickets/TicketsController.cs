@@ -38,13 +38,17 @@ public class TicketsController : ApiControllerBase
         return CreatedAtAction(nameof(GetTicket), new { id = result.Value!.Id }, result.Value);
     }
 
-    // PATCH /api/tickets/{id}
+    // PATCH /api/tickets/{id} — 상세 모달의 "저장". 일반 필드·상태·핑퐁 사유·담당자·참조자를 한 번에(한 트랜잭션).
     // If-Match: 보고 있던 티켓 버전(선택). 있으면 그 사이 다른 사람이 바꿨을 때 409 VersionConflict.
     [HttpPatch("{id:int}")]
     public async Task<ActionResult<TicketDetailDto>> UpdateTicket(int id, [FromBody] UpdateTicketRequest request, CancellationToken ct)
     {
         if (!TryReadIfMatch(out var expectedVersion)) return InvalidIfMatch();
 
-        return OkOrError(await _ticketService.UpdateTicketAsync(id, request, expectedVersion, ct));
+        // 상태 이벤트의 행위자 = 현재 로그인 사용자.
+        var me = await GetCurrentUserAsync(ct);
+        if (me == null) return UnauthorizedUser();
+
+        return OkOrError(await _ticketService.UpdateTicketAsync(id, me.Id, request, expectedVersion, ct));
     }
 }

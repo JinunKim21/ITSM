@@ -71,10 +71,25 @@ export interface CreateTicketRequest {
   observers?: AddObserverRequest[]
 }
 
+/**
+ * PATCH /api/tickets/{id} — 상세 모달 "저장" 한 번에 보내는 변경 묶음(서버가 한 트랜잭션으로 저장).
+ * 생략한 필드는 그대로. 바뀐 게 없으면 서버는 저장하지 않는다.
+ */
 export interface UpdateTicketRequest {
   title?: string
   description?: string
   type?: TicketType
   priority?: TicketPriority
   duplicateOfTicketId?: number
+  /** 목표 상태. 현재와 같으면 전이 없음. */
+  status?: TicketStatus
+  /** Reopened로 바꿀 때 필수. */
+  statusReason?: string
+  /** true일 때만 pingPongReason 반영(null = 지연 사유 해제). */
+  updatePingPongReason?: boolean
+  pingPongReason?: PingPongReason | null
+  /** 저장 후 담당자 전체 목록(빈 배열 = 모두 해제). isPrimary=true인 첫 항목이 대표. */
+  assignees?: AddAssigneeRequest[]
+  /** 저장 후 참조자 전체 목록. 담당자인 사람은 서버가 참조자에서 뺀다. */
+  observers?: AddObserverRequest[]
 }

@@ -1,6 +1,14 @@
+import { useEffect } from "react"
 import { useNavigate, useParams } from "react-router-dom"
+import { useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { useTicketQuery } from "./api"
+import { Button } from "@/components/ui/button"
+import { ApiError } from "@/shared/api/client"
+import { ticketKeys } from "@/shared/api/queryKeys"
+import { isVersionConflict } from "@/shared/api/versionConflict"
+import { useTicketQuery, useUpdateTicketMutation } from "./api"
+import { useTicketEdits } from "./useTicketEdits"
 import { DetailColumns, MetaRow, SectionLabel } from "./detailLayout"
 import { NewTicketForm } from "./NewTicketForm"
 import { PRIORITY_META, TYPE_META } from "@/shared/lib/enumMeta"
@@ -19,6 +27,8 @@ import { LinkIcon } from "lucide-react"
  * 티켓 상세 모달. (이전에는 오른쪽 Sheet 드로어였음 — 본문/타임라인을 넓게 보기 위해 모달로 교체.)
  * 왼쪽: 요청 내용 · 연관 티켓 · 활동 내역(댓글+상태이력)+댓글 입력 — 독립 스크롤.
  * 오른쪽 사이드바: 상태/지연 사유 · 담당자 · 참조자 · 상세 정보 — 독립 스크롤.
+ *   사이드바 변경은 바로 반영하지 않고 하단 저장 바의 "저장"으로 한 번에 보낸다(useTicketEdits, PATCH /api/tickets/{id}).
+ *   저장하지 않은 채 닫거나 다른 티켓으로 가면 확인을 받는다. 댓글은 자체 "등록" 버튼으로 따로 저장된다.
  * 열림 상태는 URL이 기준이다: /tickets/:id면 열리고, 닫으면 "/"로 돌아간다(딥링크·새로고침 유지).
  * 다른 화면에서 상세를 열 때는 navigate(`/tickets/${id}`)만 하면 된다.
  * /tickets/new는 같은 모달을 "새 티켓" 작성 모드(NewTicketForm)로 연다 — 만들면 /tickets/{새id}로 바뀌어 상세 보기가 된다.
@@ -30,8 +40,51 @@ export function TicketDetailDialog() {
   const selectedTicketId = id && !isNew ? Number(id) : null
   const ticketQuery = useTicketQuery(selectedTicketId)
   const ticket = ticketQuery.data
+  const edits = useTicketEdits(ticket)
+  const save = useUpdateTicketMutation(ticket?.id ?? -1)
+  const queryClient = useQueryClient()
 
-  const close = () => navigate("/")
+  // 저장하지 않은 변경이 있으면 새로고침·탭 닫기 때 브라우저 확인 창을 띄운다.
+  useEffect(() => {
+    if (!edits.isDirty) return
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener("beforeunload", onBeforeUnload)
+    return () => window.removeEventListener("beforeunload", onBeforeUnload)
+  }, [edits.isDirty])
+
+  /** 저장하지 않은 변경을 버려도 되는지(모달 닫기·다른 티켓으로 이동 전). */
+  const confirmDiscard = () =>
+    !edits.isDirty || window.confirm("저장하지 않은 변경 사항이 있어요. 버리고 이동할까요?")
+
+  const goTo = (path: string) => {
+    if (!confirmDiscard()) return
+    edits.reset()
+    navigate(path)
+  }
+  const close = () => goTo("/")
+
+  const handleSave = () => {
+    if (!ticket || edits.blocker) return
+    save.mutate(
+      { body: edits.buildRequest(), version: ticket.version },
+      {
+        onSuccess: () => {
+          edits.reset()
+          toast.success("저장했어요.")
+        },
+        onError: (err) => {
+          if (isVersionConflict(err)) {
+            // 다른 사람이 바꾼 내용 위에 내 담당자·참조자 목록을 덮어쓰지 않도록, 편집을 버리고 최신 내용을 다시 보여준다.
+            edits.reset()
+            toast.warning("다른 사용자가 먼저 이 티켓을 수정했어요. 최신 내용을 불러왔으니 확인 후 다시 변경해 주세요.")
+            void queryClient.invalidateQueries({ queryKey: ticketKeys.all })
+            return
+          }
+          toast.error(err instanceof ApiError ? err.message : "저장하지 못했어요.")
+        },
+      },
+    )
+  }
 
   return (
     <Dialog open={id !== undefined} onOpenChange={(open) => !open && close()}>
@@ -84,7 +137,7 @@ export function TicketDetailDialog() {
                     <SectionLabel>연관 티켓</SectionLabel>
                     <button
                       type="button"
-                      onClick={() => navigate(`/tickets/${ticket.duplicateOfTicketId}`)}
+                      onClick={() => goTo(`/tickets/${ticket.duplicateOfTicketId}`)}
                       className="flex items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-2.5 text-xs text-foreground/80 hover:border-priority-normal"
                     >
                       <LinkIcon className="size-3.5 text-priority-normal" />
@@ -113,14 +166,25 @@ export function TicketDetailDialog() {
               }
               aside={
                 <>
-                <StatusSection ticket={ticket} />
+                <StatusSection ticket={ticket} edits={edits} />
 
                 <div className="mt-6">
-                  <AssigneeSection ticketId={ticket.id} assignees={ticket.assignees} />
+                  <AssigneeSection
+                    assignees={edits.assignees}
+                    changed={edits.changed.assignees}
+                    onAdd={edits.addAssignee}
+                    onRemove={edits.removeAssignee}
+                  />
                 </div>
 
                 <div className="mt-5">
-                  <ObserverSection ticketId={ticket.id} observers={ticket.observers} assignees={ticket.assignees} />
+                  <ObserverSection
+                    observers={edits.observers}
+                    assigneeUserIds={edits.assignees.map((a) => a.userId)}
+                    changed={edits.changed.observers}
+                    onAdd={edits.addObserver}
+                    onRemove={edits.removeObserver}
+                  />
                 </div>
 
                 <div className="mt-6">
@@ -147,6 +211,25 @@ export function TicketDetailDialog() {
                 </>
               }
             />
+
+            {/* 저장 바: 상태·지연 사유·담당자·참조자를 바꾸면 나타난다. 누르기 전엔 서버에 아무것도 가지 않는다. */}
+            {edits.isDirty && (
+              <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-primary/40 bg-primary/10 px-7 py-3">
+                <div className="min-w-0 flex-1 text-xs">
+                  <div className="font-semibold text-foreground">저장하지 않은 변경 사항</div>
+                  <div className="mt-0.5 truncate text-muted-foreground" title={edits.summary.join(" · ")}>
+                    {edits.summary.join(" · ")}
+                  </div>
+                  {edits.blocker && <div className="mt-0.5 text-destructive">{edits.blocker}</div>}
+                </div>
+                <Button variant="outline" size="sm" onClick={edits.reset} disabled={save.isPending}>
+                  취소
+                </Button>
+                <Button size="sm" onClick={handleSave} disabled={!!edits.blocker || save.isPending}>
+                  {save.isPending ? "저장 중..." : "저장"}
+                </Button>
+              </div>
+            )}
           </>
         )}
       </DialogContent>

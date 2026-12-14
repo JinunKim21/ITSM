@@ -38,6 +38,10 @@ public class AssigneeService : IAssigneeService
         var existing = ticket.Assignees.FirstOrDefault(a => a.UserId == request.UserId);
         var now = DateTime.UtcNow;
 
+        // "추가"는 대표를 빼앗지 않는다: 이미 대표인 사람을 IsPrimary=false로 다시 추가해도(게시판 일괄 지정) 대표 유지.
+        // 담당자가 아무도 없던 티켓이면 첫 담당자가 대표가 된다(대표 없는 티켓이 생기지 않게).
+        var makePrimary = request.IsPrimary || existing?.IsPrimary == true || ticket.Assignees.Count == 0;
+
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
 
         // 참조자였던 사람을 담당자로 지정하면 참조자 행은 제거한다
@@ -47,7 +51,7 @@ public class AssigneeService : IAssigneeService
         if (formerObserver != null)
             _db.TicketObservers.Remove(formerObserver);
 
-        if (request.IsPrimary)
+        if (makePrimary)
         {
             // IX_TicketAssignee_OnePrimaryPerTicket(티켓당 IsPrimary=1은 최대 1행) 위반을 피하려면
             // 기존 대표 담당자를 먼저 내리고 저장한 뒤에 신규/기존 행을 대표로 올려야 한다
@@ -63,7 +67,7 @@ public class AssigneeService : IAssigneeService
 
         if (existing != null)
         {
-            existing.IsPrimary = request.IsPrimary;
+            existing.IsPrimary = makePrimary;
         }
         else
         {
@@ -71,7 +75,7 @@ public class AssigneeService : IAssigneeService
             {
                 TicketId = ticketId,
                 UserId = request.UserId,
-                IsPrimary = request.IsPrimary,
+                IsPrimary = makePrimary,
                 AssignedAt = now
             });
         }

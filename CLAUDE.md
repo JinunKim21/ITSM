@@ -168,10 +168,15 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
   - **검사**: `PATCH /api/tickets/{id}`와 `PATCH /api/tickets/{id}/status`만 `If-Match: "<version>"`을 받는다. 서비스가 티켓을 읽자마자, 업무 규칙 검사보다 먼저 `Shared/TicketVersion.EnsureMatches`로 비교한다. 다르면 `VersionConflictException`이 난다. 헤더가 없거나 `*`이면 검사하지 않고(필수화 안 함), 형식이 틀리면 400이다. 생성·담당자·참조자·댓글 API는 받지 않는다.
   - **저장 순간 경합**: 버전이 같아 통과한 뒤 저장 전에 다른 요청이 끼어들면, EF Core가 `WHERE RowVersion = @읽은값`으로 0행을 확인하고 `DbUpdateConcurrencyException`을 던진다. 별도 코드 없이 `IsRowVersion()`만으로 동작한다. 담당자·참조자 변경도 `UpdatedAt`을 바꾸므로 버전이 올라간다.
   - **응답**: 두 예외 모두 `Shared/ConcurrencyConflictFilter`(전역 MVC 필터)가 **409 `{ code: "VersionConflict", message }`**로 바꾼다. 업무 규칙 위반 409(`ServiceErrorType.Conflict`)는 `code` 없이 `{ message }`라 프론트가 `code`로 구분한다.
-  - **프론트**: 상세 모달 `StatusSection`이 보고 있던 `ticket.version`을 `If-Match`로 보낸다(`shared/api/versionConflict.ts`의 `ifMatch()`). 409 `VersionConflict`면(`isVersionConflict()`) "다른 사용자가 먼저 수정했어요" 토스트를 띄우고 티켓 쿼리를 다시 불러온다. 자동 재시도나 비교 다이얼로그는 없고, 사용자가 최신 화면을 보고 다시 누른다. 벌크 상태 변경은 버전을 보내지 않는다(검사 안 함). `updateTicket`/`useUpdateTicketMutation`도 `version`을 받게 해뒀으니, 필드 편집 UI를 만들 때 같은 방식으로 쓸 것.
+  - **프론트**: 상세 모달의 "저장"(`TicketDetailDialog` → `useUpdateTicketMutation`)이 보고 있던 `ticket.version`을 `If-Match`로 보낸다(`shared/api/versionConflict.ts`의 `ifMatch()`). 409 `VersionConflict`면(`isVersionConflict()`) 저장 전 편집을 버리고 "다른 사용자가 먼저 수정했어요" 토스트를 띄운 뒤 티켓 쿼리를 다시 불러온다(남의 변경 위에 내 담당자·참조자 전체 목록을 덮어쓰지 않도록). 자동 재시도나 비교 다이얼로그는 없고, 사용자가 최신 화면을 보고 다시 바꾼다. 벌크 상태 변경은 버전을 보내지 않는다(검사 안 함).
   - 남겨 둔 부수 처리: `AssigneeService`는 SaveChanges를 여러 번 해서 트랜잭션으로 묶어 일부만 저장되지 않게 했다. `AutoCloseBackgroundService`는 티켓마다 다시 읽고 따로 저장해서, 충돌하면 그 티켓만 건너뛰고 다음 주기에 재시도한다(예전엔 사용자가 방금 재오픈한 티켓을 Closed로 덮어쓸 수 있었다).
   - 테스트는 `tests/Itsm.Api.Tests/Concurrency`. LocalDB에 실행마다 새 DB(`ItsmTests_xxx`)를 만들고, 저장 순간 경합은 `InterleaveBeforeSaveInterceptor`로 "저장 직전에 다른 컨텍스트가 먼저 수정"을 재현한다.
-- **벌크 "재오픈" 사유 입력** (Phase 4 마무리, 2026-08-31): `Reopened`는 서버가 `Reason`을 필수로 요구하므로, `BulkActionBar.tsx`에서 `Reopened` 선택 시 바로 호출하지 않고 `Dialog`+`Textarea`로 사유를 먼저 받는다(벌크 작업이라 인라인 입력보다 명시적 확인 단계가 낫다고 판단). 나머지 상태는 사유 없이 즉시 호출.
+- **벌크 작업 확인 단계** (Phase 4에 재오픈 사유 입력으로 시작, 2026-12-14에 전체로 확대): `BulkActionBar.tsx`에서 상태 일괄 변경·담당자 일괄 지정을 메뉴에서 고르면 바로 호출하지 않고 확인 다이얼로그("N건에 적용")를 먼저 띄운다. 재오픈이면 같은 다이얼로그에서 사유(필수)를 받는다. 여러 티켓에 한꺼번에 적용되고 나중엔 티켓마다 알림이 나가서 되돌리기 어렵기 때문. 담당자 일괄 지정은 `IsPrimary=false`로 부르는데, `AddAssigneeAsync`는 "추가"로 대표를 빼앗지 않고(이미 대표면 유지) 담당자가 없던 티켓의 첫 담당자는 대표로 만든다(2026-12-14 수정 — 전엔 대표가 풀리거나 대표 없는 티켓이 생길 수 있었다).
+- **상세 모달 변경은 "저장" 버튼으로 한 번에** (2026-12-14): 담당자 지정·변경 때 메일 알림을 보낼 예정인데, 고르는 즉시 반영하면 실수로 누른 사람에게도 메일이 가고 한 번 손볼 때 메일이 여러 통 간다. 그래서 상태·지연 사유·담당자·참조자는 화면에만 "저장 전 변경"으로 쌓았다가 하단 저장 바의 **저장**으로 보낸다(**취소**로 버림). 댓글은 원래대로 자체 "등록" 버튼.
+  - 프론트 `features/tickets/useTicketEdits.ts`: 서버 값 위에 "바꾼 필드만" 덮어쓰는 방식(상세를 다시 불러와도 손대지 않은 필드는 최신 서버 값). 편집은 티켓 id에 묶여 다른 티켓으로 가면 비워진다. 변경 요약(`summary`)과 저장 불가 사유(`blocker`, 예: 재오픈 사유 없음)를 저장 바에 보여주고, 바뀐 섹션엔 "변경됨" 표시. 저장하지 않고 닫거나 연관 티켓으로 이동하면 확인, 새로고침·탭 닫기는 `beforeunload`. 브라우저 뒤로 가기는 막지 않는다. 섹션(`StatusSection`/`AssigneeSection`/`ObserverSection`)은 이제 서버를 부르지 않는 표시용이다. 재오픈 사유는 `window.prompt` 대신 상태 아래 입력칸. 한 번 저장에 상태는 한 단계만 전이(선택지는 저장된 상태 기준).
+  - 서버 `PATCH /api/tickets/{id}`(`TicketService.UpdateTicketAsync`)를 확장: `Status`/`StatusReason`/`UpdatePingPongReason`/`PingPongReason`/`Assignees`(전체 목록)/`Observers`(전체 목록)를 **한 트랜잭션**으로 저장 → 일부만 반영되는 일이 없고, 나중에 알림을 "저장 1번 = 알림 1건"으로 묶을 수 있다. 전부 검사한 뒤 적용하고, 실제로 바뀐 게 없으면 저장하지 않는다(버전·`UpdatedAt` 그대로). 현재 로그인 사용자 필요(상태 이벤트 행위자).
+  - 규칙은 한곳에: 상태 전이·핑퐁은 `StatusWorkflow/StatusChange.Apply`(PATCH /status와 공용), 담당자 목록 맞추기는 `Assignees/AssigneeSync`(대표: IsPrimary 표시 → 기존 대표 유지 → 첫 항목, 유니크 인덱스 때문에 제거·강등을 먼저 저장), 참조자는 `Observers/ObserverSync`(담당자인 사람은 참조자에서 뺌 — 참조자를 건드리지 않은 요청에서도 정리). 테스트 `tests/Itsm.Api.Tests/Tickets/TicketSaveTests.cs`.
+  - 알림(메일·Teams)은 아직 없다. 붙일 때는 이 저장이 성공한 뒤 변경 묶음 하나로 보낼 것.
 
 - **참조자(Observer) 추가** (2026-12-03): 담당자가 아닌 참조자를 `TicketObserver`(복합키 `TicketId+UserId`, `AddedAt`) 별도 테이블로 추가했다. 마이그레이션명은 `AddTicketObserver`. `TicketAssignee`에 Role 컬럼을 넣지 않은 이유는 담당자 필터, `AssigneeCount`, 담당자별 그룹핑, 대표 담당자 유니크 인덱스, 자동종료 행위자 대체 로직이 모두 "TicketAssignee 행 = 담당자"를 전제로 하기 때문이다. 한 사람이 같은 티켓의 담당자이면서 참조자일 수는 없다. 담당자를 참조자로 추가하려 하면 409를 반환하고, 참조자를 담당자로 지정하면 참조자 행은 같은 트랜잭션에서 자동 제거된다. 참조자는 상세 DTO(`Observers`)에만 노출하고 목록 DTO에는 넣지 않았다. 티켓을 만들 때 `CreateTicketRequest.Observers`(선택)로 참조자를 함께 지정할 수 있고, 티켓과 같은 `SaveChanges`에서 저장된다(같은 userId가 중복으로 오면 한 번만 추가). 이미 있는 티켓은 상세 모달에서 추가/해제한다. 칩 UI는 `features/observers/ObserverPicker.tsx`로 공용화해 새 티켓 다이얼로그와 상세 모달이 함께 쓴다. 목록 조회는 `observerId` 쿼리 파라미터로 "내가 참조 중인 티켓"을 필터링할 수 있고, 게시판의 "내 참조" 빠른 뷰 탭이 현재 사용자 id로 이걸 쓴다(2026-12-14). 저장된 뷰에도 `observerId`가 함께 저장된다. Teams 알림이 붙으면 참조자도 알림 대상에 포함해야 한다. **역할 구분 제거 (2026-12-04)**: 처음엔 `ObserverRole{Cc,Supervisor}` 역할 컬럼이 있었으나 CC와 감독을 나눌 필요가 없다는 사용자 판단으로 제거했다(마이그레이션 `RemoveObserverRole`, 기존 참조자 행은 유지되고 Role 컬럼만 삭제). 이미 참조자인 사용자를 다시 POST하면 변경 없이 성공(멱등).
 
@@ -210,9 +215,9 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
 GET    /api/tickets              필터/그룹핑/정렬/페이징, 응답은 groups + totalCount
 GET    /api/tickets/{id}         댓글+상태이력 병합 타임라인 포함
 POST   /api/tickets              요청자·담당자(Assignees)·참조자(Observers) 지정, 등록자 = 현재 로그인 사용자
-PATCH  /api/tickets/{id}           If-Match: "<version>" 선택 — 다르면 409 VersionConflict (위 "동시 수정 충돌 감지" 참고)
-PATCH  /api/tickets/{id}/status    상태 전이 + PingPongReason 변경 (위 "결정 기록" 참고), If-Match 동일
-POST   /api/tickets/{id}/assignees
+PATCH  /api/tickets/{id}           상세 모달 "저장": 일반 필드·상태·핑퐁 사유·담당자·참조자(전체 목록)를 한 트랜잭션으로. If-Match 선택 — 다르면 409 VersionConflict
+PATCH  /api/tickets/{id}/status    상태 전이 + PingPongReason 변경 (게시판 일괄 상태 변경이 씀), If-Match 동일
+POST   /api/tickets/{id}/assignees      (게시판 일괄 지정이 씀 — 상세 모달은 PATCH /api/tickets/{id}로 저장)
 DELETE /api/tickets/{id}/assignees/{userId}
 POST   /api/tickets/{id}/observers           참조자 추가, 이미 참조자면 변경 없이 성공(멱등)
 DELETE /api/tickets/{id}/observers/{userId}
