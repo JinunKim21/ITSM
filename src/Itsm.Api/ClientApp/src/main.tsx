@@ -5,6 +5,7 @@ import { Provider } from "react-redux"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Toaster } from "@/components/ui/sonner"
+import { ConfirmProvider } from "@/shared/components/confirm/ConfirmProvider"
 import { store } from "@/app/store"
 import "./index.css"
 import App from "./App.tsx"
@@ -23,9 +24,11 @@ createRoot(document.getElementById("root")!).render(
     <Provider store={store}>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
+          <ConfirmProvider>
+            <BrowserRouter>
+              <App />
+            </BrowserRouter>
+          </ConfirmProvider>
           <Toaster position="bottom-center" />
         </TooltipProvider>
       </QueryClientProvider>

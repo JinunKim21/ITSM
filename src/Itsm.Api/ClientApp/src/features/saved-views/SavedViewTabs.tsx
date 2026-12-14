@@ -3,6 +3,7 @@ import { useAppDispatch, useAppSelector } from "@/app/hooks"
 import { useMeQuery } from "@/features/me/api"
 import { useCreateSavedViewMutation, useSavedViewsQuery } from "@/features/saved-views/api"
 import { ApiError } from "@/shared/api/client"
+import { usePrompt } from "@/shared/components/confirm/useConfirm"
 import { applyQuickView, applySavedView, type BoardFilters, type QuickView } from "@/features/board/boardSlice"
 import { cn } from "@/lib/utils"
 import { PlusIcon } from "lucide-react"
@@ -31,8 +32,17 @@ export function SavedViewTabs() {
       active && "border-primary text-foreground",
     )
 
-  const handleSaveView = () => {
-    const name = window.prompt("저장할 뷰 이름을 입력하세요", "내 뷰")
+  const prompt = usePrompt()
+
+  const handleSaveView = async () => {
+    const name = await prompt({
+      title: "현재 필터를 뷰로 저장",
+      description: "지금 적용된 필터 조합이 탭으로 저장돼요.",
+      label: "뷰 이름",
+      defaultValue: "내 뷰",
+      confirmText: "저장",
+      maxLength: 100,
+    })
     if (!name) return
     const filters: BoardFilters = {
       status: board.status,

@@ -9,6 +9,7 @@ import { ticketKeys } from "@/shared/api/queryKeys"
 import { isVersionConflict } from "@/shared/api/versionConflict"
 import { useTicketQuery, useUpdateTicketMutation } from "./api"
 import { useTicketEdits } from "./useTicketEdits"
+import { useConfirm } from "@/shared/components/confirm/useConfirm"
 import { DetailColumns, MetaRow, SectionLabel } from "./detailLayout"
 import { NewTicketForm } from "./NewTicketForm"
 import { PRIORITY_META, TYPE_META } from "@/shared/lib/enumMeta"
@@ -53,11 +54,19 @@ export function TicketDetailDialog() {
   }, [edits.isDirty])
 
   /** 저장하지 않은 변경을 버려도 되는지(모달 닫기·다른 티켓으로 이동 전). */
-  const confirmDiscard = () =>
-    !edits.isDirty || window.confirm("저장하지 않은 변경 사항이 있어요. 버리고 이동할까요?")
+  const confirm = useConfirm()
+  const confirmDiscard = async () =>
+    !edits.isDirty ||
+    (await confirm({
+      title: "저장하지 않은 변경 사항이 있어요",
+      description: `${edits.summary.join("\n")}\n\n변경 사항을 버리고 이동할까요?`,
+      confirmText: "버리고 이동",
+      cancelText: "계속 편집",
+      destructive: true,
+    }))
 
-  const goTo = (path: string) => {
-    if (!confirmDiscard()) return
+  const goTo = async (path: string) => {
+    if (!(await confirmDiscard())) return
     edits.reset()
     navigate(path)
   }

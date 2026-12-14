@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { ApiError } from "@/shared/api/client"
 import { useMeQuery } from "@/features/me/api"
+import { useConfirm } from "@/shared/components/confirm/useConfirm"
 import { useAdminUsersQuery, useSetUserAdminMutation } from "./api"
 import { tableWrapClass, tdClass, thClass } from "./adminTable"
 import type { AdminUserDto } from "./types"
@@ -14,9 +15,20 @@ export function AdminUsersPanel() {
   const me = useMeQuery().data
   const mutation = useSetUserAdminMutation()
 
-  const toggle = (user: AdminUserDto) => {
+  const confirm = useConfirm()
+
+  const toggle = async (user: AdminUserDto) => {
     const next = !user.isAdmin
-    if (!next && user.id === me?.id && !window.confirm("본인의 관리자 권한을 해제하면 이 페이지에 다시 들어올 수 없습니다. 계속할까요?")) {
+    if (
+      !next &&
+      user.id === me?.id &&
+      !(await confirm({
+        title: "본인의 관리자 권한을 해제할까요?",
+        description: "해제하면 이 관리자 페이지에 다시 들어올 수 없어요.",
+        confirmText: "해제",
+        destructive: true,
+      }))
+    ) {
       return
     }
     mutation.mutate(
