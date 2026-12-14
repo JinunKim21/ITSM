@@ -1,5 +1,6 @@
 using Itsm.Api.Domain;
 using Itsm.Api.Features.Assignees;
+using Itsm.Api.Features.Attachments;
 using Itsm.Api.Features.Comments;
 using Itsm.Api.Features.Observers;
 using Itsm.Api.Features.Sla;
@@ -13,10 +14,10 @@ namespace Itsm.Api.Features.Tickets;
 /// </summary>
 public static class TicketDetailMapper
 {
-    /// <param name="viewerUserId">상세를 보는 현재 사용자. 이 티켓의 담당자가 아니면(null 포함) 내부 메모를 뺀다.</param>
-    public static TicketDetailDto Map(Ticket ticket, TimeSpan pausedDuration, Dictionary<(TicketType, TicketPriority), SlaPolicy> slaPolicies, int? viewerUserId)
+    /// <param name="viewer">상세를 보는 현재 사용자(null = 비로그인). 이 티켓의 담당자가 아니면 내부 메모를 빼고, 첨부 삭제 가능 여부도 이 사람 기준.</param>
+    public static TicketDetailDto Map(Ticket ticket, TimeSpan pausedDuration, Dictionary<(TicketType, TicketPriority), SlaPolicy> slaPolicies, User? viewer)
     {
-        var canViewInternal = InternalNoteAccess.CanView(ticket.Assignees, viewerUserId);
+        var canViewInternal = InternalNoteAccess.CanView(ticket.Assignees, viewer?.Id);
 
         // 댓글(TicketComment)과 상태변경 로그(TicketStatusEvent)는 DB에서는 분리된 테이블이지만,
         // 상세 화면 타임라인에서만 시간순으로 병합한다 (설계 원칙, CLAUDE.md 참고).
@@ -76,6 +77,10 @@ public static class TicketDetailMapper
             Observers = ticket.Observers
                 .OrderBy(o => o.AddedAt)
                 .Select(ObserverDto.From)
+                .ToList(),
+            Attachments = ticket.Attachments
+                .OrderBy(a => a.UploadedAt).ThenBy(a => a.Id)
+                .Select(a => AttachmentDto.From(a, AttachmentRules.CanDelete(a, ticket.Assignees, viewer)))
                 .ToList(),
             IsSlaPaused = ticket.PingPongReason != null,
             IsOverdue = SlaCalculator.ComputeIsOverdue(ticket, pausedDuration, slaPolicies),

@@ -22,6 +22,7 @@ public sealed record AppSettingDefinition(
 public static class AppSettingDefinitions
 {
     public const string AutoCloseIntervalMinutes = "AutoClose.IntervalMinutes";
+    public const string AttachmentMaxFileSizeMb = "Attachments.MaxFileSizeMB";
 
     public static readonly IReadOnlyList<AppSettingDefinition> All =
     [
@@ -29,6 +30,10 @@ public static class AppSettingDefinitions
             "자동 종료 확인 주기",
             "해결됨 티켓 중 자동 종료 기한이 지난 것을 몇 분마다 찾아 종료할지. 바꾼 값은 다음 확인부터 적용됩니다.",
             "분", DefaultValue: 60, Min: 5, Max: 1440),
+        new(AttachmentMaxFileSizeMb,
+            "첨부파일 최대 크기",
+            "티켓에 올릴 수 있는 파일 하나의 최대 크기. 이미 올라간 파일에는 영향이 없습니다.",
+            "MB", DefaultValue: 20, Min: 1, Max: 100),
     ];
 
     public static AppSettingDefinition? Find(string key) =>

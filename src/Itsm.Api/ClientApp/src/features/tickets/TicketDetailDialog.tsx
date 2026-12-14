@@ -22,6 +22,7 @@ import { ObserverSection } from "@/features/observers/ObserverSection"
 import { StatusSection } from "@/features/status-workflow/StatusSection"
 import { CommentTimeline } from "@/features/comments/CommentTimeline"
 import { CommentComposer } from "@/features/comments/CommentComposer"
+import { AttachmentSection } from "@/features/attachments/AttachmentSection"
 import { LinkIcon } from "lucide-react"
 
 /**
@@ -154,6 +155,10 @@ export function TicketDetailDialog() {
                     </button>
                   </div>
                 )}
+
+                <div className="mt-6">
+                  <AttachmentSection key={ticket.id} ticketId={ticket.id} attachments={ticket.attachments} />
+                </div>
 
                 <div className="mt-6">
                   <SectionLabel>활동 내역</SectionLabel>

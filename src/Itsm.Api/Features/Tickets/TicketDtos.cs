@@ -38,6 +38,9 @@ public class TicketDetailDto
     /// <summary>담당자가 아닌 참조자. 목록 DTO에는 노출하지 않는다.</summary>
     public List<ObserverDto> Observers { get; set; } = new();
 
+    /// <summary>첨부파일(올린 순). 각 항목의 CanDelete는 현재 사용자 기준.</summary>
+    public List<Itsm.Api.Features.Attachments.AttachmentDto> Attachments { get; set; } = new();
+
     public bool IsSlaPaused { get; set; }
     public bool IsOverdue { get; set; }
 

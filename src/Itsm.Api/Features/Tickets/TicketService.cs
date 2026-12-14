@@ -47,6 +47,8 @@ public class TicketService : ITicketService
             .Include(t => t.Comments).ThenInclude(c => c.Author)
             .Include(t => t.Comments).ThenInclude(c => c.Mentions)
             .Include(t => t.StatusEvents).ThenInclude(e => e.ChangedBy)
+            .Include(t => t.Attachments).ThenInclude(a => a.UploadedBy)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(t => t.Id == ticketId, ct);
 
         if (ticket == null) return null;
@@ -58,7 +60,7 @@ public class TicketService : ITicketService
         // 상세는 여러 기능(담당자·참조자·상태 변경)이 변경 후 응답으로도 돌려주므로,
         // 내부 메모를 볼 수 있는지는 호출자마다 넘기지 않고 여기서 현재 사용자로 판단한다.
         var viewer = await _currentUser.GetAsync(ct);
-        return TicketDetailMapper.Map(ticket, pausedDuration, slaPolicies, viewer?.Id);
+        return TicketDetailMapper.Map(ticket, pausedDuration, slaPolicies, viewer);
     }
 
     public async Task<ServiceResult<TicketDetailDto>> CreateTicketAsync(int createdByUserId, CreateTicketRequest request, CancellationToken ct = default)

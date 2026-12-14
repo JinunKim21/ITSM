@@ -361,3 +361,5 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# 첨부파일 로컬 저장소 (Attachments:RootPath 기본값)
+App_Data/

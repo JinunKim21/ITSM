@@ -1,5 +1,6 @@
 import type { AddAssigneeRequest, AssigneeDto } from "@/features/assignees/types"
 import type { AddObserverRequest, ObserverDto } from "@/features/observers/types"
+import type { AttachmentDto } from "@/features/attachments/types"
 import type { PingPongReason, TicketPriority, TicketStatus, TicketType } from "@/shared/api/types"
 
 // 백엔드 Features/Tickets/TicketDtos.cs, TicketTimelineEntryDto.cs와 짝.
@@ -50,6 +51,8 @@ export interface TicketDetailDto {
   version: string
   assignees: AssigneeDto[]
   observers: ObserverDto[]
+  /** 첨부파일(올린 순). canDelete는 현재 사용자 기준 */
+  attachments: AttachmentDto[]
   isSlaPaused: boolean
   isOverdue: boolean
   pausedDurationMinutes: number

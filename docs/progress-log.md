@@ -389,3 +389,10 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - 삭제: `DELETE /api/tickets/{id}/assignees/{userId}`(`AssigneeService.RemoveAssigneeAsync`), `POST`/`DELETE /api/tickets/{id}/observers`(`ObserversController`, `ObserverService` 전체 + DI 등록). 프론트 `features/observers/api.ts` 삭제, `features/assignees/api.ts`는 일괄 지정이 쓰는 `addAssignee`만 남김.
 - 남김: `PATCH .../status`(게시판 일괄 상태 변경), `POST .../assignees`(게시판 일괄 담당자 지정).
 - 테스트: 담당자 해제 API로 "중간 저장 후 충돌 시 롤백"을 확인하던 `TicketConcurrencyTests`의 테스트를 같은 상황을 저장 API(`UpdateTicketAsync`로 담당자 교체)로 재현하도록 바꿨다. 39/39 통과.
+
+## 2026-12-14 — 티켓 첨부파일 업로드 (완료)
+
+- 사용자 결정: 상세 모달 "첨부파일" 섹션, 고르면 바로 업로드(저장 버튼과 별개), 삭제는 올린 사람·담당자·관리자. 저장 위치는 답이 없어 추천안(서버 로컬 폴더 + `IAttachmentStorage`로 분리)으로 진행.
+- 백엔드 `Features/Attachments`(Storage/Rules/Dtos/Service/Controller), 상세 DTO에 `Attachments`, 관리자 설정 `Attachments.MaxFileSizeMB`, 마이그레이션 `AddAttachmentStorage`(BlobUrl → StorageKey 이름 변경 + ContentType).
+- 프론트 `features/attachments`(AttachmentSection: 파일 고르기·끌어다 놓기·내려받기 링크·삭제 확인 창), `apiFetch` FormData 지원, `formatFileSize`.
+- 검증: 테스트 43/43 통과(첨부 4건 추가), `tsc -b`·oxlint 통과. Release 빌드를 5099 포트로 띄워 개발 DB(ItsmDb, 마이그레이션 적용됨)의 티켓 2번에 올리기 200 → 내려받기(attachment·nosniff·내용 일치) → 다른 티켓 id로 내려받기 404 → .bat 거부 400 → 삭제 200(파일도 삭제) 확인. 한글 파일 이름은 UTF-8 multipart로 보냈을 때 저장·내려받기 이름 모두 정상(Windows curl `-F`는 이름을 ANSI로 보내 깨짐 — 브라우저는 UTF-8이라 해당 없음). 테스트로 올린 파일은 모두 삭제했다. 브라우저 화면은 직접 확인하지 못했다.

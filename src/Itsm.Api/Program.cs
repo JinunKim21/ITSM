@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Itsm.Api.Data;
 using Itsm.Api.Features.Admin;
 using Itsm.Api.Features.Assignees;
+using Itsm.Api.Features.Attachments;
 using Itsm.Api.Features.Board;
 using Itsm.Api.Features.Comments;
 using Itsm.Api.Features.SavedViews;
@@ -39,6 +40,12 @@ builder.Services.AddScoped<ICommentService, CommentService>();
 builder.Services.AddScoped<ISavedViewService, SavedViewService>();
 builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddScoped<IAppSettings, AppSettings>();
+builder.Services.AddScoped<IAttachmentService, AttachmentService>();
+
+// 첨부파일 내용 저장소: 지금은 서버 로컬 폴더(Attachments:RootPath, 상대 경로면 ContentRoot 기준).
+// TODO(Azure Blob): IAttachmentStorage의 Blob 구현을 만들고 이 등록만 바꾸면 된다.
+builder.Services.AddSingleton<IAttachmentStorage>(_ => new LocalAttachmentStorage(
+    Path.Combine(builder.Environment.ContentRootPath, builder.Configuration["Attachments:RootPath"] ?? "App_Data/attachments")));
 
 // Resolved -> Closed 자동 종료 배치 (Phase 3). 실제 배포 시 Hangfire/Quartz.NET 도입 고려 — CLAUDE.md 참고.
 builder.Services.AddHostedService<AutoCloseBackgroundService>();
@@ -61,7 +68,7 @@ else
 }
 
 // TODO(범위 밖): SignalR(Hubs/) 실시간 업데이트는 Hub 폴더만 준비되어 있고 등록/구현은 비워둔다.
-// TODO(범위 밖): Teams/Power BI 실제 연동, Azure Blob Storage 업로드용 서비스 등록도 비워둔다.
+// TODO(범위 밖): Teams/Power BI 실제 연동은 비워둔다.
 
 var app = builder.Build();
 

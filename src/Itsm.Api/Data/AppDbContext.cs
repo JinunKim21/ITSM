@@ -191,7 +191,8 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<TicketAttachment>(entity =>
         {
             entity.Property(a => a.FileName).IsRequired().HasMaxLength(300);
-            entity.Property(a => a.BlobUrl).IsRequired().HasMaxLength(1000);
+            entity.Property(a => a.StorageKey).IsRequired().HasMaxLength(500);
+            entity.Property(a => a.ContentType).IsRequired().HasMaxLength(200);
 
             entity.HasIndex(a => a.TicketId);
 
