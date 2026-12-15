@@ -16,4 +16,10 @@ public class User
     /// 관리자가 한 명도 없을 때만 Admin:BootstrapEmails의 사용자가 기동 시 자동으로 관리자가 된다(Features/Admin/AdminBootstrap).
     /// </summary>
     public bool IsAdmin { get; set; }
+
+    /// <summary>
+    /// 사용자의 시간대(IANA, 예: "Asia/Seoul", "America/New_York"). 화면을 열 때 브라우저(PC) 시간대로 자동 저장된다(PUT /api/me/timezone).
+    /// 서버가 시각을 문자열로 만드는 곳(알림 메일 등)에서 쓴다. 한 번도 접속하지 않았으면 null → Notifications:TimeZone 기본값.
+    /// </summary>
+    public string? TimeZone { get; set; }
 }

@@ -55,7 +55,7 @@ public class TicketNotificationService : ITicketNotificationService
 
             var creator = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == createdById, ct);
 
-            var content = new TicketCreatedContent(ticket, creator, _options.BaseUrl, ResolveTimeZone());
+            var content = new TicketCreatedContent(ticket, creator, _options.BaseUrl, _options.TimeZone);
             foreach (var recipient in Recipients(ticket, creator))
                 _queue.Enqueue(Address(content.Build(recipient)));
         }
@@ -73,7 +73,7 @@ public class TicketNotificationService : ITicketNotificationService
         {
             if (user == null || string.IsNullOrWhiteSpace(user.Email)) return;
             if (!byUser.TryGetValue(user.Id, out var r))
-                byUser[user.Id] = r = new NotificationRecipient(user.Id, user.Name, user.Email, []);
+                byUser[user.Id] = r = new NotificationRecipient(user.Id, user.Name, user.Email, [], user.TimeZone);
             if (!r.Roles.Contains(role)) r.Roles.Add(role);
         }
 
@@ -101,12 +101,7 @@ public class TicketNotificationService : ITicketNotificationService
             TextBody = $"{note}\n\n{message.TextBody}",
         };
     }
-
-    private TimeZoneInfo ResolveTimeZone()
-    {
-        try { return TimeZoneInfo.FindSystemTimeZoneById(_options.TimeZone); }
-        catch (Exception) { return TimeZoneInfo.Utc; }
-    }
 }
 
-public sealed record NotificationRecipient(int UserId, string Name, string Email, List<string> Roles);
+/// <param name="TimeZone">받는 사람의 시간대(IANA). null이면 Notifications:TimeZone 기본값.</param>
+public sealed record NotificationRecipient(int UserId, string Name, string Email, List<string> Roles, string? TimeZone = null);

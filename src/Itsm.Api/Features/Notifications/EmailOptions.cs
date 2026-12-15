@@ -25,7 +25,7 @@ public class NotificationOptions
     /// <summary>메일 본문의 "티켓 열기" 링크 앞부분(예: https://itsm.회사). 비면 링크를 넣지 않는다.</summary>
     public string BaseUrl { get; set; } = "";
 
-    /// <summary>메일·화면 밖 시각 표시용 시간대(서버가 문자열로 만드는 곳). 기본 한국.</summary>
+    /// <summary>받는 사람의 시간대(User.TimeZone)를 모를 때 쓰는 기본 시간대(IANA). 기본 한국.</summary>
     public string TimeZone { get; set; } = "Asia/Seoul";
 
     public EmailNotificationOptions Email { get; set; } = new();

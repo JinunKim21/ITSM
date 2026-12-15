@@ -411,3 +411,11 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - 백엔드: Microsoft.Identity.Web 4.19.0, `Shared/Auth/EntraAuthentication`(OIDC 코드 흐름, `/api`는 401/403, 쿠키 8시간 슬라이딩), `Features/Auth/AuthController`(login/logout), 전역 FallbackPolicy 로그인 필수, `CurrentUser` 첫 로그인 자동 등록. `Microsoft.Bcl.Cryptography` 10.0.16 고정(취약점).
 - 프론트: `client.ts` 401 → `/api/auth/login?returnUrl=`(30초 내 반복 방지), 헤더 이름 메뉴에 로그아웃. vite 프록시 `changeOrigin: false` + `/signin-oidc`, `/signout-callback-oidc`.
 - 검증: 테스트 49/49(자동 등록 3건 추가). 가짜 ClientId(테넌트 organizations)로 5099에 띄워 확인 — `/api/tickets`·`/api/me`·`/api/admin/users` 401, `/api/auth/login` → login.microsoftonline.com(redirect_uri `http://localhost:5173/signin-oidc`, code+PKCE), `/tickets/12` 직접 접속 → Entra 로그인, 로그아웃 → Entra logout. 실제 로그인 왕복은 앱 등록 후 확인 필요.
+
+## 2026-12-15 — 알림 메일 시각을 받는 사람 시간대로 (완료)
+
+- 배경: 해외 법인 직원(같은 Entra 테넌트 — Jira·Confluence와 같은 SSO, 도메인은 @vatechamerica.com 등)도 사용. IT 상담원은 약 100명 그대로.
+- `User.TimeZone`(IANA, 마이그레이션 `AddUserTimeZone`), `PUT /api/me/timezone`, `/api/me`에 `timeZone`. 프론트 `useSyncMyTimeZone()`(App.tsx)이 브라우저 시간대가 저장값과 다를 때만 저장.
+- 메일 "접수 시각" = 받는 사람 시간대 + `(GMT±h)` 오프셋(`Shared/TimeZones`). 모르면 `Notifications:TimeZone`(한국).
+- 검증: 테스트 54/54(시간대 5건 추가 — 뉴욕/기본/잘못된 값, 오프셋 표기, 서머타임). 개발 모드 5099에서 `PUT /api/me/timezone` 유효 204·무효 400, `/api/me` 반영 확인(개발 DB에 마이그레이션 적용됨, 김진운 = Asia/Seoul).
+- 마이그레이션은 실행 중인 API가 bin/Debug를 잠가서 `dotnet ef ... --configuration EfTool`로 생성(bin/EfTool, gitignore).

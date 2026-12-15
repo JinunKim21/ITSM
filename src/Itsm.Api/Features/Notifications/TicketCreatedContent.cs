@@ -17,15 +17,16 @@ public sealed class TicketCreatedContent
     private readonly Ticket _ticket;
     private readonly User? _creator;
     private readonly string? _link;
-    private readonly TimeZoneInfo _timeZone;
+    private readonly string _defaultTimeZone;
 
     /// <param name="ticket">Requester, Assignees.User, Observers.User가 Include된 티켓.</param>
-    public TicketCreatedContent(Ticket ticket, User? creator, string baseUrl, TimeZoneInfo timeZone)
+    /// <param name="defaultTimeZone">받는 사람 시간대를 모를 때 쓰는 시간대(IANA, Notifications:TimeZone).</param>
+    public TicketCreatedContent(Ticket ticket, User? creator, string baseUrl, string defaultTimeZone)
     {
         _ticket = ticket;
         _creator = creator;
         _link = string.IsNullOrWhiteSpace(baseUrl) ? null : $"{baseUrl.TrimEnd('/')}/tickets/{ticket.Id}";
-        _timeZone = timeZone;
+        _defaultTimeZone = defaultTimeZone;
     }
 
     public string Subject =>
@@ -34,7 +35,7 @@ public sealed class TicketCreatedContent
     public EmailMessage Build(NotificationRecipient to)
     {
         var roles = string.Join("·", to.Roles);
-        var rows = Rows();
+        var rows = Rows(to);
         var description = _ticket.Description.Length > MaxDescriptionLength
             ? _ticket.Description[..MaxDescriptionLength] + "…"
             : _ticket.Description;
@@ -69,14 +70,17 @@ public sealed class TicketCreatedContent
         return new EmailMessage(to.Email, to.Name, Subject, h.ToString(), t.ToString());
     }
 
-    private List<(string Label, string Value)> Rows()
+    private List<(string Label, string Value)> Rows(NotificationRecipient to)
     {
         var assignees = _ticket.Assignees
             .OrderByDescending(a => a.IsPrimary).ThenBy(a => a.AssignedAt)
             .Select(a => a.IsPrimary && _ticket.Assignees.Count > 1 ? $"{a.User.Name}(대표)" : a.User.Name)
             .ToList();
         var observers = _ticket.Observers.OrderBy(o => o.AddedAt).Select(o => o.User.Name).ToList();
-        var created = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(_ticket.CreatedAt, DateTimeKind.Utc), _timeZone);
+        // 접수 시각은 받는 사람의 시간대로(해외 법인 직원 등). 어느 시간대인지 헷갈리지 않게 GMT 오프셋을 붙인다.
+        var tz = TimeZones.Resolve(to.TimeZone, _defaultTimeZone);
+        var createdUtc = DateTime.SpecifyKind(_ticket.CreatedAt, DateTimeKind.Utc);
+        var created = TimeZoneInfo.ConvertTimeFromUtc(createdUtc, tz);
 
         var rows = new List<(string, string)>
         {
@@ -88,7 +92,7 @@ public sealed class TicketCreatedContent
         };
         if (observers.Count > 0) rows.Add(("참조자", string.Join(", ", observers)));
         if (_creator != null && _creator.Id != _ticket.RequesterId) rows.Add(("등록자", _creator.Name));
-        rows.Add(("접수 시각", created.ToString("yyyy-MM-dd HH:mm")));
+        rows.Add(("접수 시각", $"{created:yyyy-MM-dd HH:mm} ({TimeZones.OffsetLabel(tz, createdUtc)})"));
         return rows;
     }
 

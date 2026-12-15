@@ -89,6 +89,54 @@ public class TicketNotificationTests
     }
 
     [Fact]
+    public async Task 접수_시각은_받는_사람_시간대로_오프셋과_함께_쓴다()
+    {
+        var (ticketId, users) = await CreateTicketWithPeopleAsync();
+        await using (var db = _db.CreateContext())
+        {
+            var assignee = await db.Users.SingleAsync(u => u.Id == users[1].Id);
+            assignee.TimeZone = "America/New_York";       // 미국 법인 담당자
+            var observer = await db.Users.SingleAsync(u => u.Id == users[3].Id);
+            observer.TimeZone = "Not/AZone";              // 알 수 없는 값 → 기본 시간대
+            await db.SaveChangesAsync();
+        }
+        DateTime createdUtc;
+        await using (var db = _db.CreateContext())
+            createdUtc = DateTime.SpecifyKind((await db.Tickets.SingleAsync(t => t.Id == ticketId)).CreatedAt, DateTimeKind.Utc);
+
+        var sent = (await RunAsync(ticketId, users[0].Id, new NotificationOptions { Email = { Enabled = true } })).Sent;
+
+        string Expected(string tzId)
+        {
+            var tz = TimeZoneInfo.FindSystemTimeZoneById(tzId);
+            var local = TimeZoneInfo.ConvertTimeFromUtc(createdUtc, tz);
+            var hours = (int)tz.GetUtcOffset(createdUtc).TotalHours;
+            return $"접수 시각: {local:yyyy-MM-dd HH:mm} (GMT{(hours < 0 ? "-" : "+")}{Math.Abs(hours)})";
+        }
+        Assert.Contains(Expected("America/New_York"), sent[1].TextBody);
+        Assert.Contains(Expected("Asia/Seoul"), sent[0].TextBody); // 시간대 없음 → 기본(한국)
+        Assert.Contains(Expected("Asia/Seoul"), sent[3].TextBody); // 잘못된 값 → 기본(한국)
+    }
+
+    [Theory]
+    [InlineData("Asia/Seoul", "GMT+9")]
+    [InlineData("Asia/Kolkata", "GMT+5:30")]
+    [InlineData("UTC", "GMT")]
+    public void 오프셋_표시(string tzId, string expected)
+    {
+        var tz = TimeZoneInfo.FindSystemTimeZoneById(tzId);
+        Assert.Equal(expected, Itsm.Api.Shared.TimeZones.OffsetLabel(tz, new DateTime(2026, 1, 15, 0, 0, 0, DateTimeKind.Utc)));
+    }
+
+    [Fact]
+    public void 미국_동부는_서머타임에_따라_오프셋이_바뀐다()
+    {
+        var tz = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+        Assert.Equal("GMT-5", Itsm.Api.Shared.TimeZones.OffsetLabel(tz, new DateTime(2026, 1, 15, 12, 0, 0, DateTimeKind.Utc)));
+        Assert.Equal("GMT-4", Itsm.Api.Shared.TimeZones.OffsetLabel(tz, new DateTime(2026, 7, 15, 12, 0, 0, DateTimeKind.Utc)));
+    }
+
+    [Fact]
     public async Task RedirectTo가_있으면_모든_메일을_그_주소로만_보낸다()
     {
         var (ticketId, users) = await CreateTicketWithPeopleAsync();
