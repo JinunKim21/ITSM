@@ -396,3 +396,11 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - 백엔드 `Features/Attachments`(Storage/Rules/Dtos/Service/Controller), 상세 DTO에 `Attachments`, 관리자 설정 `Attachments.MaxFileSizeMB`, 마이그레이션 `AddAttachmentStorage`(BlobUrl → StorageKey 이름 변경 + ContentType).
 - 프론트 `features/attachments`(AttachmentSection: 파일 고르기·끌어다 놓기·내려받기 링크·삭제 확인 창), `apiFetch` FormData 지원, `formatFileSize`.
 - 검증: 테스트 43/43 통과(첨부 4건 추가), `tsc -b`·oxlint 통과. Release 빌드를 5099 포트로 띄워 개발 DB(ItsmDb, 마이그레이션 적용됨)의 티켓 2번에 올리기 200 → 내려받기(attachment·nosniff·내용 일치) → 다른 티켓 id로 내려받기 404 → .bat 거부 400 → 삭제 200(파일도 삭제) 확인. 한글 파일 이름은 UTF-8 multipart로 보냈을 때 저장·내려받기 이름 모두 정상(Windows curl `-F`는 이름을 ANSI로 보내 깨짐 — 브라우저는 UTF-8이라 해당 없음). 테스트로 올린 파일은 모두 삭제했다. 브라우저 화면은 직접 확인하지 못했다.
+
+## 2026-12-14 — 티켓 생성 알림 메일 (완료)
+
+- 범위(사용자 결정): 티켓 생성 시 등록자·요청자·담당자·참조자 전원에게 메일. Teams 개인 알림은 Entra ID 이후.
+- SMTP는 다른 사내 시스템의 것을 같이 쓴다(포트 25). 호스트·계정·비밀번호는 저장소에 넣지 않고 개발은 user-secrets(UserSecretsId 추가), 운영은 환경 변수.
+- 백엔드 `Features/Notifications`: EmailQueue(대기열) + EmailDispatchService(백그라운드 MailKit 발송, 30초·2분 재시도), TicketNotificationService(받는 사람·역할 계산, RedirectTo 안전장치), TicketCreatedContent(HTML/텍스트 본문). `TicketsController.CreateTicket`에서 호출.
+- 같이: EnumLabels를 화면 문구와 일치(게시판 그룹 머리글도 바뀜), MailKit 의존성의 취약한 Pkcs 9.0.11 → 10.0.16 고정.
+- 검증: 테스트 46/46(알림 3건 추가, 가짜 대기열). 발신 주소는 `noreply@vatechewoo.com`(appsettings), 개발은 `RedirectTo`로 김진운 주소에만 보내도록 설정. Release 빌드를 5099로 띄워 테스트 티켓 HD-1048(요청자 이서연, 대표 담당자 박지훈, 참조자 최유진, 등록자 김진운, 긴급)을 만들고 4통 모두 SMTP가 받아들인 것을 로그로 확인. 개발 DB에 HD-1048이 남아 있다.

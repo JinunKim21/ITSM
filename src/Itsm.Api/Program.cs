@@ -5,6 +5,7 @@ using Itsm.Api.Features.Assignees;
 using Itsm.Api.Features.Attachments;
 using Itsm.Api.Features.Board;
 using Itsm.Api.Features.Comments;
+using Itsm.Api.Features.Notifications;
 using Itsm.Api.Features.SavedViews;
 using Itsm.Api.Features.Sla;
 using Itsm.Api.Features.StatusWorkflow;
@@ -41,6 +42,16 @@ builder.Services.AddScoped<ISavedViewService, SavedViewService>();
 builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddScoped<IAppSettings, AppSettings>();
 builder.Services.AddScoped<IAttachmentService, AttachmentService>();
+
+// 알림 메일: 요청은 대기열(EmailQueue)에 넣기만 하고, EmailDispatchService가 백그라운드로 SMTP 발송.
+// SMTP 호스트·계정·비밀번호는 appsettings에 두지 않는다 — 개발은 user-secrets, 운영은 환경 변수(Smtp__Host 등).
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
+builder.Services.Configure<NotificationOptions>(builder.Configuration.GetSection("Notifications"));
+builder.Services.AddSingleton<EmailQueue>();
+builder.Services.AddSingleton<IEmailQueue>(sp => sp.GetRequiredService<EmailQueue>());
+builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+builder.Services.AddHostedService<EmailDispatchService>();
+builder.Services.AddScoped<ITicketNotificationService, TicketNotificationService>();
 
 // 첨부파일 내용 저장소: 지금은 서버 로컬 폴더(Attachments:RootPath, 상대 경로면 ContentRoot 기준).
 // TODO(Azure Blob): IAttachmentStorage의 Blob 구현을 만들고 이 등록만 바꾸면 된다.

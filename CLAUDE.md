@@ -190,6 +190,14 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
   - 프론트 `apiFetch`는 `FormData` 바디를 그대로 보낸다(Content-Type은 브라우저가 정함). 상세 조회는 컬렉션 Include가 많아져 `AsSplitQuery()`로 바꿨다.
   - 테스트 `tests/Itsm.Api.Tests/Attachments/AttachmentServiceTests.cs`(임시 폴더 저장소).
 
+- **알림 메일 — 티켓 생성** (2026-12-14): 티켓이 만들어지면 **등록자·요청자·담당자·참조자 전원**에게 메일(같은 사람은 역할을 합쳐 한 통, 이메일 없는 사람 제외). 백엔드 `Features/Notifications`. Teams 개인 알림은 Entra ID 이후 같은 받는 사람 계산(`TicketNotificationService.Recipients`)을 재사용한다.
+  - **발송 방식**: `TicketsController.CreateTicket`이 저장 성공 뒤 `ITicketNotificationService.TicketCreatedAsync`로 메일을 **대기열(`EmailQueue`)에 넣기만** 하고 응답한다. `EmailDispatchService`(백그라운드)가 MailKit으로 SMTP 발송, 실패하면 30초·2분 뒤 다시 넣어 두 번 더 시도하고 그래도 안 되면 로그만 남긴다. SMTP가 죽어 있어도 티켓 생성은 실패·지연되지 않는다. 서버 재시작 시 못 보낸 메일은 사라진다(이 규모에선 허용 — 필요해지면 DB 발송함 테이블로).
+  - **SMTP**: 다른 사내 시스템이 쓰는 SMTP(포트 25, 평문, 계정 인증)를 함께 쓴다. **호스트·계정·비밀번호는 저장소에 넣지 않는다**(GitHub에도 푸시되므로): 개발은 `dotnet user-secrets`(Itsm.Api의 UserSecretsId), 운영은 환경 변수 `Smtp__Host`, `Smtp__UserName`, `Smtp__Password`, `Smtp__FromAddress`. appsettings에는 빈 자리만 있다. 서버가 인증을 지원한다고 할 때만 로그인한다.
+  - **켜기**: `Notifications:Email:Enabled`(기본 false) + `Smtp:Host` + `Smtp:FromAddress`가 모두 있어야 보낸다. `Notifications:BaseUrl`이 있으면 "티켓 열기" 링크를 넣는다(개발 `http://localhost:5173`). 시각은 `Notifications:TimeZone`(기본 Asia/Seoul)으로 표시.
+  - **개발·테스트 안전장치** `Notifications:Email:RedirectTo`: 값이 있으면 모든 알림을 원래 받는 사람 대신 그 주소로만 보낸다(제목·본문에 원래 받는 사람 표시). 시드 사용자 주소(@company.com)나 실제 직원에게 테스트 메일이 가지 않게 개발에서는 반드시 켤 것.
+  - 메일 내용(`TicketCreatedContent`): 제목 `[ITSM] [긴급] 새 티켓 접수 · HD-1040 · 제목`, 맨 위 "○○님은 이 티켓의 담당자입니다", 표(번호·요청자(부서)·유형·우선순위·담당자·참조자·등록자(요청자와 다를 때)·접수 시각), 요청 내용(1500자까지), "티켓 열기" 버튼. 사용자 입력은 전부 HTML 인코딩, Outlook 호환을 위해 표·인라인 스타일만.
+  - 같이 정리: 서버 표시명(`Shared/EnumLabels`, 게시판 그룹 머리글에도 쓰임)을 화면(`enumMeta.ts`)과 같은 문구로 맞췄다(확인중·종료·보통·계정·권한 — 전엔 분류중·종료됨·일반·계정). MailKit이 끌고 오는 `System.Security.Cryptography.Pkcs` 9.0.11에 알려진 취약점이 있어 10.0.16을 직접 참조로 고정했다.
+  - 테스트 `tests/Itsm.Api.Tests/Notifications/TicketNotificationTests.cs`(가짜 대기열 — 실제 발송 없음).
 - **참조자(Observer) 추가** (2026-12-03): 담당자가 아닌 참조자를 `TicketObserver`(복합키 `TicketId+UserId`, `AddedAt`) 별도 테이블로 추가했다. 마이그레이션명은 `AddTicketObserver`. `TicketAssignee`에 Role 컬럼을 넣지 않은 이유는 담당자 필터, `AssigneeCount`, 담당자별 그룹핑, 대표 담당자 유니크 인덱스, 자동종료 행위자 대체 로직이 모두 "TicketAssignee 행 = 담당자"를 전제로 하기 때문이다. 한 사람이 같은 티켓의 담당자이면서 참조자일 수는 없다. 담당자인 사람을 참조자 목록에 넣어 저장하면 참조자에서 빠지고(담당자 우선), 참조자를 담당자로 지정하면 참조자 행은 같은 트랜잭션에서 자동 제거된다. 참조자는 상세 DTO(`Observers`)에만 노출하고 목록 DTO에는 넣지 않았다. 티켓을 만들 때 `CreateTicketRequest.Observers`(선택)로 참조자를 함께 지정할 수 있고, 티켓과 같은 `SaveChanges`에서 저장된다(같은 userId가 중복으로 오면 한 번만 추가). 이미 있는 티켓은 상세 모달에서 바꾼 뒤 "저장"한다(참조자 개별 추가/해제 API는 2026-12-14에 삭제). 칩 UI는 `features/observers/ObserverPicker.tsx`로 공용화해 새 티켓 다이얼로그와 상세 모달이 함께 쓴다. 목록 조회는 `observerId` 쿼리 파라미터로 "내가 참조 중인 티켓"을 필터링할 수 있고, 게시판의 "내 참조" 빠른 뷰 탭이 현재 사용자 id로 이걸 쓴다(2026-12-14). 저장된 뷰에도 `observerId`가 함께 저장된다. Teams 알림이 붙으면 참조자도 알림 대상에 포함해야 한다. **역할 구분 제거 (2026-12-04)**: 처음엔 `ObserverRole{Cc,Supervisor}` 역할 컬럼이 있었으나 CC와 감독을 나눌 필요가 없다는 사용자 판단으로 제거했다(마이그레이션 `RemoveObserverRole`, 기존 참조자 행은 유지되고 Role 컬럼만 삭제).
 
 - **내부 메모 = 그 티켓 담당자들끼리의 대화** (2026-12-11): ITSM에는 전역 역할(상담원/관리자/요청자)이 없다 — 누구나 요청자도 담당자도 될 수 있고, 요청자·담당자·참조자는 티켓마다 정해진다. 그래서 내부 메모(`TicketComment.IsInternal`)를 볼 수 있는지는 오직 "현재 사용자가 이 티켓의 담당자인가"로 판단한다(`Features/Comments/InternalNoteAccess`). 요청자·참조자·그 외 사용자에게는 안 보인다(참조자는 요청자 쪽 사람일 수 있어서 — 내부 메모가 필요하면 담당자로 지정). 담당자에서 빠지면 그때부터 안 보이고, 새로 지정되면 이전 내부 메모까지 모두 보인다(인수인계).
@@ -261,7 +269,7 @@ GET    /api/admin/change-logs?take=200       최신순
 
 - Entra ID 실제 인증 연동 (개발용 인증 + `ICurrentUser`까지 준비됨 — Program.cs의 인증 등록만 교체하면 됨, `User.EntraObjectId` nullable)
 - SignalR 실시간 업데이트 (`Hubs/` 폴더만 존재, 구현은 비워둠). **2026-12-14 보류 결정(사용자)**: 부하 문제가 아니라 아직 필요가 없어서 — 게시판 30초 폴링 + 저장 시 동시 수정 감지로 충분하다고 봄. 다시 검토할 때: 상담원이 "새 티켓이 늦게 보인다/같은 티켓을 동시에 잡는다"고 할 때, 화면 내 알림(벨)이 필요할 때. 그 전에 폴링 간격 단축·상세 모달 주기 재조회 같은 싼 방법을 먼저 고려.
-- Teams/Power BI 실제 연동 (엔드포인트 시그니처만, 내부 로직은 TODO)
+- Teams/Power BI 실제 연동 (엔드포인트 시그니처만, 내부 로직은 TODO). **Teams 방향 결정 (2026-12-14, 사용자)**: 채널 알림(워크플로 웹후크)은 **하지 않는다**. **개인 알림(봇 1:1 메시지)과 Teams 일정(캘린더) 연동은 Entra ID 연동 이후에** 같은 Entra 앱 등록으로 진행한다 — 둘 다 Entra 앱 등록·권한 승인(Graph/Bot)과 사용자별 Entra ID(`User.EntraObjectId`, 로그인 때 채워짐)가 필요해서. **알림 범위(사용자 결정)**: 티켓 생성 시 등록자·담당자·요청자·참조자 전원에게 Teams 알림 + 메일. 일정(캘린더) 갱신은 당분간 하지 않는다. 필요 권한 메모: 로그인 `User.Read`(위임), 메일 `Mail.Send`(애플리케이션 — 발신 전용 공유 사서함 하나로 제한 정책 필수) 또는 사내 SMTP 릴레이, Teams 활동 피드 알림 `TeamsActivity.Send`(애플리케이션) + 받는 사람에게 ITSM Teams 앱 설치(관리자 정책 배포 또는 `TeamsAppInstallation.ReadWriteSelfForUser.All`), 로그인한 적 없는 사람의 Entra ID를 이메일로 찾으려면 `User.Read.All`(애플리케이션).
 - Azure Blob Storage 연동 (첨부파일은 지금 서버 로컬 폴더에 저장 — `IAttachmentStorage` 구현만 추가하면 됨)
 - SSR, 별도 Node.js 런타임/서버 — 이 프로젝트는 처음부터 끝까지 "Vite 정적 빌드 + 단일 Kestrel 서버" 구조로 간다
 

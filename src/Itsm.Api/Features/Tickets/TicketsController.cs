@@ -1,3 +1,4 @@
+using Itsm.Api.Features.Notifications;
 using Itsm.Api.Shared;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,10 +8,12 @@ namespace Itsm.Api.Features.Tickets;
 public class TicketsController : ApiControllerBase
 {
     private readonly ITicketService _ticketService;
+    private readonly ITicketNotificationService _notifications;
 
-    public TicketsController(ITicketService ticketService)
+    public TicketsController(ITicketService ticketService, ITicketNotificationService notifications)
     {
         _ticketService = ticketService;
+        _notifications = notifications;
     }
 
     // GET /api/tickets/{id}
@@ -34,6 +37,9 @@ public class TicketsController : ApiControllerBase
         var result = await _ticketService.CreateTicketAsync(me.Id, request, ct);
         if (!result.Succeeded)
             return ToErrorResult(result.ErrorType, result.Error!);
+
+        // 알림 메일은 대기열에 넣기만 한다(발송은 백그라운드). 실패해도 티켓 생성은 성공으로 응답.
+        await _notifications.TicketCreatedAsync(result.Value!.Id, me.Id, ct);
 
         return CreatedAtAction(nameof(GetTicket), new { id = result.Value!.Id }, result.Value);
     }
