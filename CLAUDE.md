@@ -207,11 +207,22 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
 
 - **현재 로그인 사용자(`ICurrentUser`) + 개발용 인증** (2026-12-07): 행위자(상태 변경자·댓글 작성자·저장된 뷰 소유자·티켓 등록자)는 요청 바디가 아니라 서버가 현재 로그인 사용자로 정한다. Entra ID 연동을 전제로 ASP.NET Core 인증 파이프라인을 그대로 쓴다.
   - `Shared/Auth/ICurrentUser`: `HttpContext.User`(ClaimsPrincipal)에서 DB `User`를 찾는다 — `oid` 클레임 → `User.EntraObjectId`, 없으면 `preferred_username`/이메일 → `User.Email`. 이메일로 찾았는데 `oid`가 있으면 `EntraObjectId`를 채워 연결한다(Entra 첫 로그인 시 기존 사용자 매칭). 인증 방식과 무관하므로 Entra 연동 시 이 클래스는 그대로 둔다.
-  - `Shared/Auth/DevAuthenticationHandler`: `DevAuth:Enabled=true`일 때만 등록(`appsettings.Development.json`에만 켜져 있음). 모든 요청을 `DevAuth:UserEmail`(기본 김진운) 사용자로 로그인시킨다. 다른 사람으로 테스트하려면 이 값을 시드 사용자 이메일로 바꾸고 API를 재시작. **Entra 연동 시 `Program.cs`의 이 등록을 `AddMicrosoftIdentityWebApi` 등으로 교체**하면 된다(TODO 주석 있음). 그 외 환경에서는 인증 방식이 없어 현재 사용자가 필요한 API(`/api/me`, 티켓 생성, 상태 변경, 댓글, 저장된 뷰)가 401이다.
+  - `Shared/Auth/DevAuthenticationHandler`: `DevAuth:Enabled=true`일 때만 등록(`appsettings.Development.json`에만 켜져 있음). 모든 요청을 `DevAuth:UserEmail`(기본 김진운) 사용자로 로그인시킨다. 다른 사람으로 테스트하려면 이 값을 시드 사용자 이메일로 바꾸고 API를 재시작. **`DevAuth:Enabled`가 켜져 있으면 Entra 설정이 있어도 개발용 인증이 우선**한다(아래 "Entra ID SSO"). 인증 방식이 아예 없는 환경에서는 현재 사용자가 필요한 API가 401이다.
   - `GET /api/me`(`Features/Me`) → 프론트 `features/me/api.ts`의 `useMeQuery()`. 헤더 오른쪽에 현재 사용자를 표시하고, "내 담당" 빠른 뷰에 쓴다.
   - **등록자(Creator) ≠ 요청자**: 티켓을 만든 사람은 요청자일 필요가 없다(상담원 대리 접수 등). 그래서 `CreateTicketRequest.RequesterId`는 바디로 받아 폼에서 직접 고르고, 등록자는 별도 컬럼 없이 최초 상태 이벤트(`FromStatus=null`)의 `ChangedById`로 남는다. 상세 모달 "상세 정보"의 "등록자"는 타임라인의 이 이벤트에서 읽어 표시한다. 담당자도 마찬가지로 직접 지정한다. (`CreatedByUserId` 바디 필드는 없앴다.)
   - 저장된 뷰는 항상 본인 것만 조회·생성한다(`GET /api/saved-views`에 `ownerUserId` 파라미터 없음). "내 담당" 빠른 뷰는 `useMeQuery()`의 id로 필터링한다. 프론트의 `CURRENT_USER_ID` 상수는 제거했다.
   - 관리자 권한은 `User.IsAdmin`으로 판단한다(아래 "관리자 페이지"). 그 외 권한 확인(예: 대리 접수는 상담원만)은 아직 없다.
+
+- **Entra ID SSO — 브라우저는 서버 쿠키 로그인** (2026-12-15): 서버가 OpenID Connect(인가 코드 + PKCE, 클라이언트 암호)로 로그인하고 HttpOnly 쿠키(`itsm.auth`)를 발급한다. 브라우저(React)는 토큰을 들지 않는다(BFF 방식) — **사용자 결정**: SPA 토큰(MSAL.js)으로 통일하면 XSS 한 번에 토큰이 밖으로 유출돼 다른 곳에서 재사용되므로, 웹은 쿠키로 두고 모바일 앱·에이전트용 Bearer 입구는 필요할 때 옆에 추가한다(허용한 클라이언트 앱의 토큰만 받도록 좁힐 것). 위임(사용자 대신) 방식이면 `ICurrentUser`가 그대로 동작한다.
+  - 구현: `Shared/Auth/EntraAuthentication.AddEntraCookieAuthentication`(Microsoft.Identity.Web `AddMicrosoftIdentityWebApp`). `/api/**` 요청은 로그인 페이지로 302하지 않고 401(권한 없음은 403)만 준다 — 단 `/api/auth/login`은 Entra로 보낸다. 쿠키: SameSite=Lax(CSRF 대부분 차단), 8시간 슬라이딩.
+  - **인증 방식 선택(Program.cs)**: `DevAuth:Enabled=true` → 개발용 인증 / 아니고 `AzureAd:ClientId`가 있으면 → Entra / 둘 다 없으면 인증 없음. 인증 방식이 있으면 **전역 FallbackPolicy = 로그인 필수**(API·SPA 딥링크 모두. 예외는 `[AllowAnonymous]`인 `Features/Auth/AuthController`). 정적 파일(`UseStaticFiles`)·`/` 기본 문서는 인증 전이라 그대로 내려가고, 화면이 `/api/me` 401을 받아 로그인으로 보낸다.
+  - 로그인/로그아웃: `GET /api/auth/login?returnUrl=`(이 사이트 안 경로만 허용 — open redirect 방지), `POST /api/auth/logout`(쿠키 + Entra 로그아웃, 헤더 이름 메뉴). 프론트 `shared/api/client.ts`가 401이면 로그인으로 이동(30초 안 두 번째 401은 이동하지 않고 에러 — 무한 왕복 방지).
+  - **첫 로그인 자동 등록(JIT)**: `CurrentUser`가 oid·이메일로 못 찾으면 토큰의 `name`·`preferred_username`으로 `User`를 만든다(부서는 빈 값 — 기본 토큰에 없음, 필요하면 Graph). oid가 없는(개발용 인증) 경우는 만들지 않는다. 동시 첫 요청은 유니크 인덱스 위반 시 다시 조회.
+  - 설정: `appsettings.json`의 `AzureAd`(Instance/TenantId/ClientId/CallbackPath `/signin-oidc`/SignedOutCallbackPath `/signout-callback-oidc`). **클라이언트 암호는 저장소에 넣지 않는다** — 개발 `dotnet user-secrets set "AzureAd:ClientSecret" ...`, 운영 환경 변수 `AzureAd__ClientSecret`. 앱 등록(웹 플랫폼) 리디렉션 URI: `http://localhost:5173/signin-oidc`, `http://localhost:5173/signout-callback-oidc`(+ 운영 주소의 같은 경로, https).
+  - dev: vite 프록시가 `/api`, `/signin-oidc`, `/signout-callback-oidc`를 5012로 넘기며 **`changeOrigin: false`**(Host를 5173 그대로 — API가 redirect_uri를 요청 Host로 만들기 때문). Entra로 테스트하려면 `appsettings.Development.json`의 `DevAuth:Enabled`를 false로.
+  - 운영 주의: 리버스 프록시(nginx 등) 뒤에 두면 `UseForwardedHeaders`가 있어야 redirect_uri가 https로 만들어진다(IIS in-process면 불필요). 서버가 여러 대면 Data Protection 키 공유 필요(쿠키 복호화).
+  - **남은 일**: (1) 실제 앱 등록 후 로그인 왕복 확인(TenantId/ClientId 설정, dev는 `DevAuth:Enabled=false`). (2) **로그아웃 후 화면**: 지금은 로그아웃 → `/` → `/api/me` 401 → 곧바로 다시 Microsoft 로그인 화면이 뜬다. 제안(미구현): 로그아웃 RedirectUri를 `/signed-out`으로, 그 화면은 `/api/me`를 부르지 않고 "로그아웃되었습니다 [다시 로그인]"만 보여 주며, 서버의 SPA 폴백(`MapFallbackToFile`)은 `.AllowAnonymous()`로(지금은 FallbackPolicy 때문에 딥링크가 서버에서 먼저 로그인으로 감 — index.html엔 데이터가 없어 익명 허용해도 무방).
+  - 패키지: Microsoft.Identity.Web 4.19.0. 이것이 끌고 오는 `Microsoft.Bcl.Cryptography` 10.0.2 취약점(GHSA-jhxf-6qff-p2jg) 때문에 10.0.16 직접 참조로 고정. 테스트 `tests/Itsm.Api.Tests/Auth/CurrentUserTests.cs`.
 
 - **관리자 페이지 + 관리자 권한** (2026-12-14): `/admin`(프론트 `features/admin/AdminPage.tsx`, 탭: SLA 정책 / 일반 설정 / 관리자 / 변경 이력), 백엔드 `Features/Admin`. 마이그레이션 `AddAdminSettings`.
   - **관리자 판단 = `User.IsAdmin`(bool 컬럼)**. 2026-12-11 논의에서는 "설정 파일의 관리자 이메일 목록" 정도로 생각했지만, 화면에서 관리자를 지정/해제하려고 DB 컬럼으로 정했다(사용자 결정). 전역 역할 체계(`User.Role`)는 여전히 없다 — 관리자 여부 하나만 있다. Entra App Role(예: `ITSM.Admin`)도 인정하려면 `AdminOnlyAttribute`에서 클레임을 함께 확인하면 된다.
@@ -251,6 +262,9 @@ GET    /api/tickets/export?format=xlsx|csv   ← 스텁, 501 반환 (TODO)
 GET    /api/tickets/export/powerbi           ← 스텁, 501 반환 (TODO)
 
 GET    /api/me                   현재 로그인 사용자 (개발 환경은 DevAuth:UserEmail 사용자)
+GET    /api/auth/login?returnUrl=  Entra 로그인 시작 (익명 허용, 로그인 후 returnUrl로)
+POST   /api/auth/logout            쿠키 + Entra 로그아웃 (익명 허용)
+# 인증 방식이 설정돼 있으면 위 두 개를 뺀 모든 API·화면이 로그인 필수 (미로그인 API는 401)
 
 GET    /api/saved-views              내 저장된 뷰 (소유자 = 현재 로그인 사용자)
 POST   /api/saved-views
@@ -267,7 +281,7 @@ GET    /api/admin/change-logs?take=200       최신순
 
 ## 지금은 하지 않는 것 (범위 제외, TODO 주석만)
 
-- Entra ID 실제 인증 연동 (개발용 인증 + `ICurrentUser`까지 준비됨 — Program.cs의 인증 등록만 교체하면 됨, `User.EntraObjectId` nullable)
+- 모바일 앱·에이전트용 Bearer 토큰 입구 (브라우저 쿠키 SSO는 2026-12-15 구현 — 위 "Entra ID SSO". 붙일 때: 앱 등록의 API 노출 `access_as_user` + `AddMicrosoftIdentityWebApi` + Authorization 헤더 유무로 스킴을 고르는 정책 스킴)
 - SignalR 실시간 업데이트 (`Hubs/` 폴더만 존재, 구현은 비워둠). **2026-12-14 보류 결정(사용자)**: 부하 문제가 아니라 아직 필요가 없어서 — 게시판 30초 폴링 + 저장 시 동시 수정 감지로 충분하다고 봄. 다시 검토할 때: 상담원이 "새 티켓이 늦게 보인다/같은 티켓을 동시에 잡는다"고 할 때, 화면 내 알림(벨)이 필요할 때. 그 전에 폴링 간격 단축·상세 모달 주기 재조회 같은 싼 방법을 먼저 고려.
 - Teams/Power BI 실제 연동 (엔드포인트 시그니처만, 내부 로직은 TODO). **Teams 방향 결정 (2026-12-14, 사용자)**: 채널 알림(워크플로 웹후크)은 **하지 않는다**. **개인 알림(봇 1:1 메시지)과 Teams 일정(캘린더) 연동은 Entra ID 연동 이후에** 같은 Entra 앱 등록으로 진행한다 — 둘 다 Entra 앱 등록·권한 승인(Graph/Bot)과 사용자별 Entra ID(`User.EntraObjectId`, 로그인 때 채워짐)가 필요해서. **알림 범위(사용자 결정)**: 티켓 생성 시 등록자·담당자·요청자·참조자 전원에게 Teams 알림 + 메일. 일정(캘린더) 갱신은 당분간 하지 않는다. 필요 권한 메모: 로그인 `User.Read`(위임), 메일 `Mail.Send`(애플리케이션 — 발신 전용 공유 사서함 하나로 제한 정책 필수) 또는 사내 SMTP 릴레이, Teams 활동 피드 알림 `TeamsActivity.Send`(애플리케이션) + 받는 사람에게 ITSM Teams 앱 설치(관리자 정책 배포 또는 `TeamsAppInstallation.ReadWriteSelfForUser.All`), 로그인한 적 없는 사람의 Entra ID를 이메일로 찾으려면 `User.Read.All`(애플리케이션).
 - Azure Blob Storage 연동 (첨부파일은 지금 서버 로컬 폴더에 저장 — `IAttachmentStorage` 구현만 추가하면 됨)

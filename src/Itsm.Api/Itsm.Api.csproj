@@ -22,11 +22,14 @@
   <ItemGroup>
     <PackageReference Include="MailKit" Version="5.1.0" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.10" />
+    <!-- Microsoft.Identity.Web이 끌고 오는 Microsoft.Bcl.Cryptography 10.0.2에 알려진 취약점(GHSA-jhxf-6qff-p2jg)이 있어 패치된 10.x로 고정 -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.11">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.11" />
+    <PackageReference Include="Microsoft.Identity.Web" Version="4.19.0" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.2.3" />
     <!-- Swashbuckle.AspNetCore.SwaggerUI가 끌어오는 Microsoft.OpenApi 2.0.0에 알려진 취약점(GHSA-v5pm-xwqc-g5wc, 2.7.4 이하 영향)이 있어 패치된 2.x 버전으로 고정 -->
     <PackageReference Include="Microsoft.OpenApi" Version="2.12.0" />

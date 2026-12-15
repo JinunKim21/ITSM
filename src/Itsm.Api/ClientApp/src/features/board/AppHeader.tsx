@@ -7,12 +7,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { exportTickets, exportTicketsPowerBi } from "@/features/export/api"
-import { ApiError } from "@/shared/api/client"
+import { ApiError, logout } from "@/shared/api/client"
 import { useNavigate } from "react-router-dom"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { useMeQuery } from "@/features/me/api"
 import { avatarColor, initials } from "@/shared/lib/format"
-import { ChevronDownIcon, MessageSquareIcon, PlusIcon, SettingsIcon } from "lucide-react"
+import { ChevronDownIcon, LogOutIcon, MessageSquareIcon, PlusIcon, SettingsIcon } from "lucide-react"
 
 /** 스텁 엔드포인트(export 등) 호출 결과를 토스트로 안내. 501이면 "아직 구현되지 않았습니다"로 자연스럽게 표시. */
 async function runStub(label: string, fn: () => Promise<unknown>) {
@@ -82,16 +82,30 @@ export function AppHeader() {
         </Button>
 
         {me && (
-          <div className="flex items-center gap-2 border-l border-border pl-3 text-xs" title={me.email}>
-            <Avatar size="sm" className="size-6">
-              <AvatarFallback
-                style={{ backgroundColor: avatarColor(me.name), color: "#0B1116" }}
-                className="text-[10px] font-bold"
-              >
-                {initials(me.name)}
-              </AvatarFallback>
-            </Avatar>
-            <span className="font-medium text-foreground">{me.name}</span>
+          <div className="border-l border-border pl-3">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="gap-2 px-1.5 text-xs" title={me.email}>
+                  <Avatar size="sm" className="size-6">
+                    <AvatarFallback
+                      style={{ backgroundColor: avatarColor(me.name), color: "#0B1116" }}
+                      className="text-[10px] font-bold"
+                    >
+                      {initials(me.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="font-medium text-foreground">{me.name}</span>
+                  <ChevronDownIcon className="size-3.5 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <div className="px-2 py-1.5 text-xs text-muted-foreground">{me.email}</div>
+                <DropdownMenuItem onSelect={logout}>
+                  <LogOutIcon className="size-4" />
+                  로그아웃
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         )}
       </div>

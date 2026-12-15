@@ -404,3 +404,10 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - 백엔드 `Features/Notifications`: EmailQueue(대기열) + EmailDispatchService(백그라운드 MailKit 발송, 30초·2분 재시도), TicketNotificationService(받는 사람·역할 계산, RedirectTo 안전장치), TicketCreatedContent(HTML/텍스트 본문). `TicketsController.CreateTicket`에서 호출.
 - 같이: EnumLabels를 화면 문구와 일치(게시판 그룹 머리글도 바뀜), MailKit 의존성의 취약한 Pkcs 9.0.11 → 10.0.16 고정.
 - 검증: 테스트 46/46(알림 3건 추가, 가짜 대기열). 발신 주소는 `noreply@vatechewoo.com`(appsettings), 개발은 `RedirectTo`로 김진운 주소에만 보내도록 설정. Release 빌드를 5099로 띄워 테스트 티켓 HD-1048(요청자 이서연, 대표 담당자 박지훈, 참조자 최유진, 등록자 김진운, 긴급)을 만들고 4통 모두 SMTP가 받아들인 것을 로그로 확인. 개발 DB에 HD-1048이 남아 있다.
+
+## 2026-12-15 — Entra ID SSO (브라우저 쿠키 로그인) 코드 (앱 등록 대기)
+
+- 방식(사용자 결정): 브라우저는 서버 쿠키(BFF), 모바일·에이전트는 나중에 Bearer 입구를 따로 추가. 토큰 통일(MSAL.js)은 브라우저에 토큰이 남아 XSS 시 유출되므로 택하지 않음. 앱 등록은 ITSM 전용으로 새로 만들기로 함(기존 앱 재사용하면 토큰 대상·암호·권한이 섞임).
+- 백엔드: Microsoft.Identity.Web 4.19.0, `Shared/Auth/EntraAuthentication`(OIDC 코드 흐름, `/api`는 401/403, 쿠키 8시간 슬라이딩), `Features/Auth/AuthController`(login/logout), 전역 FallbackPolicy 로그인 필수, `CurrentUser` 첫 로그인 자동 등록. `Microsoft.Bcl.Cryptography` 10.0.16 고정(취약점).
+- 프론트: `client.ts` 401 → `/api/auth/login?returnUrl=`(30초 내 반복 방지), 헤더 이름 메뉴에 로그아웃. vite 프록시 `changeOrigin: false` + `/signin-oidc`, `/signout-callback-oidc`.
+- 검증: 테스트 49/49(자동 등록 3건 추가). 가짜 ClientId(테넌트 organizations)로 5099에 띄워 확인 — `/api/tickets`·`/api/me`·`/api/admin/users` 401, `/api/auth/login` → login.microsoftonline.com(redirect_uri `http://localhost:5173/signin-oidc`, code+PKCE), `/tickets/12` 직접 접속 → Entra 로그인, 로그아웃 → Entra logout. 실제 로그인 왕복은 앱 등록 후 확인 필요.

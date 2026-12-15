@@ -7,8 +7,8 @@ namespace Itsm.Api.Shared.Auth;
 
 /// <summary>
 /// 현재 요청을 보낸 로그인 사용자(DB의 User). 컨트롤러/서비스는 "누가 했는지"를 요청 바디가 아니라 여기서 얻는다.
-/// 인증 방식(지금은 개발용 DevAuthenticationHandler, 나중엔 Entra ID JWT)과 무관하게 ClaimsPrincipal만 보고 찾으므로
-/// Entra ID를 붙일 때 이 클래스는 바꿀 필요가 없다.
+/// 인증 방식(개발용 DevAuthenticationHandler, Entra ID 쿠키 로그인, 나중의 Bearer 토큰)과 무관하게 ClaimsPrincipal만 보고 찾는다.
+/// Entra로 처음 로그인한 직원은 여기서 User로 자동 등록된다.
 /// </summary>
 public interface ICurrentUser
 {
@@ -67,6 +67,36 @@ public class CurrentUser : ICurrentUser
             byEmail.EntraObjectId = oid;
             await _db.SaveChangesAsync(ct);
         }
-        return byEmail;
+        if (byEmail != null) return byEmail;
+
+        // 3) Entra로 처음 로그인한 직원은 사용자로 자동 등록한다(전사 직원이 요청자로 쓰는 시스템이라 미리 등록받지 않음).
+        //    oid가 있는(= 진짜 Entra 토큰) 경우만 — 개발용 인증에서 없는 이메일을 넣으면 예전처럼 null.
+        if (string.IsNullOrEmpty(oid)) return null;
+        return await CreateUserAsync(oid, email, principal.FindFirstValue("name") ?? principal.FindFirstValue(ClaimTypes.Name), ct);
+    }
+
+    private async Task<User?> CreateUserAsync(string oid, string email, string? name, CancellationToken ct)
+    {
+        var user = new User
+        {
+            Name = string.IsNullOrWhiteSpace(name) ? email : name.Trim(),
+            Email = email,
+            // 부서는 기본 토큰에 없다. 필요해지면 Graph(User.Read.All)로 채울 것 — 지금은 빈 값.
+            Department = "",
+            EntraObjectId = oid,
+        };
+        _db.Users.Add(user);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+            return user;
+        }
+        catch (DbUpdateException)
+        {
+            // 같은 사람의 첫 요청 여러 개가 동시에 들어와 다른 요청이 먼저 만들었다(이메일·oid 유니크 인덱스).
+            // 실패한 Add를 떼어 내야 같은 DbContext의 이후 저장이 깨지지 않는다.
+            _db.Entry(user).State = EntityState.Detached;
+            return await _db.Users.FirstOrDefaultAsync(u => u.EntraObjectId == oid || u.Email == email, ct);
+        }
     }
 }

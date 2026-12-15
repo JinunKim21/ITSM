@@ -12,6 +12,7 @@ using Itsm.Api.Features.StatusWorkflow;
 using Itsm.Api.Features.Tickets;
 using Itsm.Api.Shared.Auth;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -65,18 +66,35 @@ builder.Services.AddHostedService<AutoCloseBackgroundService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
-// 인증: Entra ID 연동 전까지는 개발용 인증(DevAuth:UserEmail 사용자로 자동 로그인)만 쓴다 — appsettings.Development.json에서만 켜짐.
-// TODO(Entra ID): 아래를 builder.Services.AddAuthentication(...).AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"))
-//   등으로 교체. ICurrentUser는 oid/preferred_username 클레임으로 User를 찾으므로 그대로 동작한다.
-if (builder.Configuration.GetValue<bool>("DevAuth:Enabled"))
+// 인증 방식 (위에서부터 먼저 맞는 것 하나):
+//   1) DevAuth:Enabled=true  → 개발용 인증(모든 요청을 DevAuth:UserEmail 사용자로). appsettings.Development.json에서만 켠다.
+//   2) AzureAd:ClientId 있음 → Entra ID 쿠키 로그인(Shared/Auth/EntraAuthentication). 브라우저는 토큰 없이 HttpOnly 쿠키만.
+//   3) 둘 다 없음           → 인증 없음(현재 사용자가 필요한 API는 401).
+// TODO(모바일·에이전트): Bearer 토큰 입구가 필요해지면 2)에 AddMicrosoftIdentityWebApi를 추가하고,
+//   Authorization 헤더 유무로 스킴을 고르는 정책 스킴을 기본값으로 둔다. ICurrentUser는 클레임만 보므로 그대로 동작한다.
+var devAuthEnabled = builder.Configuration.GetValue<bool>("DevAuth:Enabled");
+var entraEnabled = !string.IsNullOrWhiteSpace(builder.Configuration["AzureAd:ClientId"]);
+if (devAuthEnabled)
 {
     builder.Services.AddAuthentication(DevAuthenticationHandler.SchemeName)
         .AddScheme<AuthenticationSchemeOptions, DevAuthenticationHandler>(DevAuthenticationHandler.SchemeName, null);
+}
+else if (entraEnabled)
+{
+    builder.Services.AddEntraCookieAuthentication(builder.Configuration);
 }
 else
 {
     builder.Services.AddAuthentication();
 }
+
+// 인증 방식이 있으면 모든 엔드포인트(API·SPA 딥링크)를 기본으로 로그인 필수로 한다 — 예외는 [AllowAnonymous](로그인/로그아웃).
+// 인증 방식이 없을 때 걸면 Challenge할 스킴이 없어 예외가 나므로 걸지 않는다.
+builder.Services.AddAuthorization(options =>
+{
+    if (devAuthEnabled || entraEnabled)
+        options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+});
 
 // TODO(범위 밖): SignalR(Hubs/) 실시간 업데이트는 Hub 폴더만 준비되어 있고 등록/구현은 비워둔다.
 // TODO(범위 밖): Teams/Power BI 실제 연동은 비워둔다.
