@@ -19,6 +19,7 @@ import { formatFileSize, formatRelativeTime, formatDateTime } from "@/shared/lib
 import { SectionLabel } from "@/features/tickets/detailLayout"
 import { attachmentDownloadUrl, useDeleteAttachmentMutation, useUploadAttachmentsMutation } from "./api"
 import type { AttachmentDto } from "./types"
+import { t } from "@/shared/i18n"
 
 /** 서버 AttachmentRules.MaxFilesPerUpload와 같은 값(넘으면 서버도 거절). */
 const MAX_FILES_PER_UPLOAD = 10
@@ -48,26 +49,31 @@ export function AttachmentSection({ ticketId, attachments }: { ticketId: number;
     const files = list ? Array.from(list) : []
     if (files.length === 0 || upload.isPending) return
     if (files.length > MAX_FILES_PER_UPLOAD) {
-      toast.error(`한 번에 ${MAX_FILES_PER_UPLOAD}개까지 올릴 수 있어요.`)
+      toast.error(t("attachments.tooMany", { max: MAX_FILES_PER_UPLOAD }))
       return
     }
     upload.mutate(files, {
-      onSuccess: () => toast.success(files.length === 1 ? `"${files[0].name}"을(를) 올렸어요.` : `파일 ${files.length}개를 올렸어요.`),
-      onError: (err) => toast.error(err instanceof ApiError ? err.message : "파일을 올리지 못했어요."),
+      onSuccess: () =>
+        toast.success(
+          files.length === 1
+            ? t("attachments.uploadedOne", { name: files[0].name })
+            : t("attachments.uploadedMany", { count: files.length }),
+        ),
+      onError: (err) => toast.error(err instanceof ApiError ? err.message : t("attachments.uploadFailed")),
     })
   }
 
   const handleDelete = async (a: AttachmentDto) => {
     const ok = await confirm({
-      title: "첨부파일을 삭제할까요?",
-      description: `${a.fileName}\n삭제하면 되돌릴 수 없어요.`,
-      confirmText: "삭제",
+      title: t("attachments.deleteTitle"),
+      description: t("attachments.deleteDescription", { name: a.fileName }),
+      confirmText: t("common.delete"),
       destructive: true,
     })
     if (!ok) return
     remove.mutate(a.id, {
-      onSuccess: () => toast.success("첨부파일을 삭제했어요."),
-      onError: (err) => toast.error(err instanceof ApiError ? err.message : "삭제하지 못했어요."),
+      onSuccess: () => toast.success(t("attachments.deleted")),
+      onError: (err) => toast.error(err instanceof ApiError ? err.message : t("attachments.deleteFailed")),
     })
   }
 
@@ -93,7 +99,8 @@ export function AttachmentSection({ ticketId, attachments }: { ticketId: number;
     >
       <div className="flex items-center justify-between">
         <SectionLabel>
-          첨부파일{attachments.length > 0 && <span className="ml-1 tracking-normal">{attachments.length}</span>}
+          {t("attachments.label")}
+          {attachments.length > 0 && <span className="ml-1 tracking-normal">{attachments.length}</span>}
         </SectionLabel>
         <Button
           variant="ghost"
@@ -103,7 +110,7 @@ export function AttachmentSection({ ticketId, attachments }: { ticketId: number;
           disabled={upload.isPending}
         >
           {upload.isPending ? <LoaderCircleIcon className="animate-spin" /> : <UploadIcon />}
-          {upload.isPending ? "올리는 중..." : "파일 올리기"}
+          {upload.isPending ? t("attachments.uploading") : t("attachments.upload")}
         </Button>
         <input
           ref={inputRef}
@@ -130,7 +137,7 @@ export function AttachmentSection({ ticketId, attachments }: { ticketId: number;
             className="flex w-full items-center justify-center gap-2 px-4 py-4 text-xs text-muted-foreground hover:text-foreground"
           >
             <PaperclipIcon className="size-3.5" />
-            {dragging ? "여기에 놓으면 올라가요" : "파일을 끌어다 놓거나 눌러서 고르세요"}
+            {dragging ? t("attachments.dropHere") : t("attachments.dropHint")}
           </button>
         ) : (
           <ul className="divide-y divide-border">
@@ -144,7 +151,7 @@ export function AttachmentSection({ ticketId, attachments }: { ticketId: number;
                       href={attachmentDownloadUrl(ticketId, a.id)}
                       download={a.fileName}
                       className="block truncate text-[13px] font-medium text-foreground hover:underline"
-                      title={`${a.fileName} 내려받기`}
+                      title={t("attachments.download", { name: a.fileName })}
                     >
                       {a.fileName}
                     </a>
@@ -159,7 +166,7 @@ export function AttachmentSection({ ticketId, attachments }: { ticketId: number;
                       className="text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-destructive"
                       onClick={() => void handleDelete(a)}
                       disabled={remove.isPending}
-                      aria-label={`${a.fileName} 삭제`}
+                      aria-label={t("attachments.deleteLabel", { name: a.fileName })}
                     >
                       <Trash2Icon />
                     </Button>
@@ -168,7 +175,7 @@ export function AttachmentSection({ ticketId, attachments }: { ticketId: number;
               )
             })}
             {dragging && (
-              <li className="px-3 py-2 text-center text-xs text-primary">여기에 놓으면 올라가요</li>
+              <li className="px-3 py-2 text-center text-xs text-primary">{t("attachments.dropHere")}</li>
             )}
           </ul>
         )}

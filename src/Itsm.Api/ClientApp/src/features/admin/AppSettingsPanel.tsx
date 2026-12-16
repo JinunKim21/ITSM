@@ -7,6 +7,7 @@ import { formatDateTime } from "@/shared/lib/format"
 import { useAppSettingsQuery, useUpdateAppSettingMutation } from "./api"
 import { numberInputClass } from "./adminTable"
 import type { AppSettingDto } from "./types"
+import { t } from "@/shared/i18n"
 
 // 전역 설정. 어떤 설정이 있는지는 서버(Features/Admin/AppSettingDefinitions.cs)가 정하고, 화면은 받은 목록을 그대로 그린다.
 // 새 설정은 서버에 정의만 추가하면 여기에 자동으로 나타난다.
@@ -14,8 +15,8 @@ import type { AppSettingDto } from "./types"
 export function AppSettingsPanel() {
   const query = useAppSettingsQuery()
 
-  if (query.isError) return <p className="text-sm text-destructive">설정을 불러오지 못했어요.</p>
-  if (query.isLoading) return <p className="text-sm text-muted-foreground">불러오는 중...</p>
+  if (query.isError) return <p className="text-sm text-destructive">{t("admin.settings.loadError")}</p>
+  if (query.isLoading) return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
 
   return (
     <div className="space-y-3">
@@ -34,14 +35,14 @@ function AppSettingRow({ setting }: { setting: AppSettingDto }) {
   const save = () => {
     const n = Number(value)
     if (!Number.isInteger(n)) {
-      toast.error("정수로 입력해 주세요.")
+      toast.error(t("admin.integerRequired"))
       return
     }
     mutation.mutate(
       { key: setting.key, value: n },
       {
-        onSuccess: () => toast.success(`${setting.label}을(를) 저장했어요.`),
-        onError: (err) => toast.error(err instanceof ApiError ? err.message : "저장하지 못했어요."),
+        onSuccess: () => toast.success(t("admin.settings.saved", { label: setting.label })),
+        onError: (err) => toast.error(err instanceof ApiError ? err.message : t("admin.saveFailed")),
       },
     )
   }
@@ -52,10 +53,18 @@ function AppSettingRow({ setting }: { setting: AppSettingDto }) {
         <div className="text-sm font-semibold text-foreground">{setting.label}</div>
         <p className="mt-0.5 text-xs text-muted-foreground">{setting.description}</p>
         <p className="mt-1 font-mono text-[10.5px] text-muted-foreground">
-          {setting.key} · 기본값 {setting.defaultValue}
-          {setting.unit} · 허용 {setting.min}~{setting.max}
-          {setting.unit}
-          {setting.updatedAt && ` · ${formatDateTime(setting.updatedAt)} ${setting.updatedByName ?? ""} 변경`}
+          {t("admin.settings.meta", {
+            key: setting.key,
+            def: setting.defaultValue,
+            min: setting.min,
+            max: setting.max,
+            unit: setting.unit,
+          })}
+          {setting.updatedAt &&
+            t("admin.settings.changedBy", {
+              time: formatDateTime(setting.updatedAt),
+              name: setting.updatedByName ?? "",
+            })}
         </p>
       </div>
       <div className="flex items-center gap-2">
@@ -69,7 +78,7 @@ function AppSettingRow({ setting }: { setting: AppSettingDto }) {
         />
         <span className="text-xs text-muted-foreground">{setting.unit}</span>
         <Button size="sm" onClick={save} disabled={!dirty || mutation.isPending}>
-          저장
+          {t("common.save")}
         </Button>
       </div>
     </div>

@@ -8,6 +8,8 @@ import { PriorityDot } from "@/shared/components/PriorityDot"
 import { useSlaPoliciesQuery, useUpdateSlaPolicyMutation } from "./api"
 import { numberInputClass, tableWrapClass, tdClass, thClass } from "./adminTable"
 import type { SlaPolicyDto } from "./types"
+import { t } from "@/shared/i18n"
+import { Trans } from "react-i18next"
 
 // 유형×우선순위별 SLA 정책. 바꾼 값은 이미 진행 중이거나 해결된 티켓에도 바로 적용된다
 // (SLA 초과 표시와 자동 종료가 매번 현재 정책으로 다시 계산하므로).
@@ -18,23 +20,20 @@ export function SlaPolicyPanel() {
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
-        <b className="text-foreground">해결 목표</b>를 넘기면(사용자 답변 대기 등으로 정지된 시간은 제외) 목록에{" "}
-        <b className="text-foreground">SLA 초과</b>로 표시되고, 해결됨 상태로{" "}
-        <b className="text-foreground">자동 종료</b> 일수가 지나면 자동으로 종료됩니다. 바꾼 값은 진행 중·해결된 티켓에도 바로
-        적용됩니다.
+        <Trans i18nKey="admin.sla.help" components={{ b: <b className="text-foreground" /> }} />
       </p>
 
-      {query.isError && <p className="text-sm text-destructive">SLA 정책을 불러오지 못했어요.</p>}
+      {query.isError && <p className="text-sm text-destructive">{t("admin.sla.loadError")}</p>}
 
       <div className={tableWrapClass}>
         <table className="w-full border-collapse">
           <thead>
             <tr>
-              <th className={thClass}>유형</th>
-              <th className={thClass}>우선순위</th>
-              <th className={thClass}>최초 응답 목표 (시간)</th>
-              <th className={thClass}>해결 목표 (시간)</th>
-              <th className={thClass}>자동 종료 (해결 후 일)</th>
+              <th className={thClass}>{t("admin.sla.type")}</th>
+              <th className={thClass}>{t("admin.sla.priority")}</th>
+              <th className={thClass}>{t("admin.sla.firstResponse")}</th>
+              <th className={thClass}>{t("admin.sla.resolution")}</th>
+              <th className={thClass}>{t("admin.sla.autoClose")}</th>
               <th className={thClass} />
             </tr>
           </thead>
@@ -42,7 +41,7 @@ export function SlaPolicyPanel() {
             {query.isLoading && (
               <tr>
                 <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground">
-                  불러오는 중...
+                  {t("common.loading")}
                 </td>
               </tr>
             )}
@@ -57,7 +56,7 @@ export function SlaPolicyPanel() {
         </table>
       </div>
       <p className="text-[11px] text-muted-foreground">
-        최초 응답 목표는 아직 화면 표시에 쓰이지 않습니다(값만 관리).
+        {t("admin.sla.firstResponseNote")}
       </p>
     </div>
   )
@@ -87,15 +86,17 @@ function SlaPolicyRow({ policy }: { policy: SlaPolicyDto }) {
       autoCloseDaysAfterResolved: Number(autoClose),
     }
     if (Object.values(body).some((v) => !Number.isInteger(v))) {
-      toast.error("정수로 입력해 주세요.")
+      toast.error(t("admin.integerRequired"))
       return
     }
     mutation.mutate(
       { id: policy.id, body },
       {
         onSuccess: () =>
-          toast.success(`${TYPE_META[policy.type]} · ${PRIORITY_META[policy.priority].label} SLA 정책을 저장했어요.`),
-        onError: (err) => toast.error(err instanceof ApiError ? err.message : "저장하지 못했어요."),
+          toast.success(
+            t("admin.sla.saved", { target: `${TYPE_META[policy.type]} · ${PRIORITY_META[policy.priority].label}` }),
+          ),
+        onError: (err) => toast.error(err instanceof ApiError ? err.message : t("admin.saveFailed")),
       },
     )
   }
@@ -118,11 +119,11 @@ function SlaPolicyRow({ policy }: { policy: SlaPolicyDto }) {
       <td className={`${tdClass} text-right whitespace-nowrap`}>
         {dirty && (
           <Button variant="ghost" size="sm" onClick={reset} disabled={mutation.isPending}>
-            되돌리기
+            {t("admin.revert")}
           </Button>
         )}
         <Button size="sm" onClick={save} disabled={!dirty || mutation.isPending}>
-          저장
+          {t("common.save")}
         </Button>
       </td>
     </tr>

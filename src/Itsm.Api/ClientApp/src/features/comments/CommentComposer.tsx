@@ -7,12 +7,14 @@ import { ApiError } from "@/shared/api/client"
 import { MOCK_USERS } from "@/shared/api/mockUsers"
 import type { AssigneeDto } from "@/features/assignees/types"
 import { cn } from "@/lib/utils"
+import { t } from "@/shared/i18n"
 
+/** 자주 쓰는 답변(누르면 입력창에 넣는다). 문구는 화면 언어를 따른다. */
 const MACROS = [
-  { icon: "👋", text: "안녕하세요, 확인 후 회신드리겠습니다." },
-  { icon: "📎", text: "추가 정보가 필요합니다. 스크린샷을 첨부해주시겠어요?" },
-  { icon: "✅", text: "조치가 완료되었습니다. 정상 동작하는지 확인 부탁드립니다." },
-]
+  { icon: "👋", key: "greeting" },
+  { icon: "📎", key: "moreInfo" },
+  { icon: "✅", key: "done" },
+] as const
 
 interface MentionUser {
   id: number
@@ -98,9 +100,9 @@ export function CommentComposer({
       {
         onSuccess: () => {
           setText("")
-          toast.success(mode === "comment" ? "댓글을 등록했어요." : "내부 메모를 저장했어요.")
+          toast.success(mode === "comment" ? t("comments.posted") : t("comments.notePosted"))
         },
-        onError: (err) => toast.error(err instanceof ApiError ? err.message : "댓글 등록에 실패했어요."),
+        onError: (err) => toast.error(err instanceof ApiError ? err.message : t("comments.postFailed")),
       },
     )
   }
@@ -117,7 +119,7 @@ export function CommentComposer({
             mode === "comment" && "bg-card text-foreground",
           )}
         >
-          공개 댓글
+          {t("comments.publicTab")}
         </button>
         <button
           type="button"
@@ -127,7 +129,7 @@ export function CommentComposer({
             mode === "internal" && "bg-card text-status-pingpong",
           )}
         >
-          내부 메모
+          {t("comments.internalTab")}
         </button>
       </div>
       )}
@@ -139,8 +141,8 @@ export function CommentComposer({
           onChange={(e) => handleTextChange(e.target.value)}
           placeholder={
             mode === "internal"
-              ? "담당자들끼리 나눌 내용을 입력하세요. @이름 으로 이 티켓 담당자를 멘션할 수 있어요"
-              : "댓글을 입력하세요. @이름 으로 담당자를 멘션할 수 있어요"
+              ? t("comments.internalPlaceholder")
+              : t("comments.publicPlaceholder")
           }
           className="min-h-[70px] bg-card text-[12.5px]"
         />
@@ -163,12 +165,12 @@ export function CommentComposer({
       <div className="mt-2.5 flex flex-wrap gap-1.5">
         {MACROS.map((m) => (
           <button
-            key={m.text}
+            key={m.key}
             type="button"
-            onClick={() => insertMacro(m.text)}
+            onClick={() => insertMacro(t(`comments.macros.${m.key}`))}
             className="rounded-full border border-border bg-muted px-2.5 py-1 text-[11px] text-muted-foreground hover:border-priority-normal hover:text-foreground"
           >
-            {m.icon} {m.text.slice(0, 10)}…
+            {m.icon} {t(`comments.macros.${m.key}`).slice(0, 10)}…
           </button>
         ))}
       </div>
@@ -176,11 +178,11 @@ export function CommentComposer({
       <div className="mt-2.5 flex items-center justify-between">
         <span className="text-[10.5px] text-muted-foreground">
           {mode === "comment"
-            ? "요청자·참조자를 포함해 모두에게 보여요"
-            : "이 티켓 담당자들끼리만 보여요 (요청자·참조자는 볼 수 없음)"}
+            ? t("comments.publicHint")
+            : t("comments.internalHint")}
         </span>
         <Button size="sm" onClick={handleSubmit} disabled={!text.trim() || createComment.isPending}>
-          등록
+          {t("comments.submit")}
         </Button>
       </div>
     </div>

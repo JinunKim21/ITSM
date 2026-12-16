@@ -2,6 +2,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { avatarColor, initials } from "@/shared/lib/format"
 import type { AssigneeDto } from "./types"
+import { t } from "@/shared/i18n"
 
 /** 게시판 목록 셀의 담당자 아바타. 대표 담당자만 아바타로 보여주고 나머지는 "+N" 숫자로 (design-tokens.md 3절 표). */
 export function AvatarStack({
@@ -12,7 +13,7 @@ export function AvatarStack({
   assigneeCount: number
 }) {
   if (!primaryAssignee || assigneeCount === 0) {
-    return <span className="text-xs text-muted-foreground">미배정</span>
+    return <span className="text-xs text-muted-foreground">{t("assignees.unassigned")}</span>
   }
 
   const extra = assigneeCount - 1
@@ -31,7 +32,7 @@ export function AvatarStack({
           </Avatar>
         </TooltipTrigger>
         <TooltipContent>
-          {primaryAssignee.name} · {primaryAssignee.department} (대표)
+          {primaryAssignee.name} · {primaryAssignee.department} {t("assignees.primarySuffix")}
         </TooltipContent>
       </Tooltip>
       {extra > 0 && (

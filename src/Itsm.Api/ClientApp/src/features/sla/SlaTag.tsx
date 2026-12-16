@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import type { TicketStatus } from "@/shared/api/types"
 import { cn } from "@/lib/utils"
 import { PauseIcon } from "lucide-react"
+import { t } from "@/shared/i18n"
 
 interface SlaTagProps {
   status: TicketStatus
@@ -17,22 +18,22 @@ interface SlaTagProps {
  */
 export function SlaTag({ status, isSlaPaused, isOverdue, className }: SlaTagProps) {
   if (status === "Resolved" || status === "Closed") {
-    return <Tag className={className} colorClass="bg-status-resolved/10 text-status-resolved" label="완료" />
+    return <Tag className={className} colorClass="bg-status-resolved/10 text-status-resolved" label={t("sla.done")} />
   }
   if (isSlaPaused) {
     return (
       <Tag
         className={className}
         colorClass="bg-status-pingpong/10 text-status-pingpong"
-        label="정지중"
+        label={t("sla.paused")}
         icon={<PauseIcon className="size-2.5" />}
       />
     )
   }
   if (isOverdue) {
-    return <Tag className={className} colorClass="bg-status-reopened/10 text-status-reopened" label="초과" />
+    return <Tag className={className} colorClass="bg-status-reopened/10 text-status-reopened" label={t("sla.overdue")} />
   }
-  return <Tag className={className} colorClass="bg-status-resolved/10 text-status-resolved" label="여유" />
+  return <Tag className={className} colorClass="bg-status-resolved/10 text-status-resolved" label={t("sla.onTrack")} />
 }
 
 function Tag({

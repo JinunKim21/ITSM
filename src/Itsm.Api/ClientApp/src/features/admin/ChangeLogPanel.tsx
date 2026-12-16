@@ -1,23 +1,22 @@
-import { PRIORITY_META, TYPE_META } from "@/shared/lib/enumMeta"
+import { labelRecord, PRIORITY_META, TYPE_META } from "@/shared/lib/enumMeta"
 import { formatDateTime } from "@/shared/lib/format"
 import type { TicketPriority, TicketType } from "@/shared/api/types"
 import { useAdminUsersQuery, useAppSettingsQuery, useChangeLogsQuery } from "./api"
 import { tableWrapClass, tdClass, thClass } from "./adminTable"
 import type { SettingChangeLogDto } from "./types"
+import { t } from "@/shared/i18n"
 
 // 설정 변경 이력(최신 200건). 서버는 원시 값(필드명, "Hardware/Urgent", "true")을 저장하고, 화면에서 사람이 읽는 말로 바꾼다.
 
-const CATEGORY_LABEL: Record<SettingChangeLogDto["category"], string> = {
-  SlaPolicy: "SLA 정책",
-  AppSetting: "설정",
-  UserAdmin: "관리자",
-}
+const CATEGORY_LABEL = labelRecord<SettingChangeLogDto["category"]>(["SlaPolicy", "AppSetting", "UserAdmin"], (k) =>
+  t(`admin.logs.categories.${k}`),
+)
 
-const SLA_FIELD_LABEL: Record<string, string> = {
-  FirstResponseHours: "최초 응답 목표 (시간)",
-  ResolutionHours: "해결 목표 (시간)",
-  AutoCloseDaysAfterResolved: "자동 종료 (일)",
-}
+type SlaField = "FirstResponseHours" | "ResolutionHours" | "AutoCloseDaysAfterResolved"
+const SLA_FIELD_LABEL: Readonly<Record<string, string>> = labelRecord<SlaField>(
+  ["FirstResponseHours", "ResolutionHours", "AutoCloseDaysAfterResolved"],
+  (k) => t(`admin.logs.slaFields.${k}`),
+)
 
 export function ChangeLogPanel() {
   const query = useChangeLogsQuery()
@@ -35,12 +34,23 @@ export function ChangeLogPanel() {
       }
       case "AppSetting": {
         const s = settings?.find((x) => x.key === log.target)
-        return { target: s?.label ?? log.target, field: s?.unit ? `값 (${s.unit})` : "값", from, to }
+        return {
+          target: s?.label ?? log.target,
+          field: s?.unit ? t("admin.logs.valueWithUnit", { unit: s.unit }) : t("admin.logs.value"),
+          from,
+          to,
+        }
       }
       case "UserAdmin": {
         const u = users?.find((x) => x.email === log.target)
-        const word = (v: string | null) => (v === "true" ? "관리자" : v === "false" ? "일반" : "—")
-        return { target: u ? `${u.name} (${u.email})` : log.target, field: "권한", from: word(log.oldValue), to: word(log.newValue) }
+        const word = (v: string | null) =>
+          v === "true" ? t("admin.logs.adminWord") : v === "false" ? t("admin.logs.regularWord") : "—"
+        return {
+          target: u ? `${u.name} (${u.email})` : log.target,
+          field: t("admin.logs.access"),
+          from: word(log.oldValue),
+          to: word(log.newValue),
+        }
       }
       default:
         return { target: log.target, field: log.field, from, to }
@@ -52,33 +62,33 @@ export function ChangeLogPanel() {
       <table className="w-full border-collapse">
         <thead>
           <tr>
-            <th className={thClass}>일시</th>
-            <th className={thClass}>구분</th>
-            <th className={thClass}>대상</th>
-            <th className={thClass}>항목</th>
-            <th className={thClass}>변경</th>
-            <th className={thClass}>변경자</th>
+            <th className={thClass}>{t("admin.logs.when")}</th>
+            <th className={thClass}>{t("admin.logs.category")}</th>
+            <th className={thClass}>{t("admin.logs.target")}</th>
+            <th className={thClass}>{t("admin.logs.field")}</th>
+            <th className={thClass}>{t("admin.logs.change")}</th>
+            <th className={thClass}>{t("admin.logs.changedBy")}</th>
           </tr>
         </thead>
         <tbody>
           {query.isLoading && (
             <tr>
               <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground">
-                불러오는 중...
+                {t("common.loading")}
               </td>
             </tr>
           )}
           {query.isError && (
             <tr>
               <td colSpan={6} className="px-4 py-10 text-center text-sm text-destructive">
-                변경 이력을 불러오지 못했어요.
+                {t("admin.logs.loadError")}
               </td>
             </tr>
           )}
           {query.data?.length === 0 && (
             <tr>
               <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground">
-                아직 변경 이력이 없어요.
+                {t("admin.logs.empty")}
               </td>
             </tr>
           )}

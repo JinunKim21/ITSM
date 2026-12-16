@@ -5,6 +5,8 @@ import { BOARD_COLUMN_WIDTHS, boardColumns } from "./columns"
 import { boardTableFeatures } from "./tableFeatures"
 import { ChevronDownIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { t } from "@/shared/i18n"
+import { groupLabel } from "./labels"
 
 interface BoardTableProps {
   groups: TicketGroupDto[]
@@ -56,7 +58,7 @@ export function BoardTable({ groups, selectedIds, onSelectedIdsChange, onRowClic
     const map = new Map<number, { key: string; label: string; count: number }>()
     for (const group of groups) {
       if (group.items.length === 0) continue
-      map.set(group.items[0].id, { key: group.key, label: group.label, count: group.count })
+      map.set(group.items[0].id, { key: group.key, label: groupLabel(group.key, group.label), count: group.count })
     }
     return map
   }, [groups])
@@ -98,7 +100,7 @@ export function BoardTable({ groups, selectedIds, onSelectedIdsChange, onRowClic
           {flatItems.length === 0 && (
             <tr>
               <td colSpan={boardColumns.length} className="px-4 py-14 text-center text-sm text-muted-foreground">
-                조건에 맞는 티켓이 없어요.
+                {t("board.empty")}
               </td>
             </tr>
           )}
@@ -119,7 +121,7 @@ export function BoardTable({ groups, selectedIds, onSelectedIdsChange, onRowClic
                         />
                         {group.label}
                         <span className="font-mono text-[10.5px] font-medium text-muted-foreground">
-                          {group.count}건
+                          {t("board.groupCount", { count: group.count })}
                         </span>
                       </span>
                     </td>

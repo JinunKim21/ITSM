@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { t } from "@/shared/i18n"
 
 // 상세 모달의 상세 보기와 새 티켓 작성 화면이 함께 쓰는 레이아웃 조각.
 
@@ -11,7 +12,7 @@ export function ChangedMark({ show }: { show: boolean }) {
   if (!show) return null
   return (
     <span className="ml-1.5 rounded bg-primary/15 px-1.5 py-px text-[10px] font-semibold tracking-normal text-primary normal-case">
-      변경됨
+      {t("common.changed")}
     </span>
   )
 }

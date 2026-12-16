@@ -14,6 +14,7 @@ import { PRIORITY_META, TYPE_META } from "@/shared/lib/enumMeta"
 import { AssigneePicker, type AssigneePickerItem } from "@/features/assignees/AssigneePicker"
 import { ObserverPicker, type ObserverPickerItem } from "@/features/observers/ObserverPicker"
 import type { TicketPriority, TicketType } from "@/shared/api/types"
+import { t } from "@/shared/i18n"
 
 const TYPE_OPTIONS: TicketType[] = ["Hardware", "Account", "Software", "Network"]
 const PRIORITY_OPTIONS: TicketPriority[] = ["Normal", "Urgent"]
@@ -77,11 +78,11 @@ export function NewTicketForm() {
       },
       {
         onSuccess: (detail) => {
-          toast.success(`${detail.ticketNumber} 티켓이 생성됐어요.`)
+          toast.success(t("ticket.new.created", { number: detail.ticketNumber }))
           navigate(`/tickets/${detail.id}`, { replace: true })
         },
         onError: (err) => {
-          toast.error(err instanceof ApiError ? err.message : "티켓 생성에 실패했어요.")
+          toast.error(err instanceof ApiError ? err.message : t("ticket.new.createFailed"))
         },
       },
     )
@@ -92,48 +93,48 @@ export function NewTicketForm() {
       {/* 헤더 */}
       <div className="shrink-0 border-b border-border px-7 pt-5 pb-4 pr-14">
         <div className="flex items-center gap-2">
-          <span className="font-mono text-[11px] text-muted-foreground">새 티켓</span>
+          <span className="font-mono text-[11px] text-muted-foreground">{t("ticket.new.badge")}</span>
         </div>
-        <DialogTitle className="sr-only">새 티켓 만들기</DialogTitle>
+        <DialogTitle className="sr-only">{t("ticket.new.title")}</DialogTitle>
         <Input
-          aria-label="제목"
+          aria-label={t("ticket.new.titleLabel")}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="제목을 입력하세요 — 예: 노트북 화면이 안 켜져요"
+          placeholder={t("ticket.new.titlePlaceholder")}
           className="mt-2 h-auto border-none px-0 font-display text-xl font-bold shadow-none focus-visible:ring-0 md:text-xl"
           autoFocus
         />
         <DialogDescription className="mt-1 text-xs text-foreground/70">
-          내용과 담당자를 지정하고 만들면 바로 접수됩니다.
+          {t("ticket.new.hint")}
         </DialogDescription>
       </div>
 
       <DetailColumns
         main={
           <>
-            <SectionLabel>요청 내용</SectionLabel>
+            <SectionLabel>{t("ticket.sections.request")}</SectionLabel>
             <Textarea
-              aria-label="요청 내용"
+              aria-label={t("ticket.sections.request")}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="증상, 발생 시점, 영향 범위 등을 적어주세요."
+              placeholder={t("ticket.new.descriptionPlaceholder")}
               className="min-h-48 rounded-lg bg-secondary px-4 py-3.5 text-[13.5px] leading-relaxed"
             />
 
             <div className="mt-6">
-              <SectionLabel>활동 내역</SectionLabel>
-              <p className="text-xs text-muted-foreground">티켓을 만들면 댓글과 상태 이력이 여기에 쌓여요.</p>
+              <SectionLabel>{t("ticket.sections.activity")}</SectionLabel>
+              <p className="text-xs text-muted-foreground">{t("ticket.new.activityHint")}</p>
             </div>
           </>
         }
         aside={
           <>
-            <SectionLabel>상세 정보</SectionLabel>
+            <SectionLabel>{t("ticket.sections.details")}</SectionLabel>
             <div className="divide-y divide-border rounded-lg border border-border bg-background px-3">
-              <FieldRow label="요청자" htmlFor="new-ticket-requester">
+              <FieldRow label={t("ticket.meta.requester")} htmlFor="new-ticket-requester">
                 <Select value={requesterId} onValueChange={setRequesterId}>
                   <SelectTrigger id="new-ticket-requester" size="sm" className="w-full">
-                    <SelectValue placeholder="선택" />
+                    <SelectValue placeholder={t("ticket.new.select")} />
                   </SelectTrigger>
                   <SelectContent>
                     {MOCK_USERS.map((u) => (
@@ -144,10 +145,10 @@ export function NewTicketForm() {
                   </SelectContent>
                 </Select>
               </FieldRow>
-              <FieldRow label="유형" htmlFor="new-ticket-type">
+              <FieldRow label={t("ticket.meta.type")} htmlFor="new-ticket-type">
                 <Select value={type} onValueChange={(v) => setType(v as TicketType)}>
                   <SelectTrigger id="new-ticket-type" size="sm" className="w-full">
-                    <SelectValue placeholder="선택" />
+                    <SelectValue placeholder={t("ticket.new.select")} />
                   </SelectTrigger>
                   <SelectContent>
                     {TYPE_OPTIONS.map((t) => (
@@ -158,10 +159,10 @@ export function NewTicketForm() {
                   </SelectContent>
                 </Select>
               </FieldRow>
-              <FieldRow label="우선순위" htmlFor="new-ticket-priority">
+              <FieldRow label={t("ticket.meta.priority")} htmlFor="new-ticket-priority">
                 <Select value={priority} onValueChange={(v) => setPriority(v as TicketPriority)}>
                   <SelectTrigger id="new-ticket-priority" size="sm" className="w-full">
-                    <SelectValue placeholder="선택" />
+                    <SelectValue placeholder={t("ticket.new.select")} />
                   </SelectTrigger>
                   <SelectContent>
                     {PRIORITY_OPTIONS.map((p) => (
@@ -176,7 +177,8 @@ export function NewTicketForm() {
 
             <div className="mt-6">
               <SectionLabel>
-                담당자 (다중 지정) <span className="font-normal normal-case">— 선택</span>
+                {t("ticket.new.assigneesLabel")}{" "}
+                <span className="font-normal normal-case">{t("ticket.new.optional")}</span>
               </SectionLabel>
               <AssigneePicker
                 assignees={assignees}
@@ -191,7 +193,7 @@ export function NewTicketForm() {
 
             <div className="mt-5">
               <SectionLabel>
-                참조자 <span className="font-normal normal-case">— 선택</span>
+                {t("ticket.new.observersLabel")} <span className="font-normal normal-case">{t("ticket.new.optional")}</span>
               </SectionLabel>
               <ObserverPicker
                 observers={observers}
@@ -210,10 +212,10 @@ export function NewTicketForm() {
       {/* 하단 버튼 */}
       <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-7 py-3">
         <Button type="button" variant="outline" onClick={() => navigate("/")}>
-          취소
+          {t("common.cancel")}
         </Button>
         <Button type="submit" disabled={!isValid || createTicket.isPending}>
-          {createTicket.isPending ? "생성 중..." : "티켓 생성"}
+          {createTicket.isPending ? t("ticket.new.creating") : t("ticket.new.create")}
         </Button>
       </div>
     </form>

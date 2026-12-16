@@ -11,6 +11,8 @@ import { SavedViewTabs } from "@/features/saved-views/SavedViewTabs"
 import { selectBoardQuery, setPage, setSelected } from "./boardSlice"
 import { buildMockTicketListResponse } from "./mockTickets"
 import { TicketDetailDialog } from "@/features/tickets/TicketDetailDialog"
+import { Trans } from "react-i18next"
+import { t } from "@/shared/i18n"
 
 // dev 전용 스위치: 백엔드(dotnet run) 없이 게시판 UI(필터/그룹/정렬/벌크액션)만 먼저 확인하고 싶을 때
 // ClientApp/.env.local에 VITE_USE_MOCK_TICKETS=true를 넣으면 mock 데이터로 렌더링된다.
@@ -44,13 +46,13 @@ export function BoardPage() {
 
       {isError && (
         <div className="rounded-[10px] border border-destructive/30 bg-destructive/10 px-4 py-10 text-center text-sm text-destructive">
-          티켓 목록을 불러오지 못했어요.(백엔드 확인)
+          {t("board.loadError")}
         </div>
       )}
 
       {isLoading && !isError && (
         <div className="rounded-[10px] border border-border bg-card px-4 py-14 text-center text-sm text-muted-foreground">
-          불러오는 중...
+          {t("common.loading")}
         </div>
       )}
 
@@ -66,7 +68,11 @@ export function BoardPage() {
 
           <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
             <span>
-              총 <span className="font-mono font-semibold text-foreground">{data.totalCount}</span>건
+              <Trans
+                i18nKey="board.total"
+                count={data.totalCount}
+                components={{ b: <span className="font-mono font-semibold text-foreground" /> }}
+              />
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -75,7 +81,7 @@ export function BoardPage() {
                 disabled={board.page <= 1}
                 onClick={() => dispatch(setPage(board.page - 1))}
               >
-                이전
+                {t("common.prev")}
               </Button>
               <span className="font-mono">
                 {board.page} / {totalPages}
@@ -86,7 +92,7 @@ export function BoardPage() {
                 disabled={board.page >= totalPages}
                 onClick={() => dispatch(setPage(board.page + 1))}
               >
-                다음
+                {t("common.next")}
               </Button>
             </div>
           </div>

@@ -3,19 +3,29 @@ import type { TicketTimelineEntryDto } from "@/features/tickets/types"
 import { PING_PONG_META, STATUS_META } from "@/shared/lib/enumMeta"
 import { formatDateTime } from "@/shared/lib/format"
 import { cn } from "@/lib/utils"
+import { t } from "@/shared/i18n"
 
 function statusChangeText(entry: TicketTimelineEntryDto): string {
   const parts: string[] = []
   if (entry.fromStatus && entry.toStatus && entry.fromStatus !== entry.toStatus) {
-    parts.push(`${STATUS_META[entry.fromStatus].label} → ${STATUS_META[entry.toStatus].label}(으)로 변경`)
+    parts.push(
+      t("comments.timeline.statusChanged", {
+        from: STATUS_META[entry.fromStatus].label,
+        to: STATUS_META[entry.toStatus].label,
+      }),
+    )
   } else if (entry.toStatus) {
-    parts.push(`${STATUS_META[entry.toStatus].label} 상태 유지`)
+    parts.push(t("comments.timeline.statusKept", { status: STATUS_META[entry.toStatus].label }))
   }
   if (entry.isSlaPauseEvent) {
-    parts.push(entry.pingPongReason ? `SLA 정지 — ${PING_PONG_META[entry.pingPongReason]}` : "SLA 재개")
+    parts.push(
+      entry.pingPongReason
+        ? t("comments.timeline.slaPaused", { reason: PING_PONG_META[entry.pingPongReason] })
+        : t("comments.timeline.slaResumed"),
+    )
   }
-  if (entry.reason) parts.push(`사유: ${entry.reason}`)
-  return parts.join(" · ") || "상태 변경"
+  if (entry.reason) parts.push(t("comments.timeline.reason", { reason: entry.reason }))
+  return parts.join(" · ") || t("comments.timeline.statusChange")
 }
 
 /** 처음에 보여줄 건수. 나머지는 "이전 활동 더 보기"로 이 단위만큼 펼친다. */
@@ -24,11 +34,11 @@ const PAGE_SIZE = 20
 type TimelineFilter = "all" | "Comment" | "Internal" | "StatusChange"
 
 /** "내부 대화"는 이 티켓의 담당자에게만 보인다(서버가 canViewInternalNotes로 알려줌). "댓글"은 공개·내부를 모두 포함. */
-const FILTERS: { value: TimelineFilter; label: string; internalOnly?: boolean }[] = [
-  { value: "all", label: "전체" },
-  { value: "Comment", label: "댓글" },
-  { value: "Internal", label: "내부 대화", internalOnly: true },
-  { value: "StatusChange", label: "상태 변경" },
+const FILTERS: { value: TimelineFilter; internalOnly?: boolean }[] = [
+  { value: "all" },
+  { value: "Comment" },
+  { value: "Internal", internalOnly: true },
+  { value: "StatusChange" },
 ]
 
 function matchesFilter(entry: TicketTimelineEntryDto, filter: TimelineFilter): boolean {
@@ -92,7 +102,7 @@ export function CommentTimeline({
               filter === f.value && "bg-card text-foreground",
             )}
           >
-            {f.label}
+            {t(`comments.timeline.filters.${f.value}`)}
             <span className="ml-1 font-mono text-[10.5px] font-normal">{counts[f.value]}</span>
           </button>
         ))}
@@ -100,7 +110,7 @@ export function CommentTimeline({
 
       {visible.length === 0 ? (
         <p className="mt-3 text-xs text-muted-foreground">
-          {filter === "all" ? "아직 활동 내역이 없어요." : "해당하는 활동 내역이 없어요."}
+          {filter === "all" ? t("comments.timeline.empty") : t("comments.timeline.emptyFiltered")}
         </p>
       ) : (
         <TimelineList entries={visible} />
@@ -112,7 +122,7 @@ export function CommentTimeline({
           onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
           className="w-full rounded-md border border-border py-1.5 text-[11.5px] text-muted-foreground hover:border-priority-normal hover:text-foreground"
         >
-          이전 활동 더 보기 (남은 {hiddenCount}건)
+          {t("comments.timeline.showMore", { count: hiddenCount })}
         </button>
       )}
     </div>
@@ -147,7 +157,7 @@ function TimelineList({ entries: sorted }: { entries: TicketTimelineEntryDto[] }
                         entry.isInternal ? "bg-status-pingpong/10 text-status-pingpong" : "bg-secondary text-muted-foreground",
                       )}
                     >
-                      {entry.isInternal ? "내부" : "공개"}
+                      {entry.isInternal ? t("comments.timeline.internal") : t("comments.timeline.public")}
                     </span>
                   )}
                 </span>

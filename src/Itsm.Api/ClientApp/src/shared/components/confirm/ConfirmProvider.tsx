@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ConfirmContext, type ConfirmApi, type ConfirmOptions, type PromptOptions } from "./useConfirm"
+import { t } from "@/shared/i18n"
 
 type Request =
   | { kind: "confirm"; options: ConfirmOptions; resolve: (ok: boolean) => void }
@@ -103,10 +104,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             )}
 
             <AlertDialogFooter>
-              <AlertDialogCancel type="button">{options?.cancelText ?? "취소"}</AlertDialogCancel>
+              <AlertDialogCancel type="button">{options?.cancelText ?? t("common.cancel")}</AlertDialogCancel>
               {/* AlertDialogAction은 누르면 무조건 닫혀서, 빈 입력 막기·Enter 제출을 위해 일반 submit 버튼을 쓴다 */}
               <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={!canConfirm}>
-                {options?.confirmText ?? "확인"}
+                {options?.confirmText ?? t("common.confirm")}
               </Button>
             </AlertDialogFooter>
           </form>

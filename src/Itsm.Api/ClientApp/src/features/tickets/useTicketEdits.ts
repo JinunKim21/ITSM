@@ -4,6 +4,7 @@ import type { ObserverPickerItem } from "@/features/observers/ObserverPicker"
 import { PING_PONG_META, STATUS_META } from "@/shared/lib/enumMeta"
 import type { PingPongReason, TicketStatus } from "@/shared/api/types"
 import type { TicketDetailDto, UpdateTicketRequest } from "./types"
+import { t } from "@/shared/i18n"
 
 // 상세 모달의 "저장 전 변경 사항". 상태·지연 사유·담당자·참조자는 고르는 즉시 서버에 보내지 않고 여기 모아 두었다가
 // "저장"을 눌렀을 때 PATCH /api/tickets/{id} 한 번으로 보낸다 — 잘못 누른 것까지 알림(메일)이 가지 않게,
@@ -58,27 +59,31 @@ export function useTicketEdits(ticket: TicketDetailDto | undefined) {
   const isDirty = statusChanged || pingPongChanged || assigneesChanged || observersChanged
 
   /** 저장할 수 없는 이유(예: 재오픈 사유 없음). 없으면 null. */
-  const blocker = statusChanged && status === "Reopened" && !statusReason.trim() ? "재오픈 사유를 입력해 주세요." : null
+  const blocker = statusChanged && status === "Reopened" && !statusReason.trim() ? t("ticket.edits.reopenReasonRequired") : null
 
   /** 저장 전에 보여줄 변경 요약. */
   const summary: string[] = []
   if (ticket) {
-    if (statusChanged) summary.push(`상태: ${STATUS_META[ticket.status].label} → ${STATUS_META[status].label}`)
+    if (statusChanged) summary.push(t("ticket.edits.status", { from: STATUS_META[ticket.status].label, to: STATUS_META[status].label }))
     if (pingPongChanged)
-      summary.push(`지연 사유: ${pingPongReason ? PING_PONG_META[pingPongReason] : "해제"}`)
+      summary.push(
+        t("ticket.edits.pingPong", {
+          reason: pingPongReason ? PING_PONG_META[pingPongReason] : t("ticket.edits.pingPongCleared"),
+        }),
+      )
     if (assigneesChanged) {
       const added = assignees.filter((a) => !serverAssignees.some((s) => s.userId === a.userId)).map((a) => a.name)
       const removed = serverAssignees.filter((s) => !assignees.some((a) => a.userId === s.userId)).map((s) => s.name)
       const parts = [...added.map((n) => `+${n}`), ...removed.map((n) => `−${n}`)]
       const primary = assignees.find((a) => a.isPrimary)
       if (primary && primary.userId !== serverAssignees.find((a) => a.isPrimary)?.userId && parts.length === 0)
-        parts.push(`대표 → ${primary.name}`)
-      summary.push(`담당자: ${parts.join(", ")}`)
+        parts.push(t("ticket.edits.primary", { name: primary.name }))
+      summary.push(t("ticket.edits.assignees", { changes: parts.join(", ") }))
     }
     if (observersChanged) {
       const added = observers.filter((o) => !serverObservers.some((s) => s.userId === o.userId)).map((o) => `+${o.name}`)
       const removed = serverObservers.filter((s) => !observers.some((o) => o.userId === s.userId)).map((s) => `−${s.name}`)
-      summary.push(`참조자: ${[...added, ...removed].join(", ")}`)
+      summary.push(t("ticket.edits.observers", { changes: [...added, ...removed].join(", ") }))
     }
   }
 

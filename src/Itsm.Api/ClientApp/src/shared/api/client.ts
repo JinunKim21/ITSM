@@ -5,6 +5,8 @@
 // TanStack Query 훅에서 이 함수들을 감싸 쓰기 때문에, 폴링 → SignalR 전환 시에도
 // 이 레이어(api/*.ts)는 그대로 두고 훅 내부 구현만 바꾸면 되도록 분리해뒀다.
 
+import { getLanguage, t } from "@/shared/i18n"
+
 export class ApiError extends Error {
   status: number
   body: unknown
@@ -74,6 +76,8 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   const res = await fetch(path, {
     ...rest,
     headers: {
+      // 서버가 오류 메시지 등을 화면 언어로 돌려주도록(다국어)
+      "Accept-Language": getLanguage(),
       ...(body !== undefined && !isForm ? { "Content-Type": "application/json" } : {}),
       ...headers,
     },
@@ -87,7 +91,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
 
   if (!res.ok) {
     const parsed = await parseBody(res)
-    throw new ApiError(res.status, extractMessage(parsed, `요청이 실패했습니다 (HTTP ${res.status})`), parsed)
+    throw new ApiError(res.status, extractMessage(parsed, t("common.requestFailed", { status: res.status })), parsed)
   }
 
   if (res.status === 204) {

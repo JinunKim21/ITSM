@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { MOCK_USERS } from "@/shared/api/mockUsers"
 import { avatarColor, initials } from "@/shared/lib/format"
 import { PlusIcon, StarIcon, XIcon } from "lucide-react"
+import { t } from "@/shared/i18n"
 
 export interface AssigneePickerItem {
   userId: number
@@ -52,14 +53,14 @@ export function AssigneePicker({
               <TooltipTrigger asChild>
                 <StarIcon className="size-3 fill-priority-normal text-priority-normal" />
               </TooltipTrigger>
-              <TooltipContent>대표 담당자</TooltipContent>
+              <TooltipContent>{t("assignees.primary")}</TooltipContent>
             </Tooltip>
           )}
           <button
             type="button"
             className="text-muted-foreground hover:text-destructive"
             onClick={() => onRemove(a.userId)}
-            aria-label={`${a.name} 담당자 해제`}
+            aria-label={t("assignees.remove", { name: a.name })}
           >
             <XIcon className="size-3" />
           </button>
@@ -71,14 +72,14 @@ export function AssigneePicker({
           <button
             type="button"
             className="flex size-6 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary"
-            aria-label="담당자 추가"
+            aria-label={t("assignees.add")}
           >
             <PlusIcon className="size-3.5" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           {candidates.length === 0 ? (
-            <div className="px-2 py-1.5 text-xs text-muted-foreground">추가할 후보가 없어요</div>
+            <div className="px-2 py-1.5 text-xs text-muted-foreground">{t("assignees.noCandidates")}</div>
           ) : (
             candidates.map((u) => (
               <DropdownMenuItem key={u.id} onSelect={() => onAdd(u.id)}>

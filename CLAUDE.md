@@ -198,6 +198,15 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
   - 메일 내용(`TicketCreatedContent`): 제목 `[ITSM] [긴급] 새 티켓 접수 · HD-1040 · 제목`, 맨 위 "○○님은 이 티켓의 담당자입니다", 표(번호·요청자(부서)·유형·우선순위·담당자·참조자·등록자(요청자와 다를 때)·접수 시각), 요청 내용(1500자까지), "티켓 열기" 버튼. 사용자 입력은 전부 HTML 인코딩, Outlook 호환을 위해 표·인라인 스타일만.
   - 같이 정리: 서버 표시명(`Shared/EnumLabels`, 게시판 그룹 머리글에도 쓰임)을 화면(`enumMeta.ts`)과 같은 문구로 맞췄다(확인중·종료·보통·계정·권한 — 전엔 분류중·종료됨·일반·계정). MailKit이 끌고 오는 `System.Security.Cryptography.Pkcs` 9.0.11에 알려진 취약점이 있어 10.0.16을 직접 참조로 고정했다.
   - 테스트 `tests/Itsm.Api.Tests/Notifications/TicketNotificationTests.cs`(가짜 대기열 — 실제 발송 없음).
+- **다국어(한국어·영어) — 1단계: 화면 문구** (2026-12-15): 해외 법인 직원도 요청자로 쓰므로 영어 화면을 추가했다.
+  - `ClientApp/src/shared/i18n`(i18next + react-i18next). 문구는 `locales/en.ts`(키 기준 — 영어는 단복수 `_one`/`_other`)와 `locales/ko.ts`(`LocaleShape<typeof en>` — 키가 빠지면 컴파일 에러, 한국어는 `_other`만). `t("board.empty")`는 키까지 타입 검사된다. 문구 안의 강조는 `<b>` 태그 + `<Trans components={{ b: ... }} />`.
+  - **쓰는 법: `import { t } from "@/shared/i18n"`만** — 훅(useTranslation) 없이. 언어가 바뀌면 `LanguageRoot`(main.tsx)가 앱 전체를 key로 다시 그리기 때문(입력 중 상태는 초기화, URL·쿼리 캐시·Redux는 유지). **단, 모듈 최상단 상수에 t() 결과를 담으면 언어가 바뀌어도 그대로다** — 렌더 중에 부르거나 `labelRecord`(getter, `shared/lib/enumMeta.ts`)로 둘 것. `STATUS_META[s].label`, `TYPE_META[t]` 등 기존 사용처는 getter라 그대로 동작한다.
+  - **언어 결정**: 서버 `User.Locale`(마이그레이션 `AddUserLocale`, `PUT /api/me/locale`) → 이 PC localStorage(`itsm.language`) → 브라우저 언어(ko면 한국어, 그 외 영어). 처음 접속하면 정해진 언어를 서버에 저장(알림 메일 언어용, `useSyncMyLanguage`). 헤더 이름 메뉴에서 바꾸면 서버에도 저장돼 다른 PC에서도 같은 언어. `<html lang>`도 같이 바뀌어 날짜·숫자 형식(`format.ts`)이 따라간다.
+  - 번역하지 않는 것: 사람이 입력한 내용(티켓 제목·댓글), 사람 이름·부서, mock 데이터.
+  - 모든 API 요청에 `Accept-Language: ko|en`을 붙인다(`client.ts`) — 2단계에서 서버가 사용.
+  - 게시판 그룹 머리글은 서버 key(상태·우선순위·유형 값, `unassigned`, `all`)를 화면에서 번역한다(`board/labels.ts` `groupLabel`). 담당자 그룹은 서버의 이름 그대로.
+  - **남은 단계**: (2) 서버가 만드는 문구 — 오류 메시지(`{ message }`, 약 130곳), 관리자 일반 설정의 이름·설명·단위(`AppSettingDefinitions`). `Accept-Language`로 요청 언어를 정해 서버에서 번역할 것. 그때까지 영어 화면에서도 서버 오류 토스트는 한국어. (3) 알림 메일 문구를 받는 사람의 `User.Locale`로.
+
 - **사용자 시간대 — 알림 메일 시각** (2026-12-15): 해외 법인 직원(같은 Entra 테넌트, @vatechamerica.com 등)도 쓰므로 메일 시각을 받는 사람 시간대로 쓴다.
   - `User.TimeZone`(IANA, nullable, 마이그레이션 `AddUserTimeZone`). **브라우저가 자동 저장**: `App.tsx`의 `useSyncMyTimeZone()`이 화면을 열 때 `Intl...resolvedOptions().timeZone`이 `/api/me`의 값과 다르면 `PUT /api/me/timezone`(출장 등으로 PC 시간대가 바뀌면 다음 접속 때 따라감). 사용자가 고르는 설정 화면은 없다.
   - 한 번도 접속하지 않은 사람(대리 접수된 요청자 등)·알 수 없는 값은 `Notifications:TimeZone`(기본 Asia/Seoul). 나중에 정확도가 필요하면 Graph `mailboxSettings.timeZone`(Outlook 설정 시간대, `MailboxSettings.Read` 권한)으로 채울 수 있다.
@@ -269,6 +278,7 @@ GET    /api/tickets/export/powerbi           ← 스텁, 501 반환 (TODO)
 
 GET    /api/me                   현재 로그인 사용자 (개발 환경은 DevAuth:UserEmail 사용자)
 PUT    /api/me/timezone          { timeZone } 브라우저 시간대 저장 (IANA, 모르는 값은 400)
+PUT    /api/me/locale            { locale } 화면·알림 언어 저장 ("ko"|"en", 그 외 400)
 GET    /api/auth/login?returnUrl=  Entra 로그인 시작 (익명 허용, 로그인 후 returnUrl로)
 POST   /api/auth/logout            쿠키 + Entra 로그아웃 (익명 허용)
 # 인증 방식이 설정돼 있으면 위 두 개를 뺀 모든 API·화면이 로그인 필수 (미로그인 API는 401)
@@ -296,7 +306,7 @@ GET    /api/admin/change-logs?take=200       최신순
 
 ## 앞으로 필요한 것 (메모, 미구현)
 
-- **해외 사용자 — 영어 화면(다국어)**: 해외 법인 직원(같은 Entra 테넌트)도 요청자로 쓴다. 화면 문구가 전부 한국어라 영어가 필요하다. 날짜·숫자 형식은 이미 `<html lang>`을 따르게 준비돼 있음(위 "시각은 UTC로 저장"). 알림 메일 언어도 받는 사람 기준으로. (메일 시각의 시간대는 2026-12-15 처리 — "사용자 시간대")
+- **해외 사용자 — 다국어 2·3단계**: 화면 문구(1단계)는 2026-12-15 완료. 남은 것: 서버 오류 메시지·관리자 설정 문구(2단계), 알림 메일 언어(3단계) — 위 "다국어(한국어·영어)" 참고.
 
 - **SLA 정책 소급 적용 여부 재검토**: 지금은 정책을 바꾸면 진행 중·해결됨 티켓에도 바로 적용된다(`AutoCloseBackgroundService`와 `IsOverdue` 계산이 매번 정책 테이블을 새로 읽음 — 관리자 페이지 안내 문구에도 그렇게 적혀 있음). 해결 시점 규칙을 고정하려면 `Resolved` 전이 시점에 자동종료 예정 시각을 티켓에 저장하는 방식으로 바꿔야 한다.
 - **`FirstResponseHours`는 값만 관리**: 관리자 페이지에서 편집할 수 있지만 아직 어떤 화면/판정에도 쓰이지 않는다(최초 응답 시각 개념이 없음).

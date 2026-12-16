@@ -419,3 +419,13 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - 메일 "접수 시각" = 받는 사람 시간대 + `(GMT±h)` 오프셋(`Shared/TimeZones`). 모르면 `Notifications:TimeZone`(한국).
 - 검증: 테스트 54/54(시간대 5건 추가 — 뉴욕/기본/잘못된 값, 오프셋 표기, 서머타임). 개발 모드 5099에서 `PUT /api/me/timezone` 유효 204·무효 400, `/api/me` 반영 확인(개발 DB에 마이그레이션 적용됨, 김진운 = Asia/Seoul).
 - 마이그레이션은 실행 중인 API가 bin/Debug를 잠가서 `dotnet ef ... --configuration EfTool`로 생성(bin/EfTool, gitignore).
+
+## 2026-12-15 — 다국어 1단계: 화면 문구 한국어·영어 (완료)
+
+- i18next + react-i18next. `shared/i18n`(locales/en.ts 키 기준, ko.ts는 같은 키 강제), 282개 키. 66개 파일의 화면 문구를 `t()`로 교체(사람 입력·이름·mock 데이터는 그대로).
+- 언어 결정: 서버 `User.Locale`(마이그레이션 `AddUserLocale`, `PUT /api/me/locale`) → localStorage → 브라우저 언어. 헤더 이름 메뉴에 언어 선택. 언어 변경 시 `LanguageRoot`가 앱을 다시 그림, `<html lang>` 동기화.
+- enum 라벨·게시판 옵션 라벨은 getter(`labelRecord`)로 — 기존 사용처 그대로. 게시판 그룹 머리글은 서버 key로 화면에서 번역.
+- 모든 API 요청에 `Accept-Language` (2단계 서버 번역 준비).
+- 검증: `tsc -b` 통과(잘못된 키는 컴파일 에러 확인), oxlint 경고 없음(components/ui 기존 경고 제외), vite 프로덕션 빌드 통과, 영어·한국어 문구 출력·단복수 확인(키 수 282=282), 백엔드 테스트 54/54. **브라우저로 직접 화면을 열어 본 확인은 아직 안 함.**
+- 남은 단계: 서버 오류 메시지·관리자 설정 문구(2), 알림 메일 언어(3).
+- 참고: npm audit에 기존 취약점 22건(대부분 shadcn CLI·vite 개발 서버 등 개발 도구, 실행 시 포함되는 것은 react-router) — 이번 작업과 별개로 정리 필요.

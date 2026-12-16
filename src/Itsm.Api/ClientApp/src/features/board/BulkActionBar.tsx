@@ -27,6 +27,8 @@ import { MOCK_USERS } from "@/shared/api/mockUsers"
 import { STATUS_META } from "@/shared/lib/enumMeta"
 import type { TicketStatus } from "@/shared/api/types"
 import { clearSelection } from "./boardSlice"
+import { Trans } from "react-i18next"
+import { t } from "@/shared/i18n"
 
 const ALL_STATUSES: TicketStatus[] = ["Received", "Triage", "InProgress", "Resolved", "Reopened", "Closed"]
 
@@ -60,9 +62,9 @@ export function BulkActionBar() {
     const ok = results.filter((r) => r.status === "fulfilled").length
     const fail = results.length - ok
     if (fail === 0) {
-      toast.success(`${label} — ${ok}건 처리했어요.`)
+      toast.success(t("board.bulk.doneAll", { label, count: ok }))
     } else {
-      toast.warning(`${label} — ${ok}건 성공, ${fail}건 실패(상태 전이 규칙 등으로 거부됐을 수 있어요).`)
+      toast.warning(t("board.bulk.partial", { label, ok, fail }))
     }
   }
 
@@ -79,11 +81,11 @@ export function BulkActionBar() {
             updateTicketStatus(id, { status, reason: reason.trim() || undefined, updatePingPongReason: false }),
           ),
         )
-        await refreshAndReport(`상태를 "${STATUS_META[status].label}"(으)로 일괄 변경`, results)
+        await refreshAndReport(t("board.bulk.statusAction", { status: STATUS_META[status].label }), results)
       } else {
         const { userId } = pending
         const results = await Promise.allSettled(selectedIds.map((id) => addAssignee(id, { userId, isPrimary: false })))
-        await refreshAndReport(`"${userName(userId)}" 담당자 일괄 지정`, results)
+        await refreshAndReport(t("board.bulk.assigneeAction", { name: userName(userId) }), results)
       }
     } finally {
       setRunning(false)
@@ -94,29 +96,33 @@ export function BulkActionBar() {
   const handleExport = async () => {
     try {
       await exportTickets("xlsx")
-      toast.success("내보내기를 시작했어요.")
+      toast.success(t("board.bulk.exportStarted"))
     } catch (err) {
-      toast.info(err instanceof ApiError ? err.message : "내보내기에 실패했어요.")
+      toast.info(err instanceof ApiError ? err.message : t("board.bulk.exportFailed"))
     }
   }
 
   const title =
     pending?.kind === "status"
-      ? `상태를 "${STATUS_META[pending.status].label}"(으)로 바꿀까요?`
+      ? t("board.bulk.confirmStatus", { status: STATUS_META[pending.status].label })
       : pending?.kind === "assignee"
-        ? `"${userName(pending.userId)}"님을 담당자로 지정할까요?`
+        ? t("board.bulk.confirmAssignee", { name: userName(pending.userId) })
         : ""
 
   return (
     <div className="mb-3 flex flex-wrap items-center gap-3.5 rounded-[10px] border border-primary bg-primary/10 px-4 py-2.5 text-sm">
       <span>
-        <span className="font-mono font-bold text-primary">{selectedIds.length}</span>건 선택됨
+        <Trans
+          i18nKey="board.bulk.selected"
+          values={{ count: selectedIds.length }}
+          components={{ b: <span className="font-mono font-bold text-primary" /> }}
+        />
       </span>
       <div className="ml-auto flex flex-wrap gap-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm">
-              담당자 일괄 지정
+              {t("board.bulk.assign")}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent>
@@ -131,7 +137,7 @@ export function BulkActionBar() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm">
-              상태 일괄 변경
+              {t("board.bulk.changeStatus")}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent>
@@ -144,10 +150,10 @@ export function BulkActionBar() {
         </DropdownMenu>
 
         <Button variant="outline" size="sm" onClick={() => void handleExport()}>
-          내보내기
+          {t("board.bulk.export")}
         </Button>
         <Button variant="ghost" size="sm" onClick={() => dispatch(clearSelection())}>
-          선택 해제
+          {t("board.bulk.clearSelection")}
         </Button>
       </div>
 
@@ -156,26 +162,30 @@ export function BulkActionBar() {
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>
-              선택한 <b className="text-foreground">{selectedIds.length}건</b>에 한꺼번에 적용돼요.
-              {pending?.kind === "status" && " 전이 규칙에 맞지 않는 티켓은 건너뛰어요."}
-              {pending?.kind === "assignee" && " 이미 담당자인 티켓은 그대로예요(대표 담당자는 바뀌지 않음)."}
+              <Trans
+                i18nKey="board.bulk.appliesTo"
+                count={selectedIds.length}
+                components={{ b: <b className="text-foreground" /> }}
+              />
+              {pending?.kind === "status" && t("board.bulk.statusNote")}
+              {pending?.kind === "assignee" && t("board.bulk.assigneeNote")}
             </DialogDescription>
           </DialogHeader>
           {needsReason && (
             <Textarea
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="재오픈 사유 (필수) — 예: 동일 증상 재발 확인됨"
+              placeholder={t("board.bulk.reopenReasonPlaceholder")}
               rows={3}
               autoFocus
             />
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setPending(null)} disabled={running}>
-              취소
+              {t("common.cancel")}
             </Button>
             <Button onClick={() => void run()} disabled={running || (needsReason && !reason.trim())}>
-              {running ? "처리 중..." : `${selectedIds.length}건 적용`}
+              {running ? t("common.processing") : t("board.bulk.apply", { count: selectedIds.length })}
             </Button>
           </DialogFooter>
         </DialogContent>

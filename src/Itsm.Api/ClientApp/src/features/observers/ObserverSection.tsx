@@ -1,6 +1,7 @@
 import { ChangedMark } from "@/features/tickets/detailLayout"
 import { MOCK_USERS } from "@/shared/api/mockUsers"
 import { ObserverPicker, type ObserverPickerItem } from "./ObserverPicker"
+import { t } from "@/shared/i18n"
 
 /**
  * 상세 모달의 참조자 섹션. 고르는 즉시 서버에 보내지 않고 "저장 전 변경"(useTicketEdits)에 담는다.
@@ -22,7 +23,7 @@ export function ObserverSection({
   return (
     <div>
       <div className="mb-2 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
-        참조자
+        {t("observers.label")}
         <ChangedMark show={changed} />
       </div>
       <ObserverPicker

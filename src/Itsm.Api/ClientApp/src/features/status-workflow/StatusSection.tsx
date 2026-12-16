@@ -9,6 +9,8 @@ import { formatPausedDuration } from "@/shared/lib/format"
 import type { PingPongReason, TicketStatus } from "@/shared/api/types"
 import type { TicketDetailDto } from "@/features/tickets/types"
 import { PauseIcon } from "lucide-react"
+import { t } from "@/shared/i18n"
+import { Trans } from "react-i18next"
 
 const ALL_PING_PONG: PingPongReason[] = ["UserReply", "VendorCheck", "ConditionChange", "Question"]
 
@@ -28,7 +30,7 @@ export function StatusSection({ ticket, edits }: { ticket: TicketDetailDto; edit
   return (
     <div>
       <div className="mb-2 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
-        상태
+        {t("status.label")}
         <ChangedMark show={edits.changed.status || edits.changed.pingPong} />
       </div>
       {/* 상세 모달의 좁은 사이드바(340px)에 맞춰 세로로 쌓는다 */}
@@ -50,7 +52,7 @@ export function StatusSection({ ticket, edits }: { ticket: TicketDetailDto; edit
           <Textarea
             value={edits.statusReason}
             onChange={(e) => edits.setStatusReason(e.target.value)}
-            placeholder="재오픈 사유 (필수) — 예: 동일 증상 재발 확인됨"
+            placeholder={t("status.reopenReasonPlaceholder")}
             rows={2}
             className="text-xs"
           />
@@ -65,7 +67,7 @@ export function StatusSection({ ticket, edits }: { ticket: TicketDetailDto; edit
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="none">지연 사유 없음 (정상 처리중)</SelectItem>
+            <SelectItem value="none">{t("status.noPingPong")}</SelectItem>
             {ALL_PING_PONG.map((p) => (
               <SelectItem key={p} value={p}>
                 {PING_PONG_META[p]}
@@ -79,21 +81,24 @@ export function StatusSection({ ticket, edits }: { ticket: TicketDetailDto; edit
         <div className="mt-2.5 rounded-lg border border-status-pingpong/30 bg-status-pingpong/10 px-3.5 py-3 text-xs text-foreground/80">
           <b className="inline-flex items-center gap-1 text-status-pingpong">
             <PauseIcon className="size-3" />
-            SLA 타이머 일시정지 중
-          </b>{" "}
-          — 지연 사유가 해소되면 자동으로 재개돼요. 현재까지{" "}
-          <b className="text-status-pingpong">{formatPausedDuration(ticket.pausedDurationMinutes)}</b> 정지 누적.
+            {t("status.slaPausedTitle")}
+          </b>
+          <Trans
+            i18nKey="status.slaPausedText"
+            values={{ duration: formatPausedDuration(ticket.pausedDurationMinutes) }}
+            components={{ b: <b className="text-status-pingpong" /> }}
+          />
         </div>
       )}
 
       {ticket.status === "Resolved" && (
         <div className="mt-2.5 rounded-lg border border-status-resolved/30 bg-status-resolved/10 px-3.5 py-3.5">
           <div className="mb-1.5 text-[12.5px] font-bold text-status-resolved">
-            ✓ 해결됨{daysSinceResolved !== null && ` · 해결 후 ${daysSinceResolved}일 경과`}
+            {t("status.resolvedTitle")}
+            {daysSinceResolved !== null && t("status.resolvedDays", { count: daysSinceResolved })}
           </div>
           <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
-            요청자 확인이 없으면 SLA 정책의 기한이 지난 뒤 자동으로 종료돼요. 문제가 재발하면 재오픈하세요. 고른 뒤
-            아래 <b className="text-foreground">저장</b>을 눌러야 반영돼요.
+            <Trans i18nKey="status.resolvedHelp" components={{ b: <b className="text-foreground" /> }} />
           </p>
           <div className="flex gap-2">
             <Button
@@ -102,7 +107,7 @@ export function StatusSection({ ticket, edits }: { ticket: TicketDetailDto; edit
               className="flex-1"
               onClick={() => edits.setStatus("Reopened")}
             >
-              재오픈
+              {t("status.reopen")}
             </Button>
             <Button
               variant={edits.status === "Closed" ? "default" : "outline"}
@@ -110,7 +115,7 @@ export function StatusSection({ ticket, edits }: { ticket: TicketDetailDto; edit
               className="flex-1"
               onClick={() => edits.setStatus("Closed")}
             >
-              지금 종료
+              {t("status.closeNow")}
             </Button>
           </div>
         </div>

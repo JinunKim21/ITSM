@@ -24,6 +24,8 @@ import { CommentTimeline } from "@/features/comments/CommentTimeline"
 import { CommentComposer } from "@/features/comments/CommentComposer"
 import { AttachmentSection } from "@/features/attachments/AttachmentSection"
 import { LinkIcon } from "lucide-react"
+import { Trans } from "react-i18next"
+import { t } from "@/shared/i18n"
 
 /**
  * 티켓 상세 모달. (이전에는 오른쪽 Sheet 드로어였음 — 본문/타임라인을 넓게 보기 위해 모달로 교체.)
@@ -59,10 +61,10 @@ export function TicketDetailDialog() {
   const confirmDiscard = async () =>
     !edits.isDirty ||
     (await confirm({
-      title: "저장하지 않은 변경 사항이 있어요",
-      description: `${edits.summary.join("\n")}\n\n변경 사항을 버리고 이동할까요?`,
-      confirmText: "버리고 이동",
-      cancelText: "계속 편집",
+      title: t("ticket.unsaved.title"),
+      description: t("ticket.unsaved.leaveDescription", { summary: edits.summary.join("\n") }),
+      confirmText: t("ticket.unsaved.leave"),
+      cancelText: t("ticket.unsaved.stay"),
       destructive: true,
     }))
 
@@ -80,17 +82,17 @@ export function TicketDetailDialog() {
       {
         onSuccess: () => {
           edits.reset()
-          toast.success("저장했어요.")
+          toast.success(t("ticket.saved"))
         },
         onError: (err) => {
           if (isVersionConflict(err)) {
             // 다른 사람이 바꾼 내용 위에 내 담당자·참조자 목록을 덮어쓰지 않도록, 편집을 버리고 최신 내용을 다시 보여준다.
             edits.reset()
-            toast.warning("다른 사용자가 먼저 이 티켓을 수정했어요. 최신 내용을 불러왔으니 확인 후 다시 변경해 주세요.")
+            toast.warning(t("ticket.versionConflict"))
             void queryClient.invalidateQueries({ queryKey: ticketKeys.all })
             return
           }
-          toast.error(err instanceof ApiError ? err.message : "저장하지 못했어요.")
+          toast.error(err instanceof ApiError ? err.message : t("ticket.saveFailed"))
         },
       },
     )
@@ -104,13 +106,13 @@ export function TicketDetailDialog() {
         {!isNew && !ticket && (
           <>
             {/* Radix Dialog는 접근성상 Title이 항상 있어야 한다 */}
-            <DialogTitle className="sr-only">티켓 상세</DialogTitle>
-            <DialogDescription className="sr-only">티켓 상세 정보</DialogDescription>
+            <DialogTitle className="sr-only">{t("ticket.title")}</DialogTitle>
+            <DialogDescription className="sr-only">{t("ticket.description")}</DialogDescription>
             <div className="p-6 text-sm">
               {ticketQuery.isError ? (
-                <span className="text-destructive">티켓 정보를 불러오지 못했어요.</span>
+                <span className="text-destructive">{t("ticket.loadError")}</span>
               ) : (
-                <span className="text-muted-foreground">불러오는 중...</span>
+                <span className="text-muted-foreground">{t("common.loading")}</span>
               )}
             </div>
           </>
@@ -129,7 +131,7 @@ export function TicketDetailDialog() {
               <DialogTitle className="mt-2 font-display text-xl leading-snug font-bold">{ticket.title}</DialogTitle>
               <DialogDescription className="mt-1 text-xs text-foreground/70">
                 {ticket.requesterName} · {TYPE_META[ticket.type]} · {PRIORITY_META[ticket.priority].label} ·{" "}
-                {formatDateTime(ticket.createdAt)} 접수
+                {t("ticket.receivedAt", { time: formatDateTime(ticket.createdAt) })}
               </DialogDescription>
             </div>
 
@@ -137,21 +139,27 @@ export function TicketDetailDialog() {
             <DetailColumns
               main={
                 <>
-                <SectionLabel>요청 내용</SectionLabel>
+                <SectionLabel>{t("ticket.sections.request")}</SectionLabel>
                 <div className="rounded-lg border border-border bg-secondary px-4 py-3.5 text-[13.5px] leading-relaxed whitespace-pre-wrap text-foreground/85">
                   {ticket.description}
                 </div>
 
                 {ticket.duplicateOfTicketId && (
                   <div className="mt-6">
-                    <SectionLabel>연관 티켓</SectionLabel>
+                    <SectionLabel>{t("ticket.sections.related")}</SectionLabel>
                     <button
                       type="button"
                       onClick={() => goTo(`/tickets/${ticket.duplicateOfTicketId}`)}
                       className="flex items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-2.5 text-xs text-foreground/80 hover:border-priority-normal"
                     >
                       <LinkIcon className="size-3.5 text-priority-normal" />
-                      <b>#{ticket.duplicateOfTicketId}</b> 티켓과 연관됨 — 클릭해서 열기
+                      <span>
+                        <Trans
+                          i18nKey="ticket.relatedLink"
+                          values={{ id: ticket.duplicateOfTicketId }}
+                          components={{ b: <b /> }}
+                        />
+                      </span>
                     </button>
                   </div>
                 )}
@@ -161,7 +169,7 @@ export function TicketDetailDialog() {
                 </div>
 
                 <div className="mt-6">
-                  <SectionLabel>활동 내역</SectionLabel>
+                  <SectionLabel>{t("ticket.sections.activity")}</SectionLabel>
                   <CommentComposer
                     key={ticket.id}
                     ticketId={ticket.id}
@@ -202,22 +210,22 @@ export function TicketDetailDialog() {
                 </div>
 
                 <div className="mt-6">
-                  <SectionLabel>상세 정보</SectionLabel>
+                  <SectionLabel>{t("ticket.sections.details")}</SectionLabel>
                   <div className="divide-y divide-border rounded-lg border border-border bg-background px-3">
-                    <MetaRow label="요청자">{ticket.requesterName}</MetaRow>
+                    <MetaRow label={t("ticket.meta.requester")}>{ticket.requesterName}</MetaRow>
                     {/* 등록자(Creator) = 최초 접수 상태 이벤트의 행위자. 요청자와 다를 수 있다(대리 접수). */}
-                    <MetaRow label="등록자">
+                    <MetaRow label={t("ticket.meta.creator")}>
                       {ticket.timeline.find((e) => e.kind === "StatusChange" && e.fromStatus == null)?.changedByName ?? "—"}
                     </MetaRow>
-                    <MetaRow label="유형">{TYPE_META[ticket.type]}</MetaRow>
-                    <MetaRow label="우선순위">
+                    <MetaRow label={t("ticket.meta.type")}>{TYPE_META[ticket.type]}</MetaRow>
+                    <MetaRow label={t("ticket.meta.priority")}>
                       <PriorityDot priority={ticket.priority} />
                     </MetaRow>
-                    <MetaRow label="접수">{formatDateTime(ticket.createdAt)}</MetaRow>
-                    <MetaRow label="최근 변경">{formatDateTime(ticket.updatedAt)}</MetaRow>
-                    {ticket.resolvedAt && <MetaRow label="해결">{formatDateTime(ticket.resolvedAt)}</MetaRow>}
-                    {ticket.closedAt && <MetaRow label="종료">{formatDateTime(ticket.closedAt)}</MetaRow>}
-                    <MetaRow label="SLA 정지 누적">
+                    <MetaRow label={t("ticket.meta.received")}>{formatDateTime(ticket.createdAt)}</MetaRow>
+                    <MetaRow label={t("ticket.meta.updated")}>{formatDateTime(ticket.updatedAt)}</MetaRow>
+                    {ticket.resolvedAt && <MetaRow label={t("ticket.meta.resolved")}>{formatDateTime(ticket.resolvedAt)}</MetaRow>}
+                    {ticket.closedAt && <MetaRow label={t("ticket.meta.closed")}>{formatDateTime(ticket.closedAt)}</MetaRow>}
+                    <MetaRow label={t("ticket.meta.slaPaused")}>
                       {ticket.pausedDurationMinutes > 0 ? formatPausedDuration(ticket.pausedDurationMinutes) : "—"}
                     </MetaRow>
                   </div>
@@ -230,17 +238,17 @@ export function TicketDetailDialog() {
             {edits.isDirty && (
               <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-primary/40 bg-primary/10 px-7 py-3">
                 <div className="min-w-0 flex-1 text-xs">
-                  <div className="font-semibold text-foreground">저장하지 않은 변경 사항</div>
+                  <div className="font-semibold text-foreground">{t("ticket.unsaved.bar")}</div>
                   <div className="mt-0.5 truncate text-muted-foreground" title={edits.summary.join(" · ")}>
                     {edits.summary.join(" · ")}
                   </div>
                   {edits.blocker && <div className="mt-0.5 text-destructive">{edits.blocker}</div>}
                 </div>
                 <Button variant="outline" size="sm" onClick={edits.reset} disabled={save.isPending}>
-                  취소
+                  {t("common.cancel")}
                 </Button>
                 <Button size="sm" onClick={handleSave} disabled={!!edits.blocker || save.isPending}>
-                  {save.isPending ? "저장 중..." : "저장"}
+                  {save.isPending ? t("ticket.saving") : t("common.save")}
                 </Button>
               </div>
             )}

@@ -7,23 +7,19 @@ import { SlaPolicyPanel } from "./SlaPolicyPanel"
 import { AppSettingsPanel } from "./AppSettingsPanel"
 import { AdminUsersPanel } from "./AdminUsersPanel"
 import { ChangeLogPanel } from "./ChangeLogPanel"
+import { t } from "@/shared/i18n"
 
 // 관리자 페이지(/admin). 탭은 ?tab=으로 URL에 남겨 새로고침·링크 공유 시 유지한다.
 // 화면에서 관리자 여부로 막는 것은 안내용이고, 실제 권한 확인은 서버([AdminOnly] → 403)가 한다.
 
-const TABS = [
-  { id: "sla", label: "SLA 정책" },
-  { id: "settings", label: "일반 설정" },
-  { id: "admins", label: "관리자" },
-  { id: "logs", label: "변경 이력" },
-] as const
+const TABS = ["sla", "settings", "admins", "logs"] as const
 
-type TabId = (typeof TABS)[number]["id"]
+type TabId = (typeof TABS)[number]
 
 export function AdminPage() {
   const meQuery = useMeQuery()
   const [params, setParams] = useSearchParams()
-  const tab: TabId = TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as TabId) : "sla"
+  const tab: TabId = TABS.some((id) => id === params.get("tab")) ? (params.get("tab") as TabId) : "sla"
 
   return (
     <div className="mx-auto max-w-[1360px] px-7 pt-5 pb-20">
@@ -31,17 +27,17 @@ export function AdminPage() {
         <Button variant="ghost" size="sm" asChild>
           <Link to="/">
             <ArrowLeftIcon className="size-4" />
-            게시판
+            {t("admin.back")}
           </Link>
         </Button>
-        <h1 className="font-display text-lg font-bold tracking-tight text-foreground">관리자 설정</h1>
+        <h1 className="font-display text-lg font-bold tracking-tight text-foreground">{t("admin.title")}</h1>
       </div>
 
-      {meQuery.isLoading && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
+      {meQuery.isLoading && <p className="text-sm text-muted-foreground">{t("common.loading")}</p>}
 
       {meQuery.data && !meQuery.data.isAdmin && (
         <div className="rounded-[10px] border border-border bg-card px-4 py-14 text-center text-sm text-muted-foreground">
-          관리자만 볼 수 있는 페이지입니다. 권한이 필요하면 기존 관리자에게 요청하세요.
+          {t("admin.adminOnly")}
         </div>
       )}
 
@@ -52,13 +48,13 @@ export function AdminPage() {
             variant="line"
             className="mb-5 h-auto! w-full justify-start gap-0 rounded-none border-b border-border p-0"
           >
-            {TABS.map((t) => (
+            {TABS.map((id) => (
               <TabsTrigger
-                key={t.id}
-                value={t.id}
+                key={id}
+                value={id}
                 className="-mb-px h-auto flex-none rounded-none border-0 border-b-2 border-transparent px-4 py-2.5 text-[13px] font-semibold text-muted-foreground after:hidden hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-foreground"
               >
-                {t.label}
+                {t(`admin.tabs.${id}`)}
               </TabsTrigger>
             ))}
           </TabsList>

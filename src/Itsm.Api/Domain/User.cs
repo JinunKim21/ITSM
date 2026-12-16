@@ -22,4 +22,10 @@ public class User
     /// 서버가 시각을 문자열로 만드는 곳(알림 메일 등)에서 쓴다. 한 번도 접속하지 않았으면 null → Notifications:TimeZone 기본값.
     /// </summary>
     public string? TimeZone { get; set; }
+
+    /// <summary>
+    /// 화면·알림 언어("ko", "en"). 화면에서 언어를 고르면 저장되고, 처음 접속할 땐 브라우저 언어로 자동 저장된다(PUT /api/me/locale).
+    /// 알림 메일 언어에 쓴다. null이면 기본(한국어).
+    /// </summary>
+    public string? Locale { get; set; }
 }

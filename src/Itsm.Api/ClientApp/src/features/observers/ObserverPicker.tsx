@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { MOCK_USERS } from "@/shared/api/mockUsers"
 import { avatarColor, initials } from "@/shared/lib/format"
 import { PlusIcon, XIcon } from "lucide-react"
+import { t } from "@/shared/i18n"
 
 export interface ObserverPickerItem {
   userId: number
@@ -54,7 +55,7 @@ export function ObserverPicker({
             type="button"
             className="text-muted-foreground hover:text-destructive"
             onClick={() => onRemove(o.userId)}
-            aria-label={`${o.name} 참조 해제`}
+            aria-label={t("observers.remove", { name: o.name })}
           >
             <XIcon className="size-3" />
           </button>
@@ -66,14 +67,14 @@ export function ObserverPicker({
           <button
             type="button"
             className="flex size-6 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary"
-            aria-label="참조자 추가"
+            aria-label={t("observers.add")}
           >
             <PlusIcon className="size-3.5" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           {candidates.length === 0 ? (
-            <div className="px-2 py-1.5 text-xs text-muted-foreground">추가할 후보가 없어요</div>
+            <div className="px-2 py-1.5 text-xs text-muted-foreground">{t("observers.noCandidates")}</div>
           ) : (
             candidates.map((u) => (
               <DropdownMenuItem key={u.id} onSelect={() => onAdd(u.id)}>

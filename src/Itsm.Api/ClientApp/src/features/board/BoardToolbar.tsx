@@ -19,6 +19,7 @@ import type { GroupByOption, SortByOption } from "./types"
 import { ChevronDownIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
+import { t } from "@/shared/i18n"
 
 const TYPE_OPTIONS: TicketType[] = ["Hardware", "Account", "Software", "Network"]
 const PRIORITY_OPTIONS: TicketPriority[] = ["Urgent", "Normal"]
@@ -41,11 +42,12 @@ export function BoardToolbar() {
         <DropdownMenuTrigger asChild>
           <button type="button" className={cn(trigger, filterCount > 0 && triggerActive)}>
             <ChevronDownIcon className="size-3.5" />
-            필터{filterCount > 0 && ` (${filterCount})`}
+            {t("board.toolbar.filter")}
+            {filterCount > 0 && ` (${filterCount})`}
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent>
-          <DropdownMenuLabel>상태</DropdownMenuLabel>
+          <DropdownMenuLabel>{t("board.toolbar.status")}</DropdownMenuLabel>
           {STATUS_OPTIONS.map((opt) => (
             <DropdownMenuCheckboxItem
               key={opt}
@@ -59,13 +61,13 @@ export function BoardToolbar() {
             </DropdownMenuCheckboxItem>
           ))}
           <DropdownMenuSeparator />
-          <DropdownMenuLabel>유형</DropdownMenuLabel>
+          <DropdownMenuLabel>{t("board.toolbar.type")}</DropdownMenuLabel>
           {TYPE_OPTIONS.map((opt) => (
             <DropdownMenuCheckboxItem
               key={opt}
               checked={type.includes(opt)}
               onCheckedChange={(checked) =>
-                dispatch(setTypeFilter(checked ? [...type, opt] : type.filter((t) => t !== opt)))
+                dispatch(setTypeFilter(checked ? [...type, opt] : type.filter((x) => x !== opt)))
               }
               onSelect={(e) => e.preventDefault()}
             >
@@ -73,7 +75,7 @@ export function BoardToolbar() {
             </DropdownMenuCheckboxItem>
           ))}
           <DropdownMenuSeparator />
-          <DropdownMenuLabel>우선순위</DropdownMenuLabel>
+          <DropdownMenuLabel>{t("board.toolbar.priority")}</DropdownMenuLabel>
           {PRIORITY_OPTIONS.map((opt) => (
             <DropdownMenuCheckboxItem
               key={opt}
@@ -93,7 +95,7 @@ export function BoardToolbar() {
         <DropdownMenuTrigger asChild>
           <button type="button" className={cn(trigger, triggerActive)}>
             <ChevronDownIcon className="size-3.5" />
-            Group by: {GROUP_BY_LABELS[groupBy]}
+            {t("board.toolbar.groupBy", { value: GROUP_BY_LABELS[groupBy] })}
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent>
@@ -111,7 +113,7 @@ export function BoardToolbar() {
         <DropdownMenuTrigger asChild>
           <button type="button" className={trigger}>
             <ChevronDownIcon className="size-3.5" />
-            Sort: {SORT_BY_LABELS[sortBy]}
+            {t("board.toolbar.sort", { value: SORT_BY_LABELS[sortBy] })}
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent>
@@ -130,8 +132,8 @@ export function BoardToolbar() {
             value={sortDir}
             onValueChange={(v) => dispatch(setSort({ sortBy, sortDir: v as "asc" | "desc" }))}
           >
-            <DropdownMenuRadioItem value="desc">내림차순</DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="asc">오름차순</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="desc">{t("board.toolbar.desc")}</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="asc">{t("board.toolbar.asc")}</DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -147,7 +149,7 @@ export function BoardToolbar() {
         <Input
           value={searchDraft}
           onChange={(e) => setSearchDraft(e.target.value)}
-          placeholder="티켓 검색 (ID, 제목, 요청자)"
+          placeholder={t("board.toolbar.searchPlaceholder")}
           className="h-9 w-[220px] bg-secondary text-[12.5px]"
         />
       </form>
@@ -161,7 +163,7 @@ export function BoardToolbar() {
             dispatch(setSearch(""))
           }}
         >
-          검색 지우기
+          {t("board.toolbar.clearSearch")}
         </Button>
       )}
     </div>

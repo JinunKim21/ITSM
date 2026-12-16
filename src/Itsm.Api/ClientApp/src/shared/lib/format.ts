@@ -1,4 +1,5 @@
 import { getLocale, hourCycleFor } from "./locale"
+import { t } from "@/shared/i18n"
 
 // 날짜·시간 표시. 서버 시각은 UTC("...Z")로 오고, new Date()가 브라우저(OS) 시간대로 바꿔 보여준다.
 // 형식과 문구는 getLocale()(= <html lang>)을 따르는 Intl API로 만든다 — 한국어 화면이면 "3시간 전 / 12. 07. 21:22",
@@ -56,8 +57,8 @@ export function formatPausedDuration(minutes: number): string {
   const hours = totalHours % 24
 
   if (days === 0 && hours === 0) {
-    // "미만"은 Intl로 만들 수 없는 문구라 다국어 메시지(i18n)가 붙으면 그쪽으로 옮길 것.
-    return locale.toLowerCase().startsWith("ko") ? "1시간 미만" : `< ${unit("hour", 1)}`
+    // "미만"은 Intl로 만들 수 없는 문구라 다국어 메시지에서.
+    return t("common.lessThanHour")
   }
   const parts = [days > 0 && unit("day", days), hours > 0 && unit("hour", hours)].filter(Boolean) as string[]
   return new Intl.ListFormat(locale, { style: "narrow", type: "unit" }).format(parts)
