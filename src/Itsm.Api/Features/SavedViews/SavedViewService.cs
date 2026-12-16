@@ -1,3 +1,4 @@
+using Itsm.Api.Shared.Localization;
 using Itsm.Api.Shared;
 using Itsm.Api.Data;
 using Itsm.Api.Domain;
@@ -25,9 +26,9 @@ public class SavedViewService : ISavedViewService
     public async Task<ServiceResult<SavedViewDto>> CreateSavedViewAsync(int ownerUserId, CreateSavedViewRequest request, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(request.Name))
-            return ServiceResult<SavedViewDto>.Fail("Name은 필수입니다.");
+            return ServiceResult<SavedViewDto>.Fail(Messages.ViewNameRequired);
         if (string.IsNullOrWhiteSpace(request.FiltersJson))
-            return ServiceResult<SavedViewDto>.Fail("FiltersJson은 필수입니다.");
+            return ServiceResult<SavedViewDto>.Fail(Messages.ViewFiltersRequired);
 
         var view = new SavedView
         {

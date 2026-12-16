@@ -1,3 +1,4 @@
+using Itsm.Api.Shared.Localization;
 using Itsm.Api.Features.Tickets;
 using Itsm.Api.Shared;
 using Microsoft.AspNetCore.Mvc;
@@ -36,7 +37,7 @@ public class AttachmentsController : ApiControllerBase
     public async Task<IActionResult> Download(int id, int attachmentId, CancellationToken ct)
     {
         var file = await _attachments.OpenAsync(id, attachmentId, ct);
-        if (file == null) return NotFound(new { message = "첨부파일을 찾을 수 없습니다." });
+        if (file == null) return NotFound(new { message = Messages.AttachmentNotFound });
 
         Response.Headers["X-Content-Type-Options"] = "nosniff";
         return File(file.Content, file.ContentType, file.FileName);

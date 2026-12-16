@@ -1,3 +1,4 @@
+using Itsm.Api.Shared.Localization;
 using Itsm.Api.Shared;
 using Microsoft.AspNetCore.Mvc;
 
@@ -14,7 +15,7 @@ public class ExportController : ApiControllerBase
     {
         return StatusCode(StatusCodes.Status501NotImplemented, new
         {
-            message = $"'{format}' 내보내기는 아직 구현되지 않았습니다. (TODO: Excel/CSV 생성 로직)"
+            message = Messages.ExportNotImplemented(format)
         });
     }
 
@@ -25,7 +26,7 @@ public class ExportController : ApiControllerBase
     {
         return StatusCode(StatusCodes.Status501NotImplemented, new
         {
-            message = "Power BI 연동은 아직 구현되지 않았습니다. (TODO: OData 피드/REST push API)"
+            message = Messages.PowerBiNotImplemented
         });
     }
 }

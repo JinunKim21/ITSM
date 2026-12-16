@@ -203,9 +203,10 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
   - **쓰는 법: `import { t } from "@/shared/i18n"`만** — 훅(useTranslation) 없이. 언어가 바뀌면 `LanguageRoot`(main.tsx)가 앱 전체를 key로 다시 그리기 때문(입력 중 상태는 초기화, URL·쿼리 캐시·Redux는 유지). **단, 모듈 최상단 상수에 t() 결과를 담으면 언어가 바뀌어도 그대로다** — 렌더 중에 부르거나 `labelRecord`(getter, `shared/lib/enumMeta.ts`)로 둘 것. `STATUS_META[s].label`, `TYPE_META[t]` 등 기존 사용처는 getter라 그대로 동작한다.
   - **언어 결정**: 서버 `User.Locale`(마이그레이션 `AddUserLocale`, `PUT /api/me/locale`) → 이 PC localStorage(`itsm.language`) → 브라우저 언어(ko면 한국어, 그 외 영어). 처음 접속하면 정해진 언어를 서버에 저장(알림 메일 언어용, `useSyncMyLanguage`). 헤더 이름 메뉴에서 바꾸면 서버에도 저장돼 다른 PC에서도 같은 언어. `<html lang>`도 같이 바뀌어 날짜·숫자 형식(`format.ts`)이 따라간다.
   - 번역하지 않는 것: 사람이 입력한 내용(티켓 제목·댓글), 사람 이름·부서, mock 데이터.
-  - 모든 API 요청에 `Accept-Language: ko|en`을 붙인다(`client.ts`) — 2단계에서 서버가 사용.
+  - 모든 API 요청에 `Accept-Language: ko|en`을 붙인다(`client.ts`) — 서버가 이 언어로 오류 메시지를 만든다(2단계).
   - 게시판 그룹 머리글은 서버 key(상태·우선순위·유형 값, `unassigned`, `all`)를 화면에서 번역한다(`board/labels.ts` `groupLabel`). 담당자 그룹은 서버의 이름 그대로.
-  - **남은 단계**: (2) 서버가 만드는 문구 — 오류 메시지(`{ message }`, 약 130곳), 관리자 일반 설정의 이름·설명·단위(`AppSettingDefinitions`). `Accept-Language`로 요청 언어를 정해 서버에서 번역할 것. 그때까지 영어 화면에서도 서버 오류 토스트는 한국어. (3) 알림 메일 문구를 받는 사람의 `User.Locale`로.
+  - **2단계: 서버 문구** (2026-12-16 완료): `Program.cs`의 `UseRequestLocalization`이 `Accept-Language`만 보고 요청 언어를 정한다(없거나 모르는 언어 → 한국어, 요청 밖 백그라운드도 한국어 — `DefaultThreadCurrentUICulture`). 서버 오류 메시지(`{ message }`, 약 60개)는 전부 `Shared/Localization/Messages.cs`에 `T("한국어", "English")` 쌍으로 모았다(한쪽이 빠지면 컴파일 에러 — resx 대신 고른 이유는 `I18N_GUIDE.md`). **새 오류 메시지는 서비스에 문자열을 직접 쓰지 말고 `Messages`에 추가할 것.** 관리자 일반 설정의 이름·설명·단위는 `AppSettingDefinition`의 `LocalizedText(Ko, En)`. 로그·예외 메시지는 대상 아님. **남은 한계**: 시스템이 상태 이벤트 `Reason`에 저장하는 문구(자동 종료 사유, "상태 전이로 인한 SLA 정지 자동 해제")는 DB에 한국어로 남아 영어 화면 활동 내역에도 한국어 — 바꾸려면 사유 코드를 저장하고 화면이 번역해야 함.
+  - **남은 단계**: (3) 알림 메일 문구를 받는 사람의 `User.Locale`로.
 
 - **사용자 시간대 — 알림 메일 시각** (2026-12-15): 해외 법인 직원(같은 Entra 테넌트, @vatechamerica.com 등)도 쓰므로 메일 시각을 받는 사람 시간대로 쓴다.
   - `User.TimeZone`(IANA, nullable, 마이그레이션 `AddUserTimeZone`). **브라우저가 자동 저장**: `App.tsx`의 `useSyncMyTimeZone()`이 화면을 열 때 `Intl...resolvedOptions().timeZone`이 `/api/me`의 값과 다르면 `PUT /api/me/timezone`(출장 등으로 PC 시간대가 바뀌면 다음 접속 때 따라감). 사용자가 고르는 설정 화면은 없다.
@@ -306,7 +307,7 @@ GET    /api/admin/change-logs?take=200       최신순
 
 ## 앞으로 필요한 것 (메모, 미구현)
 
-- **해외 사용자 — 다국어 2·3단계**: 화면 문구(1단계)는 2026-12-15 완료. 남은 것: 서버 오류 메시지·관리자 설정 문구(2단계), 알림 메일 언어(3단계) — 위 "다국어(한국어·영어)" 참고.
+- **해외 사용자 — 다국어 3단계**: 화면 문구(1단계, 2026-12-15)·서버 문구(2단계, 2026-12-16) 완료. 남은 것: 알림 메일 언어(3단계), 시스템이 저장하는 상태 변경 사유의 번역 — 위 "다국어(한국어·영어)" 참고.
 
 - **SLA 정책 소급 적용 여부 재검토**: 지금은 정책을 바꾸면 진행 중·해결됨 티켓에도 바로 적용된다(`AutoCloseBackgroundService`와 `IsOverdue` 계산이 매번 정책 테이블을 새로 읽음 — 관리자 페이지 안내 문구에도 그렇게 적혀 있음). 해결 시점 규칙을 고정하려면 `Resolved` 전이 시점에 자동종료 예정 시각을 티켓에 저장하는 방식으로 바꿔야 한다.
 - **`FirstResponseHours`는 값만 관리**: 관리자 페이지에서 편집할 수 있지만 아직 어떤 화면/판정에도 쓰이지 않는다(최초 응답 시각 개념이 없음).

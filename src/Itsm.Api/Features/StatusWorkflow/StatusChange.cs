@@ -1,3 +1,4 @@
+using Itsm.Api.Shared.Localization;
 using Itsm.Api.Data;
 using Itsm.Api.Domain;
 
@@ -35,9 +36,9 @@ public static class StatusChange
         if (isRealTransition)
         {
             if (!StatusTransitions.IsAllowed(fromStatus, toStatus))
-                return $"{fromStatus} -> {toStatus} 전이는 허용되지 않습니다.";
+                return Messages.TransitionNotAllowed(fromStatus, toStatus);
             if (toStatus == TicketStatus.Reopened && string.IsNullOrWhiteSpace(reason))
-                return "Reopened로 전이하려면 Reason이 필수입니다.";
+                return Messages.ReopenReasonRequired;
         }
 
         // 핑퐁 사유는 전이 후 상태 기준으로 판단한다(InProgress로 들어가면서 동시에 사유를 걸 수 있음).
@@ -45,7 +46,7 @@ public static class StatusChange
         var pingPongAfterTransition = isRealTransition && toStatus != TicketStatus.InProgress ? null : ticket.PingPongReason;
         var pingPongChanges = updatePingPongReason && pingPongReason != pingPongAfterTransition;
         if (pingPongChanges && pingPongReason != null && toStatus != TicketStatus.InProgress)
-            return "PingPongReason은 InProgress 상태에서만 설정할 수 있습니다.";
+            return Messages.PingPongOnlyInProgress;
 
         if (isRealTransition)
         {

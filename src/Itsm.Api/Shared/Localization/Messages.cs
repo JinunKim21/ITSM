@@ -1,0 +1,118 @@
+using System.Globalization;
+
+namespace Itsm.Api.Shared.Localization;
+
+/// <summary>
+/// 한국어·영어 한 쌍. 읽는 순간의 요청 언어(<see cref="CultureInfo.CurrentUICulture"/>)에 맞는 쪽을 돌려준다.
+/// 요청 언어는 Program.cs의 UseRequestLocalization이 Accept-Language 헤더(프론트가 모든 요청에 붙임)로 정한다.
+/// 요청 밖(백그라운드 작업)에서는 기본 언어(한국어) — Program.cs가 DefaultThreadCurrentUICulture를 ko로 둔다.
+/// </summary>
+public readonly record struct LocalizedText(string Ko, string En)
+{
+    public static bool IsEnglish => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en";
+
+    public string Current => IsEnglish ? En : Ko;
+
+    public override string ToString() => Current;
+}
+
+/// <summary>
+/// 서버가 사용자에게 보내는 문구(오류 메시지 { message }). 문구마다 한국어·영어를 나란히 적어서
+/// 한쪽 번역이 빠지면 컴파일이 안 되게 했다(프론트 locales/ko.ts가 en.ts와 같은 키를 강제하는 것과 같은 목적).
+/// 새 오류 메시지는 서비스에 문자열을 직접 쓰지 말고 여기에 추가할 것.
+/// 로그·예외 메시지(개발자용)와 DB에 저장되는 문구(상태 변경 사유 등)는 여기 대상이 아니다.
+/// </summary>
+public static class Messages
+{
+    private static string T(string ko, string en) => new LocalizedText(ko, en).Current;
+
+    private static string Ids(IEnumerable<int> ids) => string.Join(", ", ids);
+
+    // ---- 공통 ----
+    public static string LoginRequired => T("로그인 사용자를 확인할 수 없습니다.", "We couldn't identify the signed-in user.");
+    public static string LoginNotConfigured => T("로그인(Entra ID)이 설정되지 않았습니다.", "Sign-in (Entra ID) is not configured.");
+    public static string AdminOnly => T("관리자만 사용할 수 있습니다.", "Only administrators can do this.");
+    public static string TicketNotFound => T("티켓을 찾을 수 없습니다.", "Ticket not found.");
+    public static string UserNotFound => T("사용자를 찾을 수 없습니다.", "User not found.");
+    public static string UserIdNotFound(int id) => T($"UserId {id}에 해당하는 사용자가 없습니다.", $"No user with UserId {id}.");
+    public static string UserIdsNotFound(IEnumerable<int> ids) => T($"UserId {Ids(ids)}에 해당하는 사용자가 없습니다.", $"No user with UserId {Ids(ids)}.");
+    public static string InvalidIfMatch => T(
+        "If-Match 헤더 형식이 올바르지 않습니다. 티켓 응답의 version 값을 그대로 보내 주세요.",
+        "The If-Match header is malformed. Send the version value from the ticket response as is.");
+    public static string VersionConflict => T(
+        "다른 사용자가 먼저 이 티켓을 수정했습니다. 최신 내용을 확인한 뒤 다시 시도해 주세요.",
+        "Someone else changed this ticket first. Check the latest version and try again.");
+    public static string InvalidEnumValue(string value, string typeName) => T(
+        $"'{value}'은(는) 유효한 {typeName} 값이 아닙니다.",
+        $"'{value}' is not a valid {typeName} value.");
+
+    // ---- 티켓 ----
+    public static string TitleRequired => T("Title은 필수입니다.", "Title is required.");
+    public static string DescriptionRequired => T("Description은 필수입니다.", "Description is required.");
+    public static string TitleEmpty => T("Title은 비워둘 수 없습니다.", "Title can't be empty.");
+    public static string DescriptionEmpty => T("Description은 비워둘 수 없습니다.", "Description can't be empty.");
+    public static string RequesterNotFound(int id) => T($"RequesterId {id}에 해당하는 사용자가 없습니다.", $"No user with RequesterId {id}.");
+    public static string MembersNotFound(IEnumerable<int> ids) => T(
+        $"담당자/참조자 UserId {Ids(ids)}에 해당하는 사용자가 없습니다.",
+        $"No assignee/observer user with UserId {Ids(ids)}.");
+    public static string SelfDuplicate => T("자기 자신을 중복 원본으로 지정할 수 없습니다.", "A ticket can't be marked as a duplicate of itself.");
+    public static string DuplicateTicketNotFound(int id) => T($"DuplicateOfTicketId {id}에 해당하는 티켓이 없습니다.", $"No ticket with DuplicateOfTicketId {id}.");
+
+    // ---- 상태 전이 ----
+    public static string TransitionNotAllowed(object from, object to) => T($"{from} -> {to} 전이는 허용되지 않습니다.", $"Transition {from} -> {to} is not allowed.");
+    public static string ReopenReasonRequired => T("Reopened로 전이하려면 Reason이 필수입니다.", "A Reason is required to reopen a ticket.");
+    public static string PingPongOnlyInProgress => T("PingPongReason은 InProgress 상태에서만 설정할 수 있습니다.", "PingPongReason can only be set while the ticket is InProgress.");
+    public static string NothingToChange => T(
+        "변경할 내용이 없습니다 (Status가 동일하고 PingPongReason 변경 요청도 없습니다).",
+        "Nothing to change (Status is the same and no PingPongReason change was requested).");
+
+    // ---- 댓글 ----
+    public static string CommentBodyRequired => T("Body는 비워둘 수 없습니다.", "Body can't be empty.");
+    public static string MentionedUserNotFound => T("MentionedUserIds에 존재하지 않는 사용자가 포함되어 있습니다.", "MentionedUserIds contains a user that doesn't exist.");
+    public static string InternalNoteAssigneesOnly => T("내부 메모는 이 티켓의 담당자만 작성할 수 있습니다.", "Only this ticket's assignees can write internal notes.");
+    public static string InternalNoteMentionAssigneesOnly => T("내부 메모에서는 이 티켓의 담당자만 멘션할 수 있습니다.", "Internal notes can only mention this ticket's assignees.");
+    public static string AuthorNotFound(int id) => T($"작성자 UserId {id}에 해당하는 사용자가 없습니다.", $"No author with UserId {id}.");
+
+    // ---- 첨부파일 ----
+    public static string AttachmentNotFound => T("첨부파일을 찾을 수 없습니다.", "Attachment not found.");
+    public static string NoFilesToUpload => T("올릴 파일이 없습니다.", "There are no files to upload.");
+    public static string TooManyFiles(int max) => T($"한 번에 {max}개까지 올릴 수 있습니다.", $"You can upload up to {max} files at a time.");
+    public static string EmptyFile(string name) => T($"빈 파일은 올릴 수 없습니다: {name}", $"Empty files can't be uploaded: {name}");
+    public static string FileTooLarge(int maxMb, string name) => T($"파일 하나는 {maxMb}MB까지 올릴 수 있습니다: {name}", $"Each file can be up to {maxMb} MB: {name}");
+    public static string BlockedFileType(string name) => T(
+        $"실행 파일·스크립트는 올릴 수 없습니다(필요하면 zip으로 묶어 주세요): {name}",
+        $"Executables and scripts can't be uploaded (put them in a zip if needed): {name}");
+    public static string AttachmentDeleteForbidden => T(
+        "첨부파일은 올린 사람, 이 티켓의 담당자, 관리자만 삭제할 수 있습니다.",
+        "Only the uploader, this ticket's assignees, or an administrator can delete an attachment.");
+
+    // ---- 저장된 뷰 ----
+    public static string ViewNameRequired => T("Name은 필수입니다.", "Name is required.");
+    public static string ViewFiltersRequired => T("FiltersJson은 필수입니다.", "FiltersJson is required.");
+
+    // ---- 내 정보 ----
+    public static string UnknownTimeZone => T("알 수 없는 시간대입니다.", "Unknown time zone.");
+    public static string UnsupportedLocale => T("지원하지 않는 언어입니다.", "Unsupported language.");
+
+    // ---- 관리자 ----
+    public static string SlaFirstResponseRange(int max) => T($"최초 응답 목표는 1~{max}시간 사이여야 합니다.", $"The first response target must be between 1 and {max} hours.");
+    public static string SlaResolutionRange(int max) => T($"해결 목표는 1~{max}시간 사이여야 합니다.", $"The resolution target must be between 1 and {max} hours.");
+    public static string SlaFirstResponseOverResolution => T("최초 응답 목표는 해결 목표보다 길 수 없습니다.", "The first response target can't be longer than the resolution target.");
+    public static string SlaAutoCloseRange(int max) => T($"자동 종료 기한은 1~{max}일 사이여야 합니다.", $"The auto-close period must be between 1 and {max} days.");
+    public static string SlaPolicyNotFound => T("SLA 정책을 찾을 수 없습니다.", "SLA policy not found.");
+    public static string SettingNotFound => T("알 수 없는 설정입니다.", "Unknown setting.");
+    public static string SettingOutOfRange(string label, int min, int max, string unit) => T(
+        $"{label}은(는) {min}~{max}{unit} 사이여야 합니다.",
+        $"{label} must be between {min} and {max} {unit}.");
+    public static string LastAdminCannotBeRemoved => T(
+        "마지막 관리자는 해제할 수 없습니다. 다른 사람을 먼저 관리자로 지정하세요.",
+        "You can't remove the last administrator. Make someone else an administrator first.");
+
+    // ---- 내보내기 (미구현) ----
+    public static string ExportNotImplemented(string format) => T(
+        $"'{format}' 내보내기는 아직 구현되지 않았습니다. (TODO: Excel/CSV 생성 로직)",
+        $"'{format}' export is not implemented yet.");
+    public static string PowerBiNotImplemented => T(
+        "Power BI 연동은 아직 구현되지 않았습니다. (TODO: OData 피드/REST push API)",
+        "Power BI integration is not implemented yet.");
+}

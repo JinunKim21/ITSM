@@ -1,3 +1,4 @@
+using Itsm.Api.Shared.Localization;
 using Itsm.Api.Data;
 using Itsm.Api.Shared;
 using Microsoft.AspNetCore.Mvc;
@@ -63,7 +64,7 @@ public class MeController : ApiControllerBase
 
         var id = request.TimeZone?.Trim();
         if (string.IsNullOrEmpty(id) || id.Length > 64 || TimeZones.Find(id) == null)
-            return BadRequest(new { message = "알 수 없는 시간대입니다." });
+            return BadRequest(new { message = Messages.UnknownTimeZone });
 
         if (user.TimeZone != id)
         {
@@ -83,7 +84,7 @@ public class MeController : ApiControllerBase
 
         var locale = request.Locale?.Trim().ToLowerInvariant();
         if (locale == null || !SupportedLocales.All.Contains(locale))
-            return BadRequest(new { message = "지원하지 않는 언어입니다." });
+            return BadRequest(new { message = Messages.UnsupportedLocale });
 
         if (user.Locale != locale)
         {

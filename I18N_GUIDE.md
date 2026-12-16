@@ -20,13 +20,13 @@ ITSM 화면에 한국어·영어를 붙인 과정을 순서대로 정리한 문�
    │        │
    │        └─ LanguageRoot      언어가 바뀌면 앱 전체를 다시 그림
    │
-   └─ 모든 API 요청               Accept-Language: ko|en 헤더 (2단계: 서버 메시지 번역용)
+   └─ 모든 API 요청               Accept-Language: ko|en 헤더 → 서버 오류 메시지·관리자 설정 문구가 이 언어로
 ```
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | 1단계 | 화면(React)에 박혀 있던 한국어 문구 → 번역 파일로 | 완료 |
-| 2단계 | 서버가 만드는 문구(오류 메시지, 관리자 설정 이름·설명) | 남음 |
+| 2단계 | 서버가 만드는 문구(오류 메시지, 관리자 설정 이름·설명) | 완료 (2026-12-16) |
 | 3단계 | 알림 메일을 받는 사람 언어로 | 남음 |
 
 ---
@@ -470,10 +470,15 @@ npx vite build        # 프로덕션 빌드
 3. 백엔드 `Shared/SupportedLocales.cs`에 `"ja"`
 4. 날짜 형식은 `<html lang="ja">`로 자동
 
-### 2단계: 서버 메시지 (계획)
-- 서버는 요청 헤더 `Accept-Language`(이미 보내고 있음)로 언어를 정한다 — ASP.NET Core `UseRequestLocalization`
-- 오류 메시지(`{ message }`, 약 130곳)와 관리자 설정 정의(`AppSettingDefinitions`의 이름·설명·단위)를 번역 리소스로
-- 게시판 그룹 label처럼 화면이 key로 번역할 수 있는 건 화면에서 하는 게 단순하다
+### 2단계: 서버 메시지 (완료, 2026-12-16)
+- **요청 언어**: `Program.cs`의 `UseRequestLocalization` — `Accept-Language` 헤더만 본다(쿼리스트링·쿠키 제공자는 뺌). 지원 언어는 `SupportedLocales`(ko, en), 헤더가 없거나 모르는 언어면 한국어. `en-US`처럼 지역이 붙어도 `en`으로 맞춰진다.
+- **요청 밖(백그라운드 작업)**: `CultureInfo.DefaultThreadCurrentUICulture = ko` — 서버 OS가 영문 Windows여도 한국어.
+- **문구**: `Shared/Localization/Messages.cs` 한 곳. 문구마다 `T("한국어", "English")`로 나란히 적는다 → 한쪽이 빠지면 컴파일이 안 된다(프론트 `ko.ts`가 `en.ts` 키를 강제하는 것과 같은 목적). 값이 들어가는 문구는 메서드(`Messages.FileTooLarge(maxMb, name)`).
+  - .resx(IStringLocalizer) 대신 이걸 고른 이유: 문구가 약 60개로 적고, 두 언어를 한 줄에서 보며 고치기 쉽고, 키 오타가 컴파일 에러가 된다. 언어가 3개 이상이 되면 resx로 옮기는 것을 검토.
+- **관리자 일반 설정**: `AppSettingDefinition`의 `Label`/`Description`/`Unit`이 `LocalizedText(Ko, En)` — 응답 DTO에는 `.Current`(요청 언어 쪽)만 실린다. 화면 수정 없음.
+- **새 오류 메시지를 추가할 때**: 서비스에 문자열을 직접 쓰지 말고 `Messages`에 추가.
+- **대상이 아닌 것**: 로그·예외 메시지(개발자용), 게시판 그룹 label(화면이 key로 번역), **DB에 저장되는 시스템 문구** — 자동 종료 사유("SLA 정책에 따른 자동 종료 …"), "상태 전이로 인한 SLA 정지 자동 해제". 이 두 개는 상태 이벤트 `Reason`에 한국어로 저장돼 영어 화면의 활동 내역에도 한국어로 보인다. 번역하려면 사유 코드를 따로 저장하고 화면이 코드로 번역하도록 바꿔야 한다(미구현).
+- 테스트: `tests/Itsm.Api.Tests/Localization/ServerMessageLanguageTests.cs` (en / en-US / ko / 헤더 없음 / fr, 관리자 설정 이름).
 
 ### 3단계: 알림 메일 (계획)
 - 받는 사람의 `User.Locale`(이미 저장 중)로 메일 문구를 고른다. 시간대는 이미 받는 사람 기준(`User.TimeZone`)
@@ -496,3 +501,5 @@ npx vite build        # 프로덕션 빌드
 | `ClientApp/src/features/board/AppHeader.tsx` | 언어 선택 메뉴 |
 | `ClientApp/src/shared/api/client.ts` | `Accept-Language` 헤더 |
 | `Itsm.Api/Domain/User.cs`, `Features/Me/MeController.cs`, `Shared/SupportedLocales.cs` | 언어 저장(서버) |
+| `Itsm.Api/Shared/Localization/Messages.cs` | 서버 문구(오류 메시지) 한국어·영어, `LocalizedText` |
+| `Itsm.Api/Program.cs` (`UseRequestLocalization`) | 요청 언어 = Accept-Language |

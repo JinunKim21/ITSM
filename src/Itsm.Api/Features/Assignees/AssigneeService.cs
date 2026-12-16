@@ -1,3 +1,4 @@
+using Itsm.Api.Shared.Localization;
 using Itsm.Api.Data;
 using Itsm.Api.Domain;
 using Itsm.Api.Features.Tickets;
@@ -30,11 +31,11 @@ public class AssigneeService : IAssigneeService
     {
         var ticket = await _db.Tickets.Include(t => t.Assignees).FirstOrDefaultAsync(t => t.Id == ticketId, ct);
         if (ticket == null)
-            return ServiceResult<TicketDetailDto>.Fail("티켓을 찾을 수 없습니다.", ServiceErrorType.NotFound);
+            return ServiceResult<TicketDetailDto>.Fail(Messages.TicketNotFound, ServiceErrorType.NotFound);
 
         var user = await _db.Users.FindAsync([request.UserId], ct);
         if (user == null)
-            return ServiceResult<TicketDetailDto>.Fail($"UserId {request.UserId}에 해당하는 사용자가 없습니다.", ServiceErrorType.NotFound);
+            return ServiceResult<TicketDetailDto>.Fail(Messages.UserIdNotFound(request.UserId), ServiceErrorType.NotFound);
 
         var existing = ticket.Assignees.FirstOrDefault(a => a.UserId == request.UserId);
         var now = DateTime.UtcNow;

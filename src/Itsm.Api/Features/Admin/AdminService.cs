@@ -1,3 +1,4 @@
+using Itsm.Api.Shared.Localization;
 using System.Globalization;
 using Itsm.Api.Data;
 using Itsm.Api.Domain;
@@ -51,17 +52,17 @@ public class AdminService : IAdminService
     public async Task<ServiceResult<SlaPolicyDto>> UpdateSlaPolicyAsync(int id, UpdateSlaPolicyRequest request, int actorId, CancellationToken ct = default)
     {
         if (request.FirstResponseHours is < 1 or > MaxHours)
-            return ServiceResult<SlaPolicyDto>.Fail($"최초 응답 목표는 1~{MaxHours}시간 사이여야 합니다.");
+            return ServiceResult<SlaPolicyDto>.Fail(Messages.SlaFirstResponseRange(MaxHours));
         if (request.ResolutionHours is < 1 or > MaxHours)
-            return ServiceResult<SlaPolicyDto>.Fail($"해결 목표는 1~{MaxHours}시간 사이여야 합니다.");
+            return ServiceResult<SlaPolicyDto>.Fail(Messages.SlaResolutionRange(MaxHours));
         if (request.FirstResponseHours > request.ResolutionHours)
-            return ServiceResult<SlaPolicyDto>.Fail("최초 응답 목표는 해결 목표보다 길 수 없습니다.");
+            return ServiceResult<SlaPolicyDto>.Fail(Messages.SlaFirstResponseOverResolution);
         if (request.AutoCloseDaysAfterResolved is < 1 or > MaxAutoCloseDays)
-            return ServiceResult<SlaPolicyDto>.Fail($"자동 종료 기한은 1~{MaxAutoCloseDays}일 사이여야 합니다.");
+            return ServiceResult<SlaPolicyDto>.Fail(Messages.SlaAutoCloseRange(MaxAutoCloseDays));
 
         var policy = await _db.SlaPolicies.FirstOrDefaultAsync(p => p.Id == id, ct);
         if (policy == null)
-            return ServiceResult<SlaPolicyDto>.Fail("SLA 정책을 찾을 수 없습니다.", ServiceErrorType.NotFound);
+            return ServiceResult<SlaPolicyDto>.Fail(Messages.SlaPolicyNotFound, ServiceErrorType.NotFound);
 
         var now = DateTime.UtcNow;
         var target = $"{policy.Type}/{policy.Priority}";
@@ -101,10 +102,10 @@ public class AdminService : IAdminService
     {
         var definition = AppSettingDefinitions.Find(key);
         if (definition == null)
-            return ServiceResult<AppSettingDto>.Fail("알 수 없는 설정입니다.", ServiceErrorType.NotFound);
+            return ServiceResult<AppSettingDto>.Fail(Messages.SettingNotFound, ServiceErrorType.NotFound);
         if (request.Value < definition.Min || request.Value > definition.Max)
             return ServiceResult<AppSettingDto>.Fail(
-                $"{definition.Label}은(는) {definition.Min}~{definition.Max}{definition.Unit} 사이여야 합니다.");
+                Messages.SettingOutOfRange(definition.Label.Current, definition.Min, definition.Max, definition.Unit.Current));
 
         var setting = await _db.AppSettings.FirstOrDefaultAsync(s => s.Key == key, ct);
         var oldValue = setting?.Value ?? Str(definition.DefaultValue);
@@ -133,9 +134,9 @@ public class AdminService : IAdminService
     private static AppSettingDto ToDto(AppSettingDefinition d, AppSetting? stored) => new()
     {
         Key = d.Key,
-        Label = d.Label,
-        Description = d.Description,
-        Unit = d.Unit,
+        Label = d.Label.Current,
+        Description = d.Description.Current,
+        Unit = d.Unit.Current,
         Value = int.TryParse(stored?.Value, out var v) && v >= d.Min && v <= d.Max ? v : d.DefaultValue,
         DefaultValue = d.DefaultValue,
         Min = d.Min,
@@ -159,14 +160,14 @@ public class AdminService : IAdminService
     {
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
         if (user == null)
-            return ServiceResult<AdminUserDto>.Fail("사용자를 찾을 수 없습니다.", ServiceErrorType.NotFound);
+            return ServiceResult<AdminUserDto>.Fail(Messages.UserNotFound, ServiceErrorType.NotFound);
 
         if (user.IsAdmin == isAdmin)
             return ServiceResult<AdminUserDto>.Success(AdminUserDto.From(user)); // 멱등
 
         // 관리자가 0명이 되면 관리자 페이지에 아무도 들어올 수 없다(복구하려면 DB를 직접 고쳐야 함).
         if (!isAdmin && await _db.Users.CountAsync(u => u.IsAdmin, ct) <= 1)
-            return ServiceResult<AdminUserDto>.Fail("마지막 관리자는 해제할 수 없습니다. 다른 사람을 먼저 관리자로 지정하세요.", ServiceErrorType.Conflict);
+            return ServiceResult<AdminUserDto>.Fail(Messages.LastAdminCannotBeRemoved, ServiceErrorType.Conflict);
 
         user.IsAdmin = isAdmin;
         Log(SettingChangeCategory.UserAdmin, user.Email, nameof(User.IsAdmin), Str(!isAdmin), Str(isAdmin), actorId, DateTime.UtcNow);

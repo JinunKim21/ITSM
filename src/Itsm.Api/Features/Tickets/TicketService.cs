@@ -1,3 +1,4 @@
+using Itsm.Api.Shared.Localization;
 using Itsm.Api.Data;
 using Itsm.Api.Domain;
 using Itsm.Api.Features.Assignees;
@@ -66,13 +67,13 @@ public class TicketService : ITicketService
     public async Task<ServiceResult<TicketDetailDto>> CreateTicketAsync(int createdByUserId, CreateTicketRequest request, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(request.Title))
-            return ServiceResult<TicketDetailDto>.Fail("Title은 필수입니다.");
+            return ServiceResult<TicketDetailDto>.Fail(Messages.TitleRequired);
         if (string.IsNullOrWhiteSpace(request.Description))
-            return ServiceResult<TicketDetailDto>.Fail("Description은 필수입니다.");
+            return ServiceResult<TicketDetailDto>.Fail(Messages.DescriptionRequired);
 
         var requester = await _db.Users.FindAsync([request.RequesterId], ct);
         if (requester == null)
-            return ServiceResult<TicketDetailDto>.Fail($"RequesterId {request.RequesterId}에 해당하는 사용자가 없습니다.", ServiceErrorType.NotFound);
+            return ServiceResult<TicketDetailDto>.Fail(Messages.RequesterNotFound(request.RequesterId), ServiceErrorType.NotFound);
 
         // 담당자/참조자: 같은 userId가 여러 번 오면 한 번만 추가한다. 담당자로도 지정된 사람은
         // 참조자에서 뺀다 — "참조자를 담당자로 지정하면 참조자 행 자동 제거" 규칙과 같은 결과.
@@ -92,7 +93,7 @@ public class TicketService : ITicketService
             var missing = memberIds.Except(existingIds).ToList();
             if (missing.Count > 0)
                 return ServiceResult<TicketDetailDto>.Fail(
-                    $"담당자/참조자 UserId {string.Join(", ", missing)}에 해당하는 사용자가 없습니다.", ServiceErrorType.NotFound);
+                    Messages.MembersNotFound(missing), ServiceErrorType.NotFound);
         }
 
         // 대표 담당자는 정확히 한 명(IX_TicketAssignee_OnePrimaryPerTicket): IsPrimary로 표시된 첫 항목, 없으면 첫 항목.
@@ -142,23 +143,23 @@ public class TicketService : ITicketService
             .Include(t => t.Observers)
             .FirstOrDefaultAsync(t => t.Id == ticketId, ct);
         if (ticket == null)
-            return ServiceResult<TicketDetailDto>.Fail("티켓을 찾을 수 없습니다.", ServiceErrorType.NotFound);
+            return ServiceResult<TicketDetailDto>.Fail(Messages.TicketNotFound, ServiceErrorType.NotFound);
 
         // 업무 규칙 검사보다 먼저: 오래된 화면에서 보낸 저장은 "규칙 위반"이 아니라 충돌(409)로 안내한다.
         TicketVersion.EnsureMatches(ticket, expectedVersion);
 
         // ---- 1) 전부 검사 (아직 아무것도 바꾸지 않음) ----
         if (request.Title != null && string.IsNullOrWhiteSpace(request.Title))
-            return ServiceResult<TicketDetailDto>.Fail("Title은 비워둘 수 없습니다.");
+            return ServiceResult<TicketDetailDto>.Fail(Messages.TitleEmpty);
         if (request.Description != null && string.IsNullOrWhiteSpace(request.Description))
-            return ServiceResult<TicketDetailDto>.Fail("Description은 비워둘 수 없습니다.");
+            return ServiceResult<TicketDetailDto>.Fail(Messages.DescriptionEmpty);
 
         if (request.DuplicateOfTicketId is { } dupId)
         {
             if (dupId == ticketId)
-                return ServiceResult<TicketDetailDto>.Fail("자기 자신을 중복 원본으로 지정할 수 없습니다.");
+                return ServiceResult<TicketDetailDto>.Fail(Messages.SelfDuplicate);
             if (!await _db.Tickets.AnyAsync(t => t.Id == dupId, ct))
-                return ServiceResult<TicketDetailDto>.Fail($"DuplicateOfTicketId {dupId}에 해당하는 티켓이 없습니다.", ServiceErrorType.NotFound);
+                return ServiceResult<TicketDetailDto>.Fail(Messages.DuplicateTicketNotFound(dupId), ServiceErrorType.NotFound);
         }
 
         var memberIds = (request.Assignees?.Select(a => a.UserId) ?? [])
@@ -170,7 +171,7 @@ public class TicketService : ITicketService
             var existing = await _db.Users.Where(u => memberIds.Contains(u.Id)).Select(u => u.Id).ToListAsync(ct);
             var missing = memberIds.Except(existing).ToList();
             if (missing.Count > 0)
-                return ServiceResult<TicketDetailDto>.Fail($"UserId {string.Join(", ", missing)}에 해당하는 사용자가 없습니다.", ServiceErrorType.NotFound);
+                return ServiceResult<TicketDetailDto>.Fail(Messages.UserIdsNotFound(missing), ServiceErrorType.NotFound);
         }
 
         // ---- 2) 적용 ----

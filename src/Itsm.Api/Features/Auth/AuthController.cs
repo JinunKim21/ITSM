@@ -1,3 +1,4 @@
+using Itsm.Api.Shared.Localization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -32,7 +33,7 @@ public class AuthController : ControllerBase
             // 개발용 인증이면 이미 로그인 상태다. 인증이 아예 없으면 갈 곳이 없으므로 안내만.
             return User.Identity?.IsAuthenticated == true
                 ? LocalRedirect(target)
-                : NotFound(new { message = "로그인(Entra ID)이 설정되지 않았습니다." });
+                : NotFound(new { message = Messages.LoginNotConfigured });
         }
 
         return Challenge(new AuthenticationProperties { RedirectUri = target }, OpenIdConnectDefaults.AuthenticationScheme);

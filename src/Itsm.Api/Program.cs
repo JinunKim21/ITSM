@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 using Itsm.Api.Data;
 using Itsm.Api.Features.Admin;
@@ -10,12 +11,18 @@ using Itsm.Api.Features.SavedViews;
 using Itsm.Api.Features.Sla;
 using Itsm.Api.Features.StatusWorkflow;
 using Itsm.Api.Features.Tickets;
+using Itsm.Api.Shared;
 using Itsm.Api.Shared.Auth;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// 요청 밖(백그라운드 작업 등)에서 서버 문구는 기본 언어(한국어)로 — 서버 OS 언어(영문 Windows 등)에 따라 바뀌지 않게.
+// 요청 안에서는 아래 UseRequestLocalization이 요청 언어로 덮어쓴다.
+CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo(SupportedLocales.Default);
 
 // Add services to the container.
 
@@ -129,6 +136,18 @@ app.UseHttpsRedirection();
 // 한다(내부적으로 기본 문서를 찾아 요청 경로를 다시 쓴 뒤, 그 다음 정적 파일 미들웨어가 실제로 응답한다).
 app.UseDefaultFiles();
 app.UseStaticFiles();
+
+// 다국어 2단계: 요청 언어 = Accept-Language 헤더(프론트가 모든 API 요청에 ko|en을 붙임). 없거나 모르는 언어면 한국어.
+// 서버 문구(Shared/Localization/Messages)가 CurrentUICulture를 보고 언어를 고른다.
+// 쿼리스트링·쿠키로 언어를 바꾸는 기본 제공자는 쓰지 않는다(언어는 계정 설정 → 프론트가 헤더로 보냄).
+app.UseRequestLocalization(options =>
+{
+    var cultures = SupportedLocales.All.Select(c => new CultureInfo(c)).ToList();
+    options.DefaultRequestCulture = new RequestCulture(SupportedLocales.Default);
+    options.SupportedCultures = cultures;
+    options.SupportedUICultures = cultures;
+    options.RequestCultureProviders = [new AcceptLanguageHeaderRequestCultureProvider()];
+});
 
 app.UseAuthentication();
 app.UseAuthorization();

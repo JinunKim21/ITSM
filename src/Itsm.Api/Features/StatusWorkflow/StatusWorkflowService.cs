@@ -1,3 +1,4 @@
+using Itsm.Api.Shared.Localization;
 using Itsm.Api.Data;
 using Itsm.Api.Features.Tickets;
 using Itsm.Api.Shared;
@@ -32,13 +33,13 @@ public class StatusWorkflowService : IStatusWorkflowService
     {
         var ticket = await _db.Tickets.FirstOrDefaultAsync(t => t.Id == ticketId, ct);
         if (ticket == null)
-            return ServiceResult<TicketDetailDto>.Fail("티켓을 찾을 수 없습니다.", ServiceErrorType.NotFound);
+            return ServiceResult<TicketDetailDto>.Fail(Messages.TicketNotFound, ServiceErrorType.NotFound);
 
         // 전이 규칙 검사보다 먼저: 오래된 화면에서 보낸 요청은 "전이 불가"(400)가 아니라 충돌(409)로 안내한다.
         TicketVersion.EnsureMatches(ticket, expectedVersion);
 
         if (request.Status == ticket.Status && !request.UpdatePingPongReason)
-            return ServiceResult<TicketDetailDto>.Fail("변경할 내용이 없습니다 (Status가 동일하고 PingPongReason 변경 요청도 없습니다).");
+            return ServiceResult<TicketDetailDto>.Fail(Messages.NothingToChange);
 
         var now = DateTime.UtcNow;
         var error = StatusChange.Apply(_db, ticket, actorUserId, request.Status, request.Reason,

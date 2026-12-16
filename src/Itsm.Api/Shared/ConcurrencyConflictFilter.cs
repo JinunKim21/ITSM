@@ -1,3 +1,4 @@
+using Itsm.Api.Shared.Localization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
@@ -35,7 +36,7 @@ public sealed class ConcurrencyConflictFilter : IExceptionFilter
         context.Result = new ConflictObjectResult(new
         {
             code = Code,
-            message = "다른 사용자가 먼저 이 티켓을 수정했습니다. 최신 내용을 확인한 뒤 다시 시도해 주세요."
+            message = Messages.VersionConflict
         });
         context.ExceptionHandled = true;
     }

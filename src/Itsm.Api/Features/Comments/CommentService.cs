@@ -1,3 +1,4 @@
+using Itsm.Api.Shared.Localization;
 using Itsm.Api.Data;
 using Itsm.Api.Domain;
 using Itsm.Api.Shared;
@@ -48,17 +49,17 @@ public class CommentService : ICommentService
     {
         var ticketExists = await _db.Tickets.AnyAsync(t => t.Id == ticketId, ct);
         if (!ticketExists)
-            return ServiceResult<CommentDto>.Fail("티켓을 찾을 수 없습니다.", ServiceErrorType.NotFound);
+            return ServiceResult<CommentDto>.Fail(Messages.TicketNotFound, ServiceErrorType.NotFound);
 
         if (string.IsNullOrWhiteSpace(request.Body))
-            return ServiceResult<CommentDto>.Fail("Body는 비워둘 수 없습니다.");
+            return ServiceResult<CommentDto>.Fail(Messages.CommentBodyRequired);
 
         var mentionIds = request.MentionedUserIds?.Distinct().ToList() ?? [];
         if (mentionIds.Count > 0)
         {
             var validCount = await _db.Users.CountAsync(u => mentionIds.Contains(u.Id), ct);
             if (validCount != mentionIds.Count)
-                return ServiceResult<CommentDto>.Fail("MentionedUserIds에 존재하지 않는 사용자가 포함되어 있습니다.");
+                return ServiceResult<CommentDto>.Fail(Messages.MentionedUserNotFound);
         }
 
         if (request.IsInternal)
@@ -66,16 +67,16 @@ public class CommentService : ICommentService
             // 내부 메모 = 이 티켓 담당자들끼리의 대화 (InternalNoteAccess 참고).
             var assignees = await _db.TicketAssignees.Where(a => a.TicketId == ticketId).ToListAsync(ct);
             if (!InternalNoteAccess.CanView(assignees, authorId))
-                return ServiceResult<CommentDto>.Fail("내부 메모는 이 티켓의 담당자만 작성할 수 있습니다.", ServiceErrorType.Forbidden);
+                return ServiceResult<CommentDto>.Fail(Messages.InternalNoteAssigneesOnly, ServiceErrorType.Forbidden);
 
             // 담당자가 아닌 사람은 멘션해도 그 메모를 볼 수 없으므로 막는다.
             if (mentionIds.Any(id => !InternalNoteAccess.CanView(assignees, id)))
-                return ServiceResult<CommentDto>.Fail("내부 메모에서는 이 티켓의 담당자만 멘션할 수 있습니다.");
+                return ServiceResult<CommentDto>.Fail(Messages.InternalNoteMentionAssigneesOnly);
         }
 
         var author = await _db.Users.FindAsync([authorId], ct);
         if (author == null)
-            return ServiceResult<CommentDto>.Fail($"작성자 UserId {authorId}에 해당하는 사용자가 없습니다.", ServiceErrorType.NotFound);
+            return ServiceResult<CommentDto>.Fail(Messages.AuthorNotFound(authorId), ServiceErrorType.NotFound);
 
         var comment = new TicketComment
         {

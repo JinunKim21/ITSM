@@ -429,3 +429,11 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - 검증: `tsc -b` 통과(잘못된 키는 컴파일 에러 확인), oxlint 경고 없음(components/ui 기존 경고 제외), vite 프로덕션 빌드 통과, 영어·한국어 문구 출력·단복수 확인(키 수 282=282), 백엔드 테스트 54/54. **브라우저로 직접 화면을 열어 본 확인은 아직 안 함.**
 - 남은 단계: 서버 오류 메시지·관리자 설정 문구(2), 알림 메일 언어(3).
 - 참고: npm audit에 기존 취약점 22건(대부분 shadcn CLI·vite 개발 서버 등 개발 도구, 실행 시 포함되는 것은 react-router) — 이번 작업과 별개로 정리 필요.
+
+## 2026-12-16 — 다국어 2단계: 서버 문구 한국어·영어 (완료)
+
+- 요청 언어: `UseRequestLocalization`(Accept-Language만, 지원 ko/en, 기본 ko). 요청 밖은 `DefaultThreadCurrentUICulture = ko`.
+- `Shared/Localization/Messages.cs`: 서버 오류 메시지 57곳(16개 파일)을 한국어·영어 쌍 문구로 교체. resx 대신 C# 쌍 — 한쪽 누락 시 컴파일 에러.
+- 관리자 일반 설정 정의의 이름·설명·단위를 `LocalizedText`로(응답에는 요청 언어 쪽만). 프론트 수정 없음.
+- 대상 외: 로그·예외 메시지, 게시판 그룹 label(화면 번역), DB에 저장되는 시스템 상태 변경 사유 2개(영어 화면에서도 한국어로 보임 — 남은 일).
+- 검증: 테스트 61/61(언어 테스트 7건 추가 — en, en-US, ko, 헤더 없음, fr → 오류 메시지 / 관리자 설정 이름 en·ko / LocalizedText). 실행 중인 API가 bin/Debug를 잠가서 `-c EfTool`로 빌드·테스트. 브라우저 화면 확인은 안 함.

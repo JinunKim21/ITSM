@@ -1,14 +1,18 @@
 using Itsm.Api.Data;
+using Itsm.Api.Shared.Localization;
 using Microsoft.EntityFrameworkCore;
 
 namespace Itsm.Api.Features.Admin;
 
-/// <summary>관리자 페이지에서 바꿀 수 있는 전역 설정 하나의 정의(키·표시 이름·기본값·허용 범위).</summary>
+/// <summary>
+/// 관리자 페이지에서 바꿀 수 있는 전역 설정 하나의 정의(키·표시 이름·기본값·허용 범위).
+/// 이름·설명·단위는 화면에 그대로 나가므로 한국어·영어를 함께 적는다(요청 언어에 맞는 쪽이 응답에 실림).
+/// </summary>
 public sealed record AppSettingDefinition(
     string Key,
-    string Label,
-    string Description,
-    string Unit,
+    LocalizedText Label,
+    LocalizedText Description,
+    LocalizedText Unit,
     int DefaultValue,
     int Min,
     int Max);
@@ -27,13 +31,15 @@ public static class AppSettingDefinitions
     public static readonly IReadOnlyList<AppSettingDefinition> All =
     [
         new(AutoCloseIntervalMinutes,
-            "자동 종료 확인 주기",
-            "해결됨 티켓 중 자동 종료 기한이 지난 것을 몇 분마다 찾아 종료할지. 바꾼 값은 다음 확인부터 적용됩니다.",
-            "분", DefaultValue: 60, Min: 5, Max: 1440),
+            new("자동 종료 확인 주기", "Auto-close check interval"),
+            new("해결됨 티켓 중 자동 종료 기한이 지난 것을 몇 분마다 찾아 종료할지. 바꾼 값은 다음 확인부터 적용됩니다.",
+                "How often (in minutes) to find resolved tickets past their auto-close date and close them. A new value takes effect from the next check."),
+            new("분", "min"), DefaultValue: 60, Min: 5, Max: 1440),
         new(AttachmentMaxFileSizeMb,
-            "첨부파일 최대 크기",
-            "티켓에 올릴 수 있는 파일 하나의 최대 크기. 이미 올라간 파일에는 영향이 없습니다.",
-            "MB", DefaultValue: 20, Min: 1, Max: 100),
+            new("첨부파일 최대 크기", "Maximum attachment size"),
+            new("티켓에 올릴 수 있는 파일 하나의 최대 크기. 이미 올라간 파일에는 영향이 없습니다.",
+                "The largest single file that can be attached to a ticket. Files already uploaded are not affected."),
+            new("MB", "MB"), DefaultValue: 20, Min: 1, Max: 100),
     ];
 
     public static AppSettingDefinition? Find(string key) =>

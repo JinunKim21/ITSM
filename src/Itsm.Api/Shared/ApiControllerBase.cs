@@ -1,3 +1,4 @@
+using Itsm.Api.Shared.Localization;
 using Itsm.Api.Domain;
 using Itsm.Api.Shared.Auth;
 using Microsoft.AspNetCore.Mvc;
@@ -24,7 +25,7 @@ public abstract class ApiControllerBase : ControllerBase
         HttpContext.RequestServices.GetRequiredService<ICurrentUser>().GetAsync(ct);
 
     protected ActionResult UnauthorizedUser() =>
-        Unauthorized(new { message = "로그인 사용자를 확인할 수 없습니다." });
+        Unauthorized(new { message = Messages.LoginRequired });
 
     /// <summary>성공이면 200 + 값, 실패면 ToErrorResult.</summary>
     protected ActionResult<T> OkOrError<T>(ServiceResult<T> result) =>
@@ -38,5 +39,5 @@ public abstract class ApiControllerBase : ControllerBase
         TicketVersion.TryParseIfMatch(Request.Headers.IfMatch.ToString(), out expected);
 
     protected ActionResult InvalidIfMatch() =>
-        BadRequest(new { message = "If-Match 헤더 형식이 올바르지 않습니다. 티켓 응답의 version 값을 그대로 보내 주세요." });
+        BadRequest(new { message = Messages.InvalidIfMatch });
 }

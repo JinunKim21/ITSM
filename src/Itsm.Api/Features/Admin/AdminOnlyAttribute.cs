@@ -1,3 +1,4 @@
+using Itsm.Api.Shared.Localization;
 using Itsm.Api.Shared.Auth;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -20,13 +21,13 @@ public sealed class AdminOnlyAttribute : Attribute, IAsyncActionFilter
 
         if (user == null)
         {
-            context.Result = new UnauthorizedObjectResult(new { message = "로그인 사용자를 확인할 수 없습니다." });
+            context.Result = new UnauthorizedObjectResult(new { message = Messages.LoginRequired });
             return;
         }
 
         if (!user.IsAdmin)
         {
-            context.Result = new ObjectResult(new { message = "관리자만 사용할 수 있습니다." })
+            context.Result = new ObjectResult(new { message = Messages.AdminOnly })
             {
                 StatusCode = StatusCodes.Status403Forbidden
             };

@@ -1,3 +1,4 @@
+using Itsm.Api.Shared.Localization;
 using Itsm.Api.Domain;
 using Itsm.Api.Shared;
 using Microsoft.AspNetCore.Mvc;
@@ -75,7 +76,7 @@ public class BoardController : ApiControllerBase
         {
             if (!Enum.TryParse<TEnum>(part, ignoreCase: true, out var parsed))
             {
-                error = $"'{part}'은(는) 유효한 {typeof(TEnum).Name} 값이 아닙니다.";
+                error = Messages.InvalidEnumValue(part, typeof(TEnum).Name);
                 return false;
             }
             values.Add(parsed);

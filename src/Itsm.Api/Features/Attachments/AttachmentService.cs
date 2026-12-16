@@ -1,3 +1,4 @@
+using Itsm.Api.Shared.Localization;
 using Itsm.Api.Data;
 using Itsm.Api.Domain;
 using Itsm.Api.Features.Admin;
@@ -44,13 +45,13 @@ public class AttachmentService : IAttachmentService
     public async Task<ServiceResult<TicketDetailDto>> UploadAsync(int ticketId, int uploaderId, IReadOnlyList<AttachmentUpload> files, CancellationToken ct = default)
     {
         if (!await _db.Tickets.AnyAsync(t => t.Id == ticketId, ct))
-            return ServiceResult<TicketDetailDto>.Fail("티켓을 찾을 수 없습니다.", ServiceErrorType.NotFound);
+            return ServiceResult<TicketDetailDto>.Fail(Messages.TicketNotFound, ServiceErrorType.NotFound);
 
         // ---- 전부 검사한 뒤 저장 (하나라도 안 되면 아무것도 올리지 않음) ----
         if (files.Count == 0)
-            return ServiceResult<TicketDetailDto>.Fail("올릴 파일이 없습니다.");
+            return ServiceResult<TicketDetailDto>.Fail(Messages.NoFilesToUpload);
         if (files.Count > AttachmentRules.MaxFilesPerUpload)
-            return ServiceResult<TicketDetailDto>.Fail($"한 번에 {AttachmentRules.MaxFilesPerUpload}개까지 올릴 수 있습니다.");
+            return ServiceResult<TicketDetailDto>.Fail(Messages.TooManyFiles(AttachmentRules.MaxFilesPerUpload));
 
         var maxMb = await _settings.GetIntAsync(AppSettingDefinitions.AttachmentMaxFileSizeMb, ct);
         var maxBytes = maxMb * 1024L * 1024L;
@@ -60,11 +61,11 @@ public class AttachmentService : IAttachmentService
         {
             var name = AttachmentRules.CleanFileName(file.FileName);
             if (file.Length <= 0)
-                return ServiceResult<TicketDetailDto>.Fail($"빈 파일은 올릴 수 없습니다: {name}");
+                return ServiceResult<TicketDetailDto>.Fail(Messages.EmptyFile(name));
             if (file.Length > maxBytes)
-                return ServiceResult<TicketDetailDto>.Fail($"파일 하나는 {maxMb}MB까지 올릴 수 있습니다: {name}");
+                return ServiceResult<TicketDetailDto>.Fail(Messages.FileTooLarge(maxMb, name));
             if (AttachmentRules.IsBlocked(name))
-                return ServiceResult<TicketDetailDto>.Fail($"실행 파일·스크립트는 올릴 수 없습니다(필요하면 zip으로 묶어 주세요): {name}");
+                return ServiceResult<TicketDetailDto>.Fail(Messages.BlockedFileType(name));
             prepared.Add((file, name));
         }
 
@@ -127,11 +128,11 @@ public class AttachmentService : IAttachmentService
         var attachment = await _db.TicketAttachments
             .FirstOrDefaultAsync(a => a.Id == attachmentId && a.TicketId == ticketId, ct);
         if (attachment == null)
-            return ServiceResult<TicketDetailDto>.Fail("첨부파일을 찾을 수 없습니다.", ServiceErrorType.NotFound);
+            return ServiceResult<TicketDetailDto>.Fail(Messages.AttachmentNotFound, ServiceErrorType.NotFound);
 
         var assignees = await _db.TicketAssignees.Where(a => a.TicketId == ticketId).ToListAsync(ct);
         if (!AttachmentRules.CanDelete(attachment, assignees, actor))
-            return ServiceResult<TicketDetailDto>.Fail("첨부파일은 올린 사람, 이 티켓의 담당자, 관리자만 삭제할 수 있습니다.", ServiceErrorType.Forbidden);
+            return ServiceResult<TicketDetailDto>.Fail(Messages.AttachmentDeleteForbidden, ServiceErrorType.Forbidden);
 
         // DB에서 먼저 지운다. 파일 삭제가 실패해도 화면에선 사라지고, 남은 파일은 로그로 남긴다(고아 파일 — 정리 배치는 아직 없음).
         _db.TicketAttachments.Remove(attachment);
