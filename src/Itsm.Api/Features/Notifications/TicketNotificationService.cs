@@ -1,5 +1,6 @@
 using Itsm.Api.Data;
 using Itsm.Api.Domain;
+using Itsm.Api.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -69,20 +70,20 @@ public class TicketNotificationService : ITicketNotificationService
     public static List<NotificationRecipient> Recipients(Ticket ticket, User? creator)
     {
         var byUser = new Dictionary<int, NotificationRecipient>();
-        void Add(User? user, string role)
+        void Add(User? user, NotificationRole role)
         {
             if (user == null || string.IsNullOrWhiteSpace(user.Email)) return;
             if (!byUser.TryGetValue(user.Id, out var r))
-                byUser[user.Id] = r = new NotificationRecipient(user.Id, user.Name, user.Email, [], user.TimeZone);
+                byUser[user.Id] = r = new NotificationRecipient(user.Id, user.Name, user.Email, [], user.TimeZone, user.Locale);
             if (!r.Roles.Contains(role)) r.Roles.Add(role);
         }
 
-        Add(ticket.Requester, "요청자");
+        Add(ticket.Requester, NotificationRole.Requester);
         foreach (var a in ticket.Assignees.OrderByDescending(a => a.IsPrimary).ThenBy(a => a.AssignedAt))
-            Add(a.User, a.IsPrimary ? "대표 담당자" : "담당자");
+            Add(a.User, a.IsPrimary ? NotificationRole.PrimaryAssignee : NotificationRole.Assignee);
         foreach (var o in ticket.Observers.OrderBy(o => o.AddedAt))
-            Add(o.User, "참조자");
-        Add(creator, "등록자");
+            Add(o.User, NotificationRole.Observer);
+        Add(creator, NotificationRole.Creator);
         return byUser.Values.ToList();
     }
 
@@ -103,5 +104,10 @@ public class TicketNotificationService : ITicketNotificationService
     }
 }
 
+/// <summary>받는 사람이 이 티켓에서 맡은 역할. 메일에 쓸 문구는 받는 사람 언어로 TicketCreatedContent가 고른다.</summary>
+public enum NotificationRole { Requester, PrimaryAssignee, Assignee, Observer, Creator }
+
 /// <param name="TimeZone">받는 사람의 시간대(IANA). null이면 Notifications:TimeZone 기본값.</param>
-public sealed record NotificationRecipient(int UserId, string Name, string Email, List<string> Roles, string? TimeZone = null);
+/// <param name="Locale">받는 사람의 언어(User.Locale, "ko"|"en"). null이면 기본(한국어) — 한 번도 접속하지 않은 사람 등.</param>
+public sealed record NotificationRecipient(int UserId, string Name, string Email, List<NotificationRole> Roles,
+    string? TimeZone = null, string? Locale = null);

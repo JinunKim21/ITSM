@@ -437,3 +437,10 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - 관리자 일반 설정 정의의 이름·설명·단위를 `LocalizedText`로(응답에는 요청 언어 쪽만). 프론트 수정 없음.
 - 대상 외: 로그·예외 메시지, 게시판 그룹 label(화면 번역), DB에 저장되는 시스템 상태 변경 사유 2개(영어 화면에서도 한국어로 보임 — 남은 일).
 - 검증: 테스트 61/61(언어 테스트 7건 추가 — en, en-US, ko, 헤더 없음, fr → 오류 메시지 / 관리자 설정 이름 en·ko / LocalizedText). 실행 중인 API가 bin/Debug를 잠가서 `-c EfTool`로 빌드·테스트. 브라우저 화면 확인은 안 함.
+
+## 2026-12-16 — 다국어 3단계: 알림 메일을 받는 사람 언어로 (완료)
+
+- 메일 언어 = 받는 사람의 `User.Locale`(없으면 한국어). `NotificationRecipient`에 `Locale` 추가, 역할은 문자열 대신 `NotificationRole` enum.
+- `TicketCreatedContent`: 제목·안내 줄·표 항목·"요청 내용"·"티켓 열기"·바닥글을 한국어·영어 쌍으로(`LocalizedText.For`). 날짜 형식은 InvariantCulture로 고정.
+- `EnumLabels`를 `LocalizedText`로 — 게시판 그룹 머리글은 요청 언어(`.Current`), 메일은 받는 사람 언어.
+- 검증: 테스트 62/62(메일 언어 1건 추가 — en 받는 사람은 영어 제목·본문, ko·미설정은 한국어, 사람이 쓴 제목은 그대로). 실제 SMTP 발송·메일 클라이언트 표시는 확인 안 함.

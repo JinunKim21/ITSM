@@ -118,6 +118,34 @@ public class TicketNotificationTests
         Assert.Contains(Expected("Asia/Seoul"), sent[3].TextBody); // 잘못된 값 → 기본(한국)
     }
 
+    [Fact]
+    public async Task 메일_언어는_받는_사람의_언어를_따른다()
+    {
+        var (ticketId, users) = await CreateTicketWithPeopleAsync();
+        await using (var db = _db.CreateContext())
+        {
+            (await db.Users.SingleAsync(u => u.Id == users[1].Id)).Locale = "en"; // 미국 법인 대표 담당자
+            (await db.Users.SingleAsync(u => u.Id == users[0].Id)).Locale = "ko";
+            (await db.Users.SingleAsync(u => u.Id == users[3].Id)).Locale = null; // 한 번도 접속 안 함 → 한국어
+            await db.SaveChangesAsync();
+        }
+
+        var sent = (await RunAsync(ticketId, users[4].Id, new NotificationOptions { BaseUrl = "https://itsm.test", Email = { Enabled = true } })).Sent;
+        var en = sent.Single(m => m.ToAddress == users[1].Email);
+
+        Assert.StartsWith("[ITSM] [Urgent] New ticket · ", en.Subject);
+        Assert.Contains("VPN 접속 불가", en.Subject);                         // 사람이 쓴 제목은 그대로
+        Assert.Contains("you are receiving this as the primary assignee of this ticket", en.TextBody);
+        Assert.Contains("Priority: Urgent", en.TextBody);
+        Assert.Contains($"Assignees: {users[1].Name} (primary), {users[2].Name}", en.TextBody);
+        Assert.Contains($"Created by: {users[4].Name}", en.TextBody);
+        Assert.Contains("Open ticket", en.HtmlBody);
+        Assert.DoesNotContain("요청 내용", en.TextBody);
+
+        Assert.StartsWith("[ITSM] [긴급] 새 티켓 접수 · ", sent.Single(m => m.ToAddress == users[0].Email).Subject);
+        Assert.Contains("참조자입니다", sent.Single(m => m.ToAddress == users[3].Email).TextBody);
+    }
+
     [Theory]
     [InlineData("Asia/Seoul", "GMT+9")]
     [InlineData("Asia/Kolkata", "GMT+5:30")]

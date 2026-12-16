@@ -206,13 +206,14 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
   - 모든 API 요청에 `Accept-Language: ko|en`을 붙인다(`client.ts`) — 서버가 이 언어로 오류 메시지를 만든다(2단계).
   - 게시판 그룹 머리글은 서버 key(상태·우선순위·유형 값, `unassigned`, `all`)를 화면에서 번역한다(`board/labels.ts` `groupLabel`). 담당자 그룹은 서버의 이름 그대로.
   - **2단계: 서버 문구** (2026-12-16 완료): `Program.cs`의 `UseRequestLocalization`이 `Accept-Language`만 보고 요청 언어를 정한다(없거나 모르는 언어 → 한국어, 요청 밖 백그라운드도 한국어 — `DefaultThreadCurrentUICulture`). 서버 오류 메시지(`{ message }`, 약 60개)는 전부 `Shared/Localization/Messages.cs`에 `T("한국어", "English")` 쌍으로 모았다(한쪽이 빠지면 컴파일 에러 — resx 대신 고른 이유는 `I18N_GUIDE.md`). **새 오류 메시지는 서비스에 문자열을 직접 쓰지 말고 `Messages`에 추가할 것.** 관리자 일반 설정의 이름·설명·단위는 `AppSettingDefinition`의 `LocalizedText(Ko, En)`. 로그·예외 메시지는 대상 아님. **남은 한계**: 시스템이 상태 이벤트 `Reason`에 저장하는 문구(자동 종료 사유, "상태 전이로 인한 SLA 정지 자동 해제")는 DB에 한국어로 남아 영어 화면 활동 내역에도 한국어 — 바꾸려면 사유 코드를 저장하고 화면이 번역해야 함.
-  - **남은 단계**: (3) 알림 메일 문구를 받는 사람의 `User.Locale`로.
+  - **3단계: 알림 메일** (2026-12-16 완료): 메일 언어 = **받는 사람**의 `User.Locale`(티켓을 만든 사람의 언어가 아님). 없거나 모르는 값이면 한국어(한 번도 접속하지 않은 사람 — 접속하면 화면이 언어를 저장한다). 메일 고정 문구는 `TicketCreatedContent`의 `Text`(한국어·영어 쌍, `LocalizedText.For(locale)`), 역할은 `NotificationRole` enum으로 넘겨 메일에서 번역. `EnumLabels`도 `LocalizedText`(게시판 그룹 머리글은 요청 언어 `.Current`). 사람이 쓴 제목·내용·이름은 그대로. 개발용 `RedirectTo` 안내 줄은 한국어 그대로.
+  - **남은 것**: 시스템이 저장하는 상태 변경 사유 2개의 번역(위 2단계 "남은 한계").
 
 - **사용자 시간대 — 알림 메일 시각** (2026-12-15): 해외 법인 직원(같은 Entra 테넌트, @vatechamerica.com 등)도 쓰므로 메일 시각을 받는 사람 시간대로 쓴다.
   - `User.TimeZone`(IANA, nullable, 마이그레이션 `AddUserTimeZone`). **브라우저가 자동 저장**: `App.tsx`의 `useSyncMyTimeZone()`이 화면을 열 때 `Intl...resolvedOptions().timeZone`이 `/api/me`의 값과 다르면 `PUT /api/me/timezone`(출장 등으로 PC 시간대가 바뀌면 다음 접속 때 따라감). 사용자가 고르는 설정 화면은 없다.
   - 한 번도 접속하지 않은 사람(대리 접수된 요청자 등)·알 수 없는 값은 `Notifications:TimeZone`(기본 Asia/Seoul). 나중에 정확도가 필요하면 Graph `mailboxSettings.timeZone`(Outlook 설정 시간대, `MailboxSettings.Read` 권한)으로 채울 수 있다.
   - 공용 `Shared/TimeZones`: `Resolve(사용자, 기본)`, `OffsetLabel`(그 시각 기준 `GMT+9`/`GMT-4`/`GMT+5:30` — 서머타임 반영). IANA 이름은 Windows에서도 .NET이 ICU로 찾는다.
-  - 메일 문구는 아직 한국어 — 영어 화면(다국어)을 붙일 때 메일 언어도 받는 사람 기준으로 같이 정할 것.
+  - 메일 문구 언어도 받는 사람 기준(`User.Locale`) — 아래 "다국어" 3단계.
 
 - **참조자(Observer) 추가** (2026-12-03): 담당자가 아닌 참조자를 `TicketObserver`(복합키 `TicketId+UserId`, `AddedAt`) 별도 테이블로 추가했다. 마이그레이션명은 `AddTicketObserver`. `TicketAssignee`에 Role 컬럼을 넣지 않은 이유는 담당자 필터, `AssigneeCount`, 담당자별 그룹핑, 대표 담당자 유니크 인덱스, 자동종료 행위자 대체 로직이 모두 "TicketAssignee 행 = 담당자"를 전제로 하기 때문이다. 한 사람이 같은 티켓의 담당자이면서 참조자일 수는 없다. 담당자인 사람을 참조자 목록에 넣어 저장하면 참조자에서 빠지고(담당자 우선), 참조자를 담당자로 지정하면 참조자 행은 같은 트랜잭션에서 자동 제거된다. 참조자는 상세 DTO(`Observers`)에만 노출하고 목록 DTO에는 넣지 않았다. 티켓을 만들 때 `CreateTicketRequest.Observers`(선택)로 참조자를 함께 지정할 수 있고, 티켓과 같은 `SaveChanges`에서 저장된다(같은 userId가 중복으로 오면 한 번만 추가). 이미 있는 티켓은 상세 모달에서 바꾼 뒤 "저장"한다(참조자 개별 추가/해제 API는 2026-12-14에 삭제). 칩 UI는 `features/observers/ObserverPicker.tsx`로 공용화해 새 티켓 다이얼로그와 상세 모달이 함께 쓴다. 목록 조회는 `observerId` 쿼리 파라미터로 "내가 참조 중인 티켓"을 필터링할 수 있고, 게시판의 "내 참조" 빠른 뷰 탭이 현재 사용자 id로 이걸 쓴다(2026-12-14). 저장된 뷰에도 `observerId`가 함께 저장된다. Teams 알림이 붙으면 참조자도 알림 대상에 포함해야 한다. **역할 구분 제거 (2026-12-04)**: 처음엔 `ObserverRole{Cc,Supervisor}` 역할 컬럼이 있었으나 CC와 감독을 나눌 필요가 없다는 사용자 판단으로 제거했다(마이그레이션 `RemoveObserverRole`, 기존 참조자 행은 유지되고 Role 컬럼만 삭제).
 
@@ -307,7 +308,7 @@ GET    /api/admin/change-logs?take=200       최신순
 
 ## 앞으로 필요한 것 (메모, 미구현)
 
-- **해외 사용자 — 다국어 3단계**: 화면 문구(1단계, 2026-12-15)·서버 문구(2단계, 2026-12-16) 완료. 남은 것: 알림 메일 언어(3단계), 시스템이 저장하는 상태 변경 사유의 번역 — 위 "다국어(한국어·영어)" 참고.
+- **해외 사용자 — 다국어 남은 일**: 1~3단계(화면·서버 문구·알림 메일) 완료(2026-12-15~16). 남은 것: 시스템이 저장하는 상태 변경 사유(자동 종료·SLA 정지 자동 해제)의 번역 — 사유 코드 저장 + 화면 번역 필요. 위 "다국어(한국어·영어)" 참고.
 
 - **SLA 정책 소급 적용 여부 재검토**: 지금은 정책을 바꾸면 진행 중·해결됨 티켓에도 바로 적용된다(`AutoCloseBackgroundService`와 `IsOverdue` 계산이 매번 정책 테이블을 새로 읽음 — 관리자 페이지 안내 문구에도 그렇게 적혀 있음). 해결 시점 규칙을 고정하려면 `Resolved` 전이 시점에 자동종료 예정 시각을 티켓에 저장하는 방식으로 바꿔야 한다.
 - **`FirstResponseHours`는 값만 관리**: 관리자 페이지에서 편집할 수 있지만 아직 어떤 화면/판정에도 쓰이지 않는다(최초 응답 시각 개념이 없음).

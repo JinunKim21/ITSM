@@ -13,6 +13,9 @@ public readonly record struct LocalizedText(string Ko, string En)
 
     public string Current => IsEnglish ? En : Ko;
 
+    /// <summary>요청 언어가 아니라 정해진 언어로(알림 메일 — 받는 사람의 User.Locale). 모르는 값·null은 기본(한국어).</summary>
+    public string For(string? locale) => string.Equals(locale, "en", StringComparison.OrdinalIgnoreCase) ? En : Ko;
+
     public override string ToString() => Current;
 }
 

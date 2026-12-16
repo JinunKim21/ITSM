@@ -27,7 +27,7 @@ ITSM 화면에 한국어·영어를 붙인 과정을 순서대로 정리한 문�
 |---|---|---|
 | 1단계 | 화면(React)에 박혀 있던 한국어 문구 → 번역 파일로 | 완료 |
 | 2단계 | 서버가 만드는 문구(오류 메시지, 관리자 설정 이름·설명) | 완료 (2026-12-16) |
-| 3단계 | 알림 메일을 받는 사람 언어로 | 남음 |
+| 3단계 | 알림 메일을 받는 사람 언어로 | 완료 (2026-12-16) |
 
 ---
 
@@ -480,8 +480,12 @@ npx vite build        # 프로덕션 빌드
 - **대상이 아닌 것**: 로그·예외 메시지(개발자용), 게시판 그룹 label(화면이 key로 번역), **DB에 저장되는 시스템 문구** — 자동 종료 사유("SLA 정책에 따른 자동 종료 …"), "상태 전이로 인한 SLA 정지 자동 해제". 이 두 개는 상태 이벤트 `Reason`에 한국어로 저장돼 영어 화면의 활동 내역에도 한국어로 보인다. 번역하려면 사유 코드를 따로 저장하고 화면이 코드로 번역하도록 바꿔야 한다(미구현).
 - 테스트: `tests/Itsm.Api.Tests/Localization/ServerMessageLanguageTests.cs` (en / en-US / ko / 헤더 없음 / fr, 관리자 설정 이름).
 
-### 3단계: 알림 메일 (계획)
-- 받는 사람의 `User.Locale`(이미 저장 중)로 메일 문구를 고른다. 시간대는 이미 받는 사람 기준(`User.TimeZone`)
+### 3단계: 알림 메일 (완료, 2026-12-16)
+- **기준은 받는 사람**: `NotificationRecipient.Locale` = `User.Locale`. 요청 언어(`CurrentUICulture`)를 쓰면 안 된다 — 한국 직원이 만든 티켓의 알림도 미국 직원에게는 영어로 가야 하므로. 그래서 메일은 `.Current`가 아니라 `LocalizedText.For(locale)`로 고른다.
+- `User.Locale`이 없으면(한 번도 접속하지 않은 사람 — 대리 접수된 요청자 등) 한국어. 화면을 한 번 열면 `useSyncMyLanguage`가 저장한다.
+- 메일 고정 문구: `Features/Notifications/TicketCreatedContent.cs`의 `Text`. 받는 사람 역할은 `NotificationRole` enum으로 넘기고 메일에서 번역. 유형·우선순위는 `Shared/EnumLabels`(`LocalizedText`, 프론트 `enums` 문구와 같게).
+- 번역하지 않는 것: 티켓 제목·요청 내용·사람 이름·부서, 개발용 `RedirectTo` 안내 줄. 날짜는 두 언어 모두 `2026-12-15 09:30 (GMT+9)`.
+- 테스트: `TicketNotificationTests.메일_언어는_받는_사람의_언어를_따른다`.
 
 ---
 

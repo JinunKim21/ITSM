@@ -128,17 +128,17 @@ public class BoardService : IBoardService
         {
             case "status":
                 return items.GroupBy(i => i.Status)
-                    .Select(g => new TicketGroupDto { Key = g.Key.ToString(), Label = EnumLabels.Status[g.Key], Count = g.Count(), Items = g.ToList() })
+                    .Select(g => new TicketGroupDto { Key = g.Key.ToString(), Label = EnumLabels.Status[g.Key].Current, Count = g.Count(), Items = g.ToList() })
                     .ToList();
 
             case "priority":
                 return items.GroupBy(i => i.Priority)
-                    .Select(g => new TicketGroupDto { Key = g.Key.ToString(), Label = EnumLabels.Priority[g.Key], Count = g.Count(), Items = g.ToList() })
+                    .Select(g => new TicketGroupDto { Key = g.Key.ToString(), Label = EnumLabels.Priority[g.Key].Current, Count = g.Count(), Items = g.ToList() })
                     .ToList();
 
             case "type":
                 return items.GroupBy(i => i.Type)
-                    .Select(g => new TicketGroupDto { Key = g.Key.ToString(), Label = EnumLabels.Type[g.Key], Count = g.Count(), Items = g.ToList() })
+                    .Select(g => new TicketGroupDto { Key = g.Key.ToString(), Label = EnumLabels.Type[g.Key].Current, Count = g.Count(), Items = g.ToList() })
                     .ToList();
 
             case "assignee":
