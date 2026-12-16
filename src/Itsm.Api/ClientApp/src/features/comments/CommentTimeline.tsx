@@ -24,8 +24,23 @@ function statusChangeText(entry: TicketTimelineEntryDto): string {
         : t("comments.timeline.slaResumed"),
     )
   }
-  if (entry.reason) parts.push(t("comments.timeline.reason", { reason: entry.reason }))
+  const reason = systemReasonText(entry) ?? entry.reason
+  if (reason) parts.push(t("comments.timeline.reason", { reason }))
   return parts.join(" · ") || t("comments.timeline.statusChange")
+}
+
+/** 시스템이 남긴 사유는 DB의 한국어 문장 대신 코드로 번역한다. 번역할 수 없으면 null(저장된 문장을 그대로 씀). */
+function systemReasonText(entry: TicketTimelineEntryDto): string | null {
+  switch (entry.systemReason) {
+    case "AutoClosed":
+      return entry.systemReasonValue != null
+        ? t("comments.timeline.systemReason.AutoClosed", { count: entry.systemReasonValue })
+        : null
+    case "SlaPauseAutoReleased":
+      return t("comments.timeline.systemReason.SlaPauseAutoReleased")
+    default:
+      return null
+  }
 }
 
 /** 처음에 보여줄 건수. 나머지는 "이전 활동 더 보기"로 이 단위만큼 펼친다. */

@@ -205,9 +205,8 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
   - 번역하지 않는 것: 사람이 입력한 내용(티켓 제목·댓글), 사람 이름·부서, mock 데이터.
   - 모든 API 요청에 `Accept-Language: ko|en`을 붙인다(`client.ts`) — 서버가 이 언어로 오류 메시지를 만든다(2단계).
   - 게시판 그룹 머리글은 서버 key(상태·우선순위·유형 값, `unassigned`, `all`)를 화면에서 번역한다(`board/labels.ts` `groupLabel`). 담당자 그룹은 서버의 이름 그대로.
-  - **2단계: 서버 문구** (2026-12-16 완료): `Program.cs`의 `UseRequestLocalization`이 `Accept-Language`만 보고 요청 언어를 정한다(없거나 모르는 언어 → 한국어, 요청 밖 백그라운드도 한국어 — `DefaultThreadCurrentUICulture`). 서버 오류 메시지(`{ message }`, 약 60개)는 전부 `Shared/Localization/Messages.cs`에 `T("한국어", "English")` 쌍으로 모았다(한쪽이 빠지면 컴파일 에러 — resx 대신 고른 이유는 `I18N_GUIDE.md`). **새 오류 메시지는 서비스에 문자열을 직접 쓰지 말고 `Messages`에 추가할 것.** 관리자 일반 설정의 이름·설명·단위는 `AppSettingDefinition`의 `LocalizedText(Ko, En)`. 로그·예외 메시지는 대상 아님. **남은 한계**: 시스템이 상태 이벤트 `Reason`에 저장하는 문구(자동 종료 사유, "상태 전이로 인한 SLA 정지 자동 해제")는 DB에 한국어로 남아 영어 화면 활동 내역에도 한국어 — 바꾸려면 사유 코드를 저장하고 화면이 번역해야 함.
+  - **2단계: 서버 문구** (2026-12-16 완료): `Program.cs`의 `UseRequestLocalization`이 `Accept-Language`만 보고 요청 언어를 정한다(없거나 모르는 언어 → 한국어, 요청 밖 백그라운드도 한국어 — `DefaultThreadCurrentUICulture`). 서버 오류 메시지(`{ message }`, 약 60개)는 전부 `Shared/Localization/Messages.cs`에 `T("한국어", "English")` 쌍으로 모았다(한쪽이 빠지면 컴파일 에러 — resx 대신 고른 이유는 `I18N_GUIDE.md`). **새 오류 메시지는 서비스에 문자열을 직접 쓰지 말고 `Messages`에 추가할 것.** 관리자 일반 설정의 이름·설명·단위는 `AppSettingDefinition`의 `LocalizedText(Ko, En)`. 로그·예외 메시지는 대상 아님. **시스템 상태 변경 사유**(2026-12-16): 자동 종료·"SLA 정지 자동 해제" 이벤트는 `TicketStatusEvent.SystemReason`(enum `Domain/SystemReason`, 문자열 저장) + `SystemReasonValue`(자동 종료 일수)를 함께 남기고, 화면(`CommentTimeline`의 `systemReasonText`)이 코드로 번역한다(locales `comments.timeline.systemReason.*`). 한국어 문장 `Reason`도 감사 기록용으로 그대로 저장. 마이그레이션 `AddStatusEventSystemReason`이 기존 이벤트의 문장을 보고 코드를 채운다. **새 시스템 사유를 만들 때는 enum 값 + 프론트 문구를 추가하고 `Reason` 대신 코드로 표시되게 할 것.**
   - **3단계: 알림 메일** (2026-12-16 완료): 메일 언어 = **받는 사람**의 `User.Locale`(티켓을 만든 사람의 언어가 아님). 없거나 모르는 값이면 한국어(한 번도 접속하지 않은 사람 — 접속하면 화면이 언어를 저장한다). 메일 고정 문구는 `TicketCreatedContent`의 `Text`(한국어·영어 쌍, `LocalizedText.For(locale)`), 역할은 `NotificationRole` enum으로 넘겨 메일에서 번역. `EnumLabels`도 `LocalizedText`(게시판 그룹 머리글은 요청 언어 `.Current`). 사람이 쓴 제목·내용·이름은 그대로. 개발용 `RedirectTo` 안내 줄은 한국어 그대로.
-  - **남은 것**: 시스템이 저장하는 상태 변경 사유 2개의 번역(위 2단계 "남은 한계").
 
 - **사용자 시간대 — 알림 메일 시각** (2026-12-15): 해외 법인 직원(같은 Entra 테넌트, @vatechamerica.com 등)도 쓰므로 메일 시각을 받는 사람 시간대로 쓴다.
   - `User.TimeZone`(IANA, nullable, 마이그레이션 `AddUserTimeZone`). **브라우저가 자동 저장**: `App.tsx`의 `useSyncMyTimeZone()`이 화면을 열 때 `Intl...resolvedOptions().timeZone`이 `/api/me`의 값과 다르면 `PUT /api/me/timezone`(출장 등으로 PC 시간대가 바뀌면 다음 접속 때 따라감). 사용자가 고르는 설정 화면은 없다.
@@ -308,7 +307,6 @@ GET    /api/admin/change-logs?take=200       최신순
 
 ## 앞으로 필요한 것 (메모, 미구현)
 
-- **해외 사용자 — 다국어 남은 일**: 1~3단계(화면·서버 문구·알림 메일) 완료(2026-12-15~16). 남은 것: 시스템이 저장하는 상태 변경 사유(자동 종료·SLA 정지 자동 해제)의 번역 — 사유 코드 저장 + 화면 번역 필요. 위 "다국어(한국어·영어)" 참고.
 
 - **SLA 정책 소급 적용 여부 재검토**: 지금은 정책을 바꾸면 진행 중·해결됨 티켓에도 바로 적용된다(`AutoCloseBackgroundService`와 `IsOverdue` 계산이 매번 정책 테이블을 새로 읽음 — 관리자 페이지 안내 문구에도 그렇게 적혀 있음). 해결 시점 규칙을 고정하려면 `Resolved` 전이 시점에 자동종료 예정 시각을 티켓에 저장하는 방식으로 바꿔야 한다.
 - **`FirstResponseHours`는 값만 관리**: 관리자 페이지에서 편집할 수 있지만 아직 어떤 화면/판정에도 쓰이지 않는다(최초 응답 시각 개념이 없음).

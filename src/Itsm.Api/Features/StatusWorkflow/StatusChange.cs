@@ -86,6 +86,7 @@ public static class StatusChange
                     IsSlaPauseEvent = true,
                     ChangedById = actorUserId,
                     Reason = "상태 전이로 인한 SLA 정지 자동 해제",
+                    SystemReason = SystemReason.SlaPauseAutoReleased,
                     CreatedAt = now
                 });
                 ticket.PingPongReason = null;

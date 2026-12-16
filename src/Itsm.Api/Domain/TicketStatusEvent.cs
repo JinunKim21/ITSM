@@ -27,8 +27,14 @@ public class TicketStatusEvent
     public int ChangedById { get; set; }
     public User ChangedBy { get; set; } = null!;
 
-    /// <summary>Reopened로 전이할 때 필수로 요구되는 사유 등.</summary>
+    /// <summary>Reopened로 전이할 때 필수로 요구되는 사유 등. 시스템이 남긴 이벤트는 한국어 문장(감사 기록용) — 화면은 SystemReason으로 번역한다.</summary>
     public string? Reason { get; set; }
+
+    /// <summary>시스템(사람이 아님)이 남긴 이벤트의 사유 코드. 화면이 이 코드로 사용자 언어에 맞게 표시한다. 사람이 입력한 사유면 null.</summary>
+    public SystemReason? SystemReason { get; set; }
+
+    /// <summary>SystemReason 문구에 들어가는 값. AutoClosed: 해결 후 경과 일수(그 시점 SLA 정책값).</summary>
+    public int? SystemReasonValue { get; set; }
 
     public DateTime CreatedAt { get; set; }
 }

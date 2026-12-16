@@ -172,6 +172,7 @@ public class AppDbContext : DbContext
             entity.Property(e => e.ToStatus).HasConversion<string>().HasMaxLength(20);
             entity.Property(e => e.PingPongReason).HasConversion<string>().HasMaxLength(30);
             entity.Property(e => e.Reason).HasMaxLength(1000);
+            entity.Property(e => e.SystemReason).HasConversion<string>().HasMaxLength(30);
 
             // SLA 정지 누적 시간 계산(TicketService.CalculatePausedDuration)에서 이 인덱스로
             // 티켓별 IsSlaPauseEvent 이벤트들을 시간순으로 훑는다. 컬럼 캐싱은 하지 않는다.

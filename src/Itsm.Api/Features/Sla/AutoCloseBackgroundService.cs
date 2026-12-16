@@ -128,6 +128,8 @@ public class AutoCloseBackgroundService : BackgroundService
                 ToStatus = TicketStatus.Closed,
                 ChangedById = actorId,
                 Reason = $"SLA 정책에 따른 자동 종료 (해결 후 {policy.AutoCloseDaysAfterResolved}일 경과)",
+                SystemReason = SystemReason.AutoClosed,
+                SystemReasonValue = policy.AutoCloseDaysAfterResolved,
                 CreatedAt = now
             });
 

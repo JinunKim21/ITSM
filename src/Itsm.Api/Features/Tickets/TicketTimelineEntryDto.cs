@@ -29,4 +29,8 @@ public class TicketTimelineEntryDto
     public int? ChangedById { get; set; }
     public string? ChangedByName { get; set; }
     public string? Reason { get; set; }
+
+    /// <summary>시스템이 남긴 이벤트면 사유 코드 — 화면은 Reason 대신 이 코드를 번역해 보여 준다.</summary>
+    public SystemReason? SystemReason { get; set; }
+    public int? SystemReasonValue { get; set; }
 }

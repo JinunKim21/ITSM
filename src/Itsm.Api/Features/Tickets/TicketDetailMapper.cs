@@ -46,7 +46,9 @@ public static class TicketDetailMapper
             IsSlaPauseEvent = e.IsSlaPauseEvent,
             ChangedById = e.ChangedById,
             ChangedByName = e.ChangedBy.Name,
-            Reason = e.Reason
+            Reason = e.Reason,
+            SystemReason = e.SystemReason,
+            SystemReasonValue = e.SystemReasonValue
         }));
 
         timeline = timeline.OrderBy(e => e.CreatedAt).ToList();

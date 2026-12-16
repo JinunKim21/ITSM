@@ -477,7 +477,8 @@ npx vite build        # 프로덕션 빌드
   - .resx(IStringLocalizer) 대신 이걸 고른 이유: 문구가 약 60개로 적고, 두 언어를 한 줄에서 보며 고치기 쉽고, 키 오타가 컴파일 에러가 된다. 언어가 3개 이상이 되면 resx로 옮기는 것을 검토.
 - **관리자 일반 설정**: `AppSettingDefinition`의 `Label`/`Description`/`Unit`이 `LocalizedText(Ko, En)` — 응답 DTO에는 `.Current`(요청 언어 쪽)만 실린다. 화면 수정 없음.
 - **새 오류 메시지를 추가할 때**: 서비스에 문자열을 직접 쓰지 말고 `Messages`에 추가.
-- **대상이 아닌 것**: 로그·예외 메시지(개발자용), 게시판 그룹 label(화면이 key로 번역), **DB에 저장되는 시스템 문구** — 자동 종료 사유("SLA 정책에 따른 자동 종료 …"), "상태 전이로 인한 SLA 정지 자동 해제". 이 두 개는 상태 이벤트 `Reason`에 한국어로 저장돼 영어 화면의 활동 내역에도 한국어로 보인다. 번역하려면 사유 코드를 따로 저장하고 화면이 코드로 번역하도록 바꿔야 한다(미구현).
+- **대상이 아닌 것**: 로그·예외 메시지(개발자용), 게시판 그룹 label(화면이 key로 번역), 사람이 입력한 사유(재오픈 사유 등 — 번역하지 않음).
+- **시스템이 남기는 상태 변경 사유**(자동 종료, SLA 정지 자동 해제): 처음엔 상태 이벤트 `Reason`에 한국어 문장만 저장돼 영어 화면에서도 한국어였다. 2026-12-16에 `TicketStatusEvent.SystemReason`(코드) + `SystemReasonValue`(자동 종료 일수)를 추가해 화면이 코드로 번역한다(`CommentTimeline.systemReasonText`, locales `comments.timeline.systemReason.*`). 한국어 문장은 감사 기록용으로 계속 저장하고, 코드가 없거나 번역할 수 없으면 그 문장을 그대로 보여 준다. 기존 이벤트는 마이그레이션 `AddStatusEventSystemReason`이 문장을 보고 코드를 채운다.
 - 테스트: `tests/Itsm.Api.Tests/Localization/ServerMessageLanguageTests.cs` (en / en-US / ko / 헤더 없음 / fr, 관리자 설정 이름).
 
 ### 3단계: 알림 메일 (완료, 2026-12-16)

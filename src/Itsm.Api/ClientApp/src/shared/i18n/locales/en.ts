@@ -273,6 +273,11 @@ export const en = {
       slaPaused: "SLA paused — {{reason}}",
       slaResumed: "SLA resumed",
       reason: "Reason: {{reason}}",
+      systemReason: {
+        AutoClosed_one: "Closed automatically by the SLA policy ({{count}} day after resolution)",
+        AutoClosed_other: "Closed automatically by the SLA policy ({{count}} days after resolution)",
+        SlaPauseAutoReleased: "SLA pause released automatically by the status change",
+      },
       statusChange: "Status change",
       filters: {
         all: "All",

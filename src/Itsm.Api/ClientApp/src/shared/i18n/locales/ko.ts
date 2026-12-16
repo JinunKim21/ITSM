@@ -269,6 +269,10 @@ export const ko: LocaleShape<typeof en> = {
       slaPaused: "SLA 정지 — {{reason}}",
       slaResumed: "SLA 재개",
       reason: "사유: {{reason}}",
+      systemReason: {
+        AutoClosed_other: "SLA 정책에 따른 자동 종료 (해결 후 {{count}}일 경과)",
+        SlaPauseAutoReleased: "상태 전이로 인한 SLA 정지 자동 해제",
+      },
       statusChange: "상태 변경",
       filters: {
         all: "전체",

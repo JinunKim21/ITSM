@@ -135,6 +135,31 @@ public class TicketSaveTests
     }
 
     [Fact]
+    public async Task 처리중을_벗어나며_SLA_정지가_자동_해제되면_사유_코드를_남긴다()
+    {
+        var u = await UserIdsAsync();
+        var ticketId = await _db.CreateTicketAsync(TicketStatus.InProgress);
+        await SaveOkAsync(ticketId, u[0], new UpdateTicketRequest { UpdatePingPongReason = true, PingPongReason = PingPongReason.UserReply });
+
+        await SaveOkAsync(ticketId, u[0], new UpdateTicketRequest { Status = TicketStatus.Resolved });
+
+        var t = await LoadAsync(ticketId);
+        var release = t.StatusEvents.Single(e => e.SystemReason != null);
+        Assert.Equal(SystemReason.SlaPauseAutoReleased, release.SystemReason);
+        Assert.True(release.IsSlaPauseEvent);
+        Assert.Null(release.PingPongReason);
+        Assert.NotNull(release.Reason); // 한국어 기록 문장도 그대로 남긴다(감사용)
+        // 사람이 한 변경(정지 설정, Resolved 전이)에는 코드가 없다
+        Assert.Equal(1, t.StatusEvents.Count(e => e.SystemReason != null));
+
+        // 상세 DTO(활동 내역)에도 코드가 실린다 — 화면이 이걸 번역한다
+        await using var db = _db.CreateContext();
+        var detail = await Service(db, u[0]).GetTicketDetailAsync(ticketId);
+        var entry = detail!.Timeline.Single(e => e.StatusEventId == release.Id);
+        Assert.Equal(SystemReason.SlaPauseAutoReleased, entry.SystemReason);
+    }
+
+    [Fact]
     public async Task 재오픈은_사유가_필요하다()
     {
         var u = await UserIdsAsync();

@@ -444,3 +444,10 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - `TicketCreatedContent`: 제목·안내 줄·표 항목·"요청 내용"·"티켓 열기"·바닥글을 한국어·영어 쌍으로(`LocalizedText.For`). 날짜 형식은 InvariantCulture로 고정.
 - `EnumLabels`를 `LocalizedText`로 — 게시판 그룹 머리글은 요청 언어(`.Current`), 메일은 받는 사람 언어.
 - 검증: 테스트 62/62(메일 언어 1건 추가 — en 받는 사람은 영어 제목·본문, ko·미설정은 한국어, 사람이 쓴 제목은 그대로). 실제 SMTP 발송·메일 클라이언트 표시는 확인 안 함.
+
+## 2026-12-16 — 시스템 상태 변경 사유 번역 (완료)
+
+- 문제: 자동 종료·SLA 정지 자동 해제 이벤트의 사유가 `Reason`에 한국어 문장으로만 저장돼 영어 화면 활동 내역에도 한국어.
+- `TicketStatusEvent.SystemReason`(enum `SystemReason`: AutoClosed / SlaPauseAutoReleased, 문자열 저장) + `SystemReasonValue`(자동 종료 일수). 마이그레이션 `AddStatusEventSystemReason` — 기존 이벤트는 문장과 정확히 같은 것만 코드로 채움(자동 종료는 문장에서 일수 추출). 한국어 문장은 감사 기록용으로 계속 저장.
+- 상세 타임라인 DTO에 `systemReason`/`systemReasonValue`, 프론트 `CommentTimeline`이 코드로 번역(영어는 단복수). 코드가 없거나 일수가 없으면 저장된 문장 그대로.
+- 검증: 테스트 63/63(자동 해제 시 코드 저장·상세 DTO 노출 1건 추가, 마이그레이션은 테스트 DB에 적용됨). 채우기 SQL을 LocalDB에서 예시 문장으로 실행해 AutoClosed 3/14·SlaPauseAutoReleased·사람 입력 사유 미변경 확인. `tsc -b`·oxlint 통과. 개발 DB(ItsmDb)는 API 재시작 시 마이그레이션 적용. 브라우저 화면 확인은 안 함.

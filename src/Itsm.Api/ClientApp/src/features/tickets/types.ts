@@ -25,8 +25,15 @@ export interface TicketTimelineEntryDto {
   isSlaPauseEvent?: boolean
   changedById?: number
   changedByName?: string
+  /** 사람이 입력한 사유. 시스템 이벤트면 한국어 기록 문장 — 화면은 systemReason이 있으면 그걸 번역해 보여 준다. */
   reason?: string
+  systemReason?: SystemReason | null
+  /** systemReason 문구에 들어가는 값. AutoClosed: 해결 후 경과 일수. */
+  systemReasonValue?: number | null
 }
+
+/** 시스템이 남긴 상태 이벤트의 사유 코드 — 백엔드 Domain/SystemReason.cs와 같게. */
+export type SystemReason = "AutoClosed" | "SlaPauseAutoReleased"
 
 export interface TicketDetailDto {
   id: number
