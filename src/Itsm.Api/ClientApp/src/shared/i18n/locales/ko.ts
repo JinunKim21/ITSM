@@ -71,6 +71,7 @@ export const ko: LocaleShape<typeof en> = {
     empty: "조건에 맞는 티켓이 없어요.",
     total_other: "총 <b>{{count}}</b>건",
     groupCount_other: "{{count}}건",
+    showMore_other: "{{count}}건 더 보기 (남은 {{remaining}}건)",
     toolbar: {
       filter: "필터",
       status: "상태",

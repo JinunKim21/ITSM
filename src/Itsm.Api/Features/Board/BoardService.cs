@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Itsm.Api.Features.Board;
 
-/// <summary>게시판 목록 조회: 필터 → 정렬 → 페이징 → 페이지 내 그룹핑.</summary>
+/// <summary>게시판 목록 조회: 필터 → 정렬 → (그룹 없으면) 페이징 / (그룹 있으면) 그룹별 앞 N건.</summary>
 public interface IBoardService
 {
     Task<TicketListResponse> GetTicketListAsync(TicketListQuery query, CancellationToken ct = default);
@@ -68,17 +68,23 @@ public class BoardService : IBoardService
 
         var totalCount = items.Count;
 
+        // Group by가 있으면 페이지 번호 대신 그룹마다 앞에서부터 GroupSize건(펼친 그룹은 GroupLimits 건수)을 준다.
+        // 그룹 건수는 전체 기준 — 큰 그룹 하나가 1페이지를 다 차지해 다른 그룹이 안 보이는 일을 막는다(BoardGrouping 참고).
+        if (BoardGrouping.IsGrouped(query.GroupBy))
+        {
+            var groups = BoardGrouping.Build(items, query.GroupBy, query.GroupSize, query.GroupLimits);
+            return new TicketListResponse { Groups = groups, TotalCount = totalCount };
+        }
+
         var page = query.Page < 1 ? 1 : query.Page;
         var pageSize = query.PageSize < 1 ? 50 : Math.Min(query.PageSize, 500);
-
-        // 참고(설계 판단): 페이징은 그룹핑 이전의 "필터+정렬된 전체 목록"에 적용하고,
-        // 그룹핑은 그 페이지 안에서만 이뤄진다. 그룹별로 전체를 다 보여주는 무한 그룹 UI가
-        // 아니라, 게시판형 페이지 단위 목록이 기본 요구사항이기 때문. (CLAUDE.md 결정 기록 참고)
         var paged = items.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
-        var groups = GroupItems(paged, query.GroupBy);
-
-        return new TicketListResponse { Groups = groups, TotalCount = totalCount };
+        return new TicketListResponse
+        {
+            Groups = [new TicketGroupDto { Key = "all", Label = "전체", Count = paged.Count, Items = paged }],
+            TotalCount = totalCount
+        };
     }
 
     private static TicketListItemDto MapToListItem(Ticket t, TimeSpan pausedDuration, Dictionary<(TicketType, TicketPriority), SlaPolicy> slaPolicies)
@@ -119,41 +125,7 @@ public class BoardService : IBoardService
             _ => desc ? items.OrderByDescending(i => i.UpdatedAt) : items.OrderBy(i => i.UpdatedAt),
         };
 
-        return ordered.ToList();
-    }
-
-    private static List<TicketGroupDto> GroupItems(List<TicketListItemDto> items, string groupBy)
-    {
-        switch (groupBy?.ToLowerInvariant())
-        {
-            case "status":
-                return items.GroupBy(i => i.Status)
-                    .Select(g => new TicketGroupDto { Key = g.Key.ToString(), Label = EnumLabels.Status[g.Key].Current, Count = g.Count(), Items = g.ToList() })
-                    .ToList();
-
-            case "priority":
-                return items.GroupBy(i => i.Priority)
-                    .Select(g => new TicketGroupDto { Key = g.Key.ToString(), Label = EnumLabels.Priority[g.Key].Current, Count = g.Count(), Items = g.ToList() })
-                    .ToList();
-
-            case "type":
-                return items.GroupBy(i => i.Type)
-                    .Select(g => new TicketGroupDto { Key = g.Key.ToString(), Label = EnumLabels.Type[g.Key].Current, Count = g.Count(), Items = g.ToList() })
-                    .ToList();
-
-            case "assignee":
-                return items.GroupBy(i => i.PrimaryAssignee?.UserId ?? 0)
-                    .Select(g => new TicketGroupDto
-                    {
-                        Key = g.Key == 0 ? "unassigned" : g.Key.ToString(),
-                        Label = g.Key == 0 ? "미배정" : g.First().PrimaryAssignee!.Name,
-                        Count = g.Count(),
-                        Items = g.ToList()
-                    })
-                    .ToList();
-
-            default:
-                return [new TicketGroupDto { Key = "all", Label = "전체", Count = items.Count, Items = items }];
-        }
+        // 같은 값끼리는 Id(최신 먼저)로 고정 — 폴링·"더 보기" 사이에 행 순서가 바뀌거나 중복·누락되지 않게.
+        return ordered.ThenByDescending(i => i.Id).ToList();
     }
 }

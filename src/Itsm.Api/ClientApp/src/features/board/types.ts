@@ -52,6 +52,11 @@ export interface TicketListQuery {
   groupBy: GroupByOption
   sortBy: SortByOption
   sortDir: SortDirOption
+  /** Group by가 없을 때만 쓴다(페이지 번호 방식). */
   page: number
   pageSize: number
+  /** Group by가 있을 때 그룹마다 처음 보여줄 건수. 그룹의 count는 잘리기 전 전체 건수다. */
+  groupSize: number
+  /** "더 보기"로 펼친 그룹의 건수(그룹 key → 건수). */
+  groupLimits: Record<string, number>
 }

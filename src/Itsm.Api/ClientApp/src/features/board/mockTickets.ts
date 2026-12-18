@@ -187,7 +187,7 @@ function groupKeyFor(item: TicketListItemDto, groupBy: TicketListQuery["groupBy"
   }
 }
 
-/** 백엔드 TicketService.GetTicketListAsync와 동일한 순서(필터→정렬→페이징→그룹)로 목 데이터를 가공. */
+/** 백엔드 BoardService.GetTicketListAsync와 같은 방식(필터→정렬→ 그룹 없으면 페이징 / 그룹 있으면 그룹별 앞 N건)으로 목 데이터를 가공. */
 export function buildMockTicketListResponse(query: TicketListQuery): TicketListResponse {
   let items = MOCK_TICKET_ITEMS.filter((t) => {
     if (query.status.length > 0 && !query.status.includes(t.status)) return false
@@ -226,18 +226,19 @@ export function buildMockTicketListResponse(query: TicketListQuery): TicketListR
   })
 
   const totalCount = items.length
-  const start = (query.page - 1) * query.pageSize
-  const pageItems = items.slice(start, start + query.pageSize)
 
   if (query.groupBy === "none") {
+    const start = (query.page - 1) * query.pageSize
+    const pageItems = items.slice(start, start + query.pageSize)
     return {
       groups: [{ key: "all", label: GROUP_BY_LABELS.none, count: pageItems.length, items: pageItems }],
       totalCount,
     }
   }
 
+  // 그룹 순서는 서버와 달리 처음 나온 순서(목 데이터 확인용이라 단순하게). count는 자르기 전 전체 건수.
   const groupMap = new Map<string, TicketGroupDto>()
-  for (const item of pageItems) {
+  for (const item of items) {
     const { key, label } = groupKeyFor(item, query.groupBy)
     let group = groupMap.get(key)
     if (!group) {
@@ -246,6 +247,9 @@ export function buildMockTicketListResponse(query: TicketListQuery): TicketListR
     }
     group.items.push(item)
     group.count += 1
+  }
+  for (const group of groupMap.values()) {
+    group.items = group.items.slice(0, query.groupLimits[group.key] ?? query.groupSize)
   }
 
   return { groups: Array.from(groupMap.values()), totalCount }

@@ -31,6 +31,13 @@ public class TicketListQuery
     /// <summary>"asc" | "desc". 기본 "desc".</summary>
     public string SortDir { get; set; } = "desc";
 
+    /// <summary>Group by가 없을 때만 쓴다(페이지 번호 방식).</summary>
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 50;
+
+    /// <summary>Group by가 있을 때 그룹마다 처음 보여줄 건수(기본 10). 이때 Page/PageSize는 무시.</summary>
+    public int GroupSize { get; set; } = BoardGrouping.DefaultGroupSize;
+
+    /// <summary>"더 보기"로 펼친 그룹의 건수(그룹 key → 건수). 쿼리스트링은 "Received:30,InProgress:50".</summary>
+    public Dictionary<string, int> GroupLimits { get; set; } = new();
 }

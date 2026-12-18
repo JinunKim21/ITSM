@@ -48,6 +48,9 @@ public static class Messages
     public static string InvalidEnumValue(string value, string typeName) => T(
         $"'{value}'은(는) 유효한 {typeName} 값이 아닙니다.",
         $"'{value}' is not a valid {typeName} value.");
+    public static string InvalidGroupLimits => T(
+        "groupLimits는 '그룹키:건수,그룹키:건수' 형식이어야 합니다(건수는 1 이상).",
+        "groupLimits must look like 'groupKey:count,groupKey:count' (count of 1 or more).");
 
     // ---- 티켓 ----
     public static string TitleRequired => T("Title은 필수입니다.", "Title is required.");

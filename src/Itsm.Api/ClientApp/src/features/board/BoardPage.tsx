@@ -8,7 +8,7 @@ import { BoardTable } from "./BoardTable"
 import { BoardToolbar } from "./BoardToolbar"
 import { BulkActionBar } from "./BulkActionBar"
 import { SavedViewTabs } from "@/features/saved-views/SavedViewTabs"
-import { selectBoardQuery, setPage, setSelected } from "./boardSlice"
+import { selectBoardQuery, setPage, setSelected, showMoreInGroup } from "./boardSlice"
 import { buildMockTicketListResponse } from "./mockTickets"
 import { TicketDetailDialog } from "@/features/tickets/TicketDetailDialog"
 import { Trans } from "react-i18next"
@@ -63,6 +63,7 @@ export function BoardPage() {
             selectedIds={board.selectedIds}
             onSelectedIdsChange={(ids) => dispatch(setSelected(ids))}
             onRowClick={(ticketId) => navigate(`/tickets/${ticketId}`)}
+            onShowMore={(groupKey) => dispatch(showMoreInGroup(groupKey))}
             isFetching={isFetching}
           />
 
@@ -74,27 +75,30 @@ export function BoardPage() {
                 components={{ b: <span className="font-mono font-semibold text-foreground" /> }}
               />
             </span>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={board.page <= 1}
-                onClick={() => dispatch(setPage(board.page - 1))}
-              >
-                {t("common.prev")}
-              </Button>
-              <span className="font-mono">
-                {board.page} / {totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={board.page >= totalPages}
-                onClick={() => dispatch(setPage(board.page + 1))}
-              >
-                {t("common.next")}
-              </Button>
-            </div>
+            {/* 페이지 번호는 Group by가 없을 때만 — 그룹이 있으면 그룹마다 "더 보기"로 늘린다. */}
+            {board.groupBy === "none" && (
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={board.page <= 1}
+                  onClick={() => dispatch(setPage(board.page - 1))}
+                >
+                  {t("common.prev")}
+                </Button>
+                <span className="font-mono">
+                  {board.page} / {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={board.page >= totalPages}
+                  onClick={() => dispatch(setPage(board.page + 1))}
+                >
+                  {t("common.next")}
+                </Button>
+              </div>
+            )}
           </div>
         </>
       )}

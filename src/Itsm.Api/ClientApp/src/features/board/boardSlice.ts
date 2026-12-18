@@ -24,13 +24,21 @@ export interface BoardState extends BoardFilters {
   groupBy: GroupByOption
   sortBy: SortByOption
   sortDir: SortDirOption
+  /** Group by가 없을 때만 쓰는 페이지 번호. */
   page: number
   pageSize: number
+  /** Group by가 있을 때 "더 보기"로 펼친 그룹의 건수(그룹 key → 건수). 없는 그룹은 GROUP_SIZE건. 조회 조건이 바뀌면 비운다. */
+  groupLimits: Record<string, number>
   selectedIds: number[]
   activeQuickView: QuickView
   /** GET /api/saved-views에서 불러온 뷰를 골랐을 때만 채워짐 (없으면 quick view 사용 중). */
   activeSavedViewId: number | null
 }
+
+/** Group by가 있을 때 그룹마다 처음 보여주는 건수(서버 BoardGrouping.DefaultGroupSize와 같게). */
+export const GROUP_SIZE = 10
+/** "더 보기" 한 번에 늘어나는 건수. */
+export const GROUP_SIZE_STEP = 20
 
 const EMPTY_FILTERS: BoardFilters = {
   status: [],
@@ -50,6 +58,7 @@ const initialState: BoardState = {
   sortDir: "desc",
   page: 1,
   pageSize: 50,
+  groupLimits: {},
   selectedIds: [],
   activeQuickView: "all",
   activeSavedViewId: null,
@@ -62,24 +71,30 @@ const boardSlice = createSlice({
     setStatusFilter(state, action: PayloadAction<TicketStatus[]>) {
       state.status = action.payload
       state.page = 1
+      state.groupLimits = {}
       state.activeSavedViewId = null
     },
     setPriorityFilter(state, action: PayloadAction<TicketPriority[]>) {
       state.priority = action.payload
       state.page = 1
+      state.groupLimits = {}
       state.activeSavedViewId = null
     },
     setTypeFilter(state, action: PayloadAction<TicketType[]>) {
       state.type = action.payload
       state.page = 1
+      state.groupLimits = {}
       state.activeSavedViewId = null
     },
     setSearch(state, action: PayloadAction<string>) {
       state.search = action.payload
       state.page = 1
+      state.groupLimits = {}
     },
     setGroupBy(state, action: PayloadAction<GroupByOption>) {
       state.groupBy = action.payload
+      state.page = 1
+      state.groupLimits = {}
     },
     setSort(state, action: PayloadAction<{ sortBy: SortByOption; sortDir?: SortDirOption }>) {
       state.sortBy = action.payload.sortBy
@@ -87,6 +102,11 @@ const boardSlice = createSlice({
     },
     setPage(state, action: PayloadAction<number>) {
       state.page = action.payload
+    },
+    /** 그룹 하나의 "더 보기" — 지금 보이는 건수에서 GROUP_SIZE_STEP건 더. */
+    showMoreInGroup(state, action: PayloadAction<string>) {
+      const key = action.payload
+      state.groupLimits[key] = (state.groupLimits[key] ?? GROUP_SIZE) + GROUP_SIZE_STEP
     },
     toggleSelected(state, action: PayloadAction<number>) {
       const idx = state.selectedIds.indexOf(action.payload)
@@ -105,6 +125,7 @@ const boardSlice = createSlice({
       state.activeQuickView = view
       state.activeSavedViewId = null
       state.page = 1
+      state.groupLimits = {}
       state.status = []
       state.priority = []
       state.type = []
@@ -117,6 +138,7 @@ const boardSlice = createSlice({
     applySavedView(state, action: PayloadAction<{ id: number; filters: BoardFilters }>) {
       state.activeSavedViewId = action.payload.id
       state.page = 1
+      state.groupLimits = {}
       // 빈 필터에서 시작해 덮어쓴다 — 예전에 저장된 뷰 JSON에 없는 필드(observerId 등)가 이전 탭 값으로 남지 않게.
       Object.assign(state, EMPTY_FILTERS, action.payload.filters)
     },
@@ -131,6 +153,7 @@ export const {
   setGroupBy,
   setSort,
   setPage,
+  showMoreInGroup,
   toggleSelected,
   setSelected,
   clearSelection,
@@ -164,6 +187,7 @@ export const selectBoardQuery = createSelector(
     (s: BoardRootState) => s.board.sortDir,
     (s: BoardRootState) => s.board.page,
     (s: BoardRootState) => s.board.pageSize,
+    (s: BoardRootState) => s.board.groupLimits,
   ],
   (
     status,
@@ -179,6 +203,7 @@ export const selectBoardQuery = createSelector(
     sortDir,
     page,
     pageSize,
+    groupLimits,
   ): TicketListQuery => ({
     status,
     priority,
@@ -193,6 +218,8 @@ export const selectBoardQuery = createSelector(
     sortDir,
     page,
     pageSize,
+    groupSize: GROUP_SIZE,
+    groupLimits,
   }),
 )
 

@@ -31,6 +31,8 @@ public class BoardController : ApiControllerBase
         [FromQuery] string? sortDir,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 50,
+        [FromQuery] int groupSize = BoardGrouping.DefaultGroupSize,
+        [FromQuery] string? groupLimits = null,
         CancellationToken ct = default)
     {
         if (!TryParseEnumList<TicketStatus>(status, out var statusList, out var statusError))
@@ -39,6 +41,8 @@ public class BoardController : ApiControllerBase
             return BadRequest(priorityError);
         if (!TryParseEnumList<TicketType>(type, out var typeList, out var typeError))
             return BadRequest(typeError);
+        if (!BoardGrouping.TryParseLimits(groupLimits, out var limits))
+            return BadRequest(new { message = Messages.InvalidGroupLimits });
 
         var query = new TicketListQuery
         {
@@ -54,7 +58,9 @@ public class BoardController : ApiControllerBase
             SortBy = sortBy ?? "updatedAt",
             SortDir = sortDir ?? "desc",
             Page = page,
-            PageSize = pageSize
+            PageSize = pageSize,
+            GroupSize = groupSize,
+            GroupLimits = limits
         };
 
         var result = await _boardService.GetTicketListAsync(query, ct);

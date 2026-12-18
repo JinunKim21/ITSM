@@ -71,6 +71,8 @@ export const en = {
     total_other: "<b>{{count}}</b> tickets",
     groupCount_one: "{{count}} ticket",
     groupCount_other: "{{count}} tickets",
+    showMore_one: "Show {{count}} more ({{remaining}} left)",
+    showMore_other: "Show {{count}} more ({{remaining}} left)",
     toolbar: {
       filter: "Filter",
       status: "Status",

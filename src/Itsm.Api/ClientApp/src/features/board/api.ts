@@ -18,10 +18,17 @@ export function listTickets(query: TicketListQuery): Promise<TicketListResponse>
     groupBy: query.groupBy,
     sortBy: query.sortBy,
     sortDir: query.sortDir,
-    page: query.page,
-    pageSize: query.pageSize,
+    ...(query.groupBy === "none"
+      ? { page: query.page, pageSize: query.pageSize }
+      : { groupSize: query.groupSize, groupLimits: serializeGroupLimits(query.groupLimits) }),
   })
   return apiFetch<TicketListResponse>(`/api/tickets${qs}`)
+}
+
+/** { Received: 30 } → "Received:30" (서버 BoardGrouping.TryParseLimits와 짝). 비어 있으면 보내지 않는다. */
+function serializeGroupLimits(limits: Record<string, number>): string | undefined {
+  const parts = Object.entries(limits).map(([key, n]) => `${key}:${n}`)
+  return parts.length > 0 ? parts.join(",") : undefined
 }
 
 // 지금은 30초 폴링이지만, SignalR로 실시간 갱신을 붙일 때 이 훅 내부(refetchInterval →
