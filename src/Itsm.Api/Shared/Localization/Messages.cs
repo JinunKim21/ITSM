@@ -95,6 +95,7 @@ public static class Messages
     // ---- 저장된 뷰 ----
     public static string ViewNameRequired => T("Name은 필수입니다.", "Name is required.");
     public static string ViewFiltersRequired => T("FiltersJson은 필수입니다.", "FiltersJson is required.");
+    public static string SavedViewNotFound => T("저장된 뷰를 찾을 수 없습니다.", "Saved view not found.");
 
     // ---- 내 정보 ----
     public static string UnknownTimeZone => T("알 수 없는 시간대입니다.", "Unknown time zone.");

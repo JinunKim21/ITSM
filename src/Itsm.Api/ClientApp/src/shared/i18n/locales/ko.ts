@@ -147,6 +147,12 @@ export const ko: LocaleShape<typeof en> = {
     saveFailed: "뷰 저장에 실패했어요.",
     loadFailed: "저장된 뷰를 불러오지 못했어요 (필터 형식 오류).",
     saveButton: "뷰 저장",
+    deleteButton: "뷰 삭제",
+    deleteTitle: "\"{{name}}\" 뷰를 삭제할까요?",
+    deleteDescription: "탭만 없어지고 티켓에는 영향이 없어요.",
+    deleteConfirm: "삭제",
+    deleted: "\"{{name}}\" 뷰를 삭제했어요.",
+    deleteFailed: "뷰 삭제에 실패했어요.",
   },
   
   ticket: {

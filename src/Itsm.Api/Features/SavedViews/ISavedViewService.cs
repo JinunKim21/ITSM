@@ -10,4 +10,7 @@ public interface ISavedViewService
 
     /// <param name="ownerUserId">소유자 = 현재 로그인 사용자. 컨트롤러가 넘긴다.</param>
     Task<ServiceResult<SavedViewDto>> CreateSavedViewAsync(int ownerUserId, CreateSavedViewRequest request, CancellationToken ct = default);
+
+    /// <summary>본인 뷰만 삭제. 없거나 남의 뷰면 NotFound(남의 뷰가 있는지도 알려주지 않음).</summary>
+    Task<ServiceResult<bool>> DeleteSavedViewAsync(int ownerUserId, int viewId, CancellationToken ct = default);
 }

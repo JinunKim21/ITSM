@@ -226,7 +226,7 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
   - `Shared/Auth/DevAuthenticationHandler`: `DevAuth:Enabled=true`일 때만 등록(`appsettings.Development.json`에만 켜져 있음). 모든 요청을 `DevAuth:UserEmail`(기본 김진운) 사용자로 로그인시킨다. 다른 사람으로 테스트하려면 이 값을 시드 사용자 이메일로 바꾸고 API를 재시작. **`DevAuth:Enabled`가 켜져 있으면 Entra 설정이 있어도 개발용 인증이 우선**한다(아래 "Entra ID SSO"). 인증 방식이 아예 없는 환경에서는 현재 사용자가 필요한 API가 401이다.
   - `GET /api/me`(`Features/Me`) → 프론트 `features/me/api.ts`의 `useMeQuery()`. 헤더 오른쪽에 현재 사용자를 표시하고, "내 담당" 빠른 뷰에 쓴다.
   - **등록자(Creator) ≠ 요청자**: 티켓을 만든 사람은 요청자일 필요가 없다(상담원 대리 접수 등). 그래서 `CreateTicketRequest.RequesterId`는 바디로 받아 폼에서 직접 고르고, 등록자는 별도 컬럼 없이 최초 상태 이벤트(`FromStatus=null`)의 `ChangedById`로 남는다. 상세 모달 "상세 정보"의 "등록자"는 타임라인의 이 이벤트에서 읽어 표시한다. 담당자도 마찬가지로 직접 지정한다. (`CreatedByUserId` 바디 필드는 없앴다.)
-  - 저장된 뷰는 항상 본인 것만 조회·생성한다(`GET /api/saved-views`에 `ownerUserId` 파라미터 없음). "내 담당" 빠른 뷰는 `useMeQuery()`의 id로 필터링한다. 프론트의 `CURRENT_USER_ID` 상수는 제거했다.
+  - 저장된 뷰는 항상 본인 것만 조회·생성·삭제한다(`GET /api/saved-views`에 `ownerUserId` 파라미터 없음). "내 담당" 빠른 뷰는 `useMeQuery()`의 id로 필터링한다. 프론트의 `CURRENT_USER_ID` 상수는 제거했다.
   - 관리자 권한은 `User.IsAdmin`으로 판단한다(아래 "관리자 페이지"). 그 외 권한 확인(예: 대리 접수는 상담원만)은 아직 없다.
 
 - **Entra ID SSO — 브라우저는 서버 쿠키 로그인** (2026-12-15): 서버가 OpenID Connect(인가 코드 + PKCE, 클라이언트 암호)로 로그인하고 HttpOnly 쿠키(`itsm.auth`)를 발급한다. 브라우저(React)는 토큰을 들지 않는다(BFF 방식) — **사용자 결정**: SPA 토큰(MSAL.js)으로 통일하면 XSS 한 번에 토큰이 밖으로 유출돼 다른 곳에서 재사용되므로, 웹은 쿠키로 두고 모바일 앱·에이전트용 Bearer 입구는 필요할 때 옆에 추가한다(허용한 클라이언트 앱의 토큰만 받도록 좁힐 것). 위임(사용자 대신) 방식이면 `ICurrentUser`가 그대로 동작한다.
@@ -286,6 +286,7 @@ POST   /api/auth/logout            쿠키 + Entra 로그아웃 (익명 허용)
 
 GET    /api/saved-views              내 저장된 뷰 (소유자 = 현재 로그인 사용자)
 POST   /api/saved-views
+DELETE /api/saved-views/{id}         내 뷰 삭제 (204). 없거나 남의 뷰면 404
 
 # 관리자 전용 ([AdminOnly] — 비로그인 401, 비관리자 403). 아래 "관리자 페이지" 결정 기록 참고
 GET    /api/admin/sla-policies

@@ -44,6 +44,17 @@ public class SavedViewService : ISavedViewService
         return ServiceResult<SavedViewDto>.Success(MapToDto(view));
     }
 
+    public async Task<ServiceResult<bool>> DeleteSavedViewAsync(int ownerUserId, int viewId, CancellationToken ct = default)
+    {
+        var view = await _db.SavedViews.SingleOrDefaultAsync(v => v.Id == viewId && v.OwnerUserId == ownerUserId, ct);
+        if (view == null)
+            return ServiceResult<bool>.Fail(Messages.SavedViewNotFound, ServiceErrorType.NotFound);
+
+        _db.SavedViews.Remove(view);
+        await _db.SaveChangesAsync(ct);
+        return ServiceResult<bool>.Success(true);
+    }
+
     private static SavedViewDto MapToDto(SavedView v) => new()
     {
         Id = v.Id,

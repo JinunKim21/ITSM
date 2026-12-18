@@ -151,6 +151,12 @@ export const en = {
     saveFailed: "Couldn't save the view.",
     loadFailed: "Couldn't open the saved view (invalid filter format).",
     saveButton: "Save view",
+    deleteButton: "Delete view",
+    deleteTitle: "Delete the \"{{name}}\" view?",
+    deleteDescription: "Only the tab is removed. Tickets aren't affected.",
+    deleteConfirm: "Delete",
+    deleted: "Deleted the \"{{name}}\" view.",
+    deleteFailed: "Couldn't delete the view.",
   },
   
   ticket: {
