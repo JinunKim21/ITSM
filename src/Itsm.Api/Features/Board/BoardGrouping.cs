@@ -46,7 +46,7 @@ public static class BoardGrouping
 
         return groups.Select(g =>
         {
-            var limit = groupLimits != null && groupLimits.TryGetValue(g.Key, out var l) ? Clamp(l) : size;
+            var limit = groupLimits?.TryGetValue(g.Key, out var l) == true ? Clamp(l) : size;
             g.Items = g.Items.Take(limit).ToList();
             return g;
         }).ToList();
