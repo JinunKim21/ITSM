@@ -13,7 +13,7 @@ export interface MockUser {
 export const MOCK_USERS: MockUser[] = [
   { id: 1, name: "김진운", department: "IT지원팀" },
   { id: 2, name: "이서연", department: "IT지원팀" },
-  { id: 3, name: "박지훈", department: "IT지원팀" },
+  { id: 3, name: "김성현", department: "IT지원팀" },
   { id: 4, name: "최유진", department: "재무팀" },
   { id: 5, name: "정하늘", department: "영업팀" },
   { id: 6, name: "강도현", department: "마케팅팀" },

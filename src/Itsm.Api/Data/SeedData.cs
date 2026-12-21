@@ -23,12 +23,12 @@ public static class SeedData
         // ---- Users ----
         var jinun = new User { Name = "김진운", Email = "jinun.kim@vatechewoo.com", Department = "IT지원팀" };
         var seoyeon = new User { Name = "이서연", Email = "seoyeon.lee@company.com", Department = "IT지원팀" };
-        var jihoon = new User { Name = "박지훈", Email = "jihoon.park@company.com", Department = "IT지원팀" };
+        var seonghyeon = new User { Name = "김성현", Email = "seonghyeon.kim@vatechewoo.com", Department = "IT지원팀" };
         var yujin = new User { Name = "최유진", Email = "yujin.choi@company.com", Department = "재무팀" };
         var haneul = new User { Name = "정하늘", Email = "haneul.jung@company.com", Department = "영업팀" };
         var dohyun = new User { Name = "강도현", Email = "dohyun.kang@company.com", Department = "마케팅팀" };
 
-        context.Users.AddRange(jinun, seoyeon, jihoon, yujin, haneul, dohyun);
+        context.Users.AddRange(jinun, seoyeon, seonghyeon, yujin, haneul, dohyun);
         await context.SaveChangesAsync();
 
         // ---- 시스템·카테고리, SLA 정책 ----
@@ -196,12 +196,12 @@ public static class SeedData
         context.TicketAssignees.AddRange(
             new TicketAssignee { TicketId = t1035.Id, UserId = seoyeon.Id, IsPrimary = true, AssignedAt = t1035.CreatedAt.AddHours(1) },
             new TicketAssignee { TicketId = t1036.Id, UserId = jinun.Id, IsPrimary = true, AssignedAt = t1036.CreatedAt.AddHours(1) },
-            new TicketAssignee { TicketId = t1036.Id, UserId = jihoon.Id, IsPrimary = false, AssignedAt = t1036.CreatedAt.AddHours(2) },
+            new TicketAssignee { TicketId = t1036.Id, UserId = seonghyeon.Id, IsPrimary = false, AssignedAt = t1036.CreatedAt.AddHours(2) },
             new TicketAssignee { TicketId = t1037.Id, UserId = jinun.Id, IsPrimary = true, AssignedAt = t1037.CreatedAt.AddHours(1) },
             new TicketAssignee { TicketId = t1038.Id, UserId = seoyeon.Id, IsPrimary = true, AssignedAt = t1038.CreatedAt.AddHours(1) },
-            new TicketAssignee { TicketId = t1039.Id, UserId = jihoon.Id, IsPrimary = true, AssignedAt = t1039.CreatedAt.AddHours(1) },
+            new TicketAssignee { TicketId = t1039.Id, UserId = seonghyeon.Id, IsPrimary = true, AssignedAt = t1039.CreatedAt.AddHours(1) },
             new TicketAssignee { TicketId = t1040.Id, UserId = jinun.Id, IsPrimary = true, AssignedAt = t1040.CreatedAt.AddHours(1) },
-            new TicketAssignee { TicketId = t1041.Id, UserId = jihoon.Id, IsPrimary = true, AssignedAt = t1041.CreatedAt.AddHours(1) },
+            new TicketAssignee { TicketId = t1041.Id, UserId = seonghyeon.Id, IsPrimary = true, AssignedAt = t1041.CreatedAt.AddHours(1) },
             new TicketAssignee { TicketId = t1042.Id, UserId = seoyeon.Id, IsPrimary = true, AssignedAt = t1042.CreatedAt.AddHours(1) }
         );
 
@@ -213,16 +213,16 @@ public static class SeedData
             new TicketStatusEvent { TicketId = t1035.Id, FromStatus = TicketStatus.InProgress, ToStatus = TicketStatus.InProgress, PingPongReason = Domain.PingPongReason.UserReply, IsSlaPauseEvent = true, ChangedById = seoyeon.Id, Reason = "사용자 회신 대기", CreatedAt = now.AddHours(-20) },
 
             // HD-1039: Resolved -> Reopened (Reason 필수)
-            new TicketStatusEvent { TicketId = t1039.Id, FromStatus = TicketStatus.InProgress, ToStatus = TicketStatus.Resolved, ChangedById = jihoon.Id, CreatedAt = now.AddDays(-2) },
-            new TicketStatusEvent { TicketId = t1039.Id, FromStatus = TicketStatus.Resolved, ToStatus = TicketStatus.Reopened, ChangedById = jihoon.Id, Reason = "동일 증상 재발", CreatedAt = now.AddHours(-6) },
+            new TicketStatusEvent { TicketId = t1039.Id, FromStatus = TicketStatus.InProgress, ToStatus = TicketStatus.Resolved, ChangedById = seonghyeon.Id, CreatedAt = now.AddDays(-2) },
+            new TicketStatusEvent { TicketId = t1039.Id, FromStatus = TicketStatus.Resolved, ToStatus = TicketStatus.Reopened, ChangedById = seonghyeon.Id, Reason = "동일 증상 재발", CreatedAt = now.AddHours(-6) },
 
             // HD-1040: 정상 종료 흐름
             new TicketStatusEvent { TicketId = t1040.Id, FromStatus = TicketStatus.InProgress, ToStatus = TicketStatus.Resolved, ChangedById = jinun.Id, CreatedAt = now.AddDays(-12) },
             new TicketStatusEvent { TicketId = t1040.Id, FromStatus = TicketStatus.Resolved, ToStatus = TicketStatus.Closed, ChangedById = jinun.Id, CreatedAt = now.AddDays(-9) },
 
             // HD-1041: 핑퐁 정지(업체 확인중)
-            new TicketStatusEvent { TicketId = t1041.Id, FromStatus = TicketStatus.Received, ToStatus = TicketStatus.InProgress, ChangedById = jihoon.Id, CreatedAt = t1041.CreatedAt.AddHours(3) },
-            new TicketStatusEvent { TicketId = t1041.Id, FromStatus = TicketStatus.InProgress, ToStatus = TicketStatus.InProgress, PingPongReason = Domain.PingPongReason.VendorCheck, IsSlaPauseEvent = true, ChangedById = jihoon.Id, Reason = "프린터 제조사 원격 점검 요청", CreatedAt = now.AddHours(-30) },
+            new TicketStatusEvent { TicketId = t1041.Id, FromStatus = TicketStatus.Received, ToStatus = TicketStatus.InProgress, ChangedById = seonghyeon.Id, CreatedAt = t1041.CreatedAt.AddHours(3) },
+            new TicketStatusEvent { TicketId = t1041.Id, FromStatus = TicketStatus.InProgress, ToStatus = TicketStatus.InProgress, PingPongReason = Domain.PingPongReason.VendorCheck, IsSlaPauseEvent = true, ChangedById = seonghyeon.Id, Reason = "프린터 제조사 원격 점검 요청", CreatedAt = now.AddHours(-30) },
 
             // HD-1042: 핑퐁 정지(조건 변경 대기)
             new TicketStatusEvent { TicketId = t1042.Id, FromStatus = TicketStatus.Received, ToStatus = TicketStatus.InProgress, ChangedById = seoyeon.Id, CreatedAt = t1042.CreatedAt.AddHours(1) },
@@ -251,7 +251,7 @@ public static class SeedData
         var commentOnT1042Internal = new TicketComment
         {
             TicketId = t1042.Id,
-            AuthorId = jihoon.Id,
+            AuthorId = seonghyeon.Id,
             Body = "@이서연 배치 재실행 결과 나오면 저도 공유 부탁드려요.",
             IsInternal = true,
             CreatedAt = now.AddHours(-1).AddMinutes(-30)
