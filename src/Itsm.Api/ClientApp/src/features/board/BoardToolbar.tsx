@@ -37,6 +37,15 @@ const GROUP_BY_OPTIONS: GroupByOption[] = ["status", "assignee", "priority", "sy
 const SORT_BY_OPTIONS: SortByOption[] = ["updatedAt", "createdAt", "priority", "status", "ticketNumber"]
 
 /**
+ * 필터 항목. 체크 표시(오른쪽 아이콘)는 좁은 메뉴에서 글자와 겹쳐서 숨기고,
+ * 선택된 항목은 배경·글자색으로 표시한다(Radix가 data-state="checked"를 붙임).
+ */
+const FILTER_ITEM =
+  "pr-2 [&>[data-slot=dropdown-menu-checkbox-item-indicator]]:hidden " +
+  "data-[state=checked]:bg-primary/10 data-[state=checked]:font-semibold data-[state=checked]:text-primary " +
+  "data-[state=checked]:focus:bg-primary/15 data-[state=checked]:focus:text-primary"
+
+/**
  * 시스템·카테고리 필터 체크 항목. 사용 안 함 항목도 넣는다(그 항목의 기존 티켓을 찾을 수 있게) — 흐리게 표시.
  */
 function IdCheckboxItems({
@@ -58,7 +67,7 @@ function IdCheckboxItems({
             onChange(checked ? [...selected, item.id] : selected.filter((x) => x !== item.id))
           }
           onSelect={(e) => e.preventDefault()}
-          className={cn(!item.isActive && "text-muted-foreground")}
+          className={cn(FILTER_ITEM, !item.isActive && !selected.includes(item.id) && "text-muted-foreground")}
         >
           {item.name}
         </DropdownMenuCheckboxItem>
@@ -97,6 +106,7 @@ export function BoardToolbar() {
                 dispatch(setStatusFilter(checked ? [...status, opt] : status.filter((s) => s !== opt)))
               }
               onSelect={(e) => e.preventDefault()}
+              className={FILTER_ITEM}
             >
               {STATUS_META[opt].label}
             </DropdownMenuCheckboxItem>
@@ -125,6 +135,7 @@ export function BoardToolbar() {
                 dispatch(setPriorityFilter(checked ? [...priority, opt] : priority.filter((p) => p !== opt)))
               }
               onSelect={(e) => e.preventDefault()}
+              className={FILTER_ITEM}
             >
               {PRIORITY_META[opt].label}
             </DropdownMenuCheckboxItem>
