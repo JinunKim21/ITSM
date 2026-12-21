@@ -62,6 +62,13 @@ builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 builder.Services.AddHostedService<EmailDispatchService>();
 builder.Services.AddScoped<ITicketNotificationService, TicketNotificationService>();
 
+// 사용자 사진(아바타): Microsoft Graph에서 앱 권한(ProfilePhoto.Read.All)으로 가져와 메모리에 기억.
+// AzureAd:TenantId/ClientId/ClientSecret이 없으면 가져오지 않고 화면은 이름 첫 글자 — Features/Users.
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient();
+builder.Services.AddSingleton<Itsm.Api.Features.Users.IUserPhotoSource, Itsm.Api.Features.Users.GraphUserPhotoSource>();
+builder.Services.AddScoped<Itsm.Api.Features.Users.IUserPhotoService, Itsm.Api.Features.Users.UserPhotoService>();
+
 // 첨부파일 내용 저장소: 지금은 서버 로컬 폴더(Attachments:RootPath, 상대 경로면 ContentRoot 기준).
 // TODO(Azure Blob): IAttachmentStorage의 Blob 구현을 만들고 이 등록만 바꾸면 된다.
 builder.Services.AddSingleton<IAttachmentStorage>(_ => new LocalAttachmentStorage(

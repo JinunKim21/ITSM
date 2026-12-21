@@ -1,6 +1,5 @@
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { avatarColor, initials } from "@/shared/lib/format"
+import { UserAvatar } from "@/shared/components/UserAvatar"
 import type { AssigneeDto } from "./types"
 import { t } from "@/shared/i18n"
 
@@ -22,14 +21,12 @@ export function AvatarStack({
     <div className="flex items-center">
       <Tooltip>
         <TooltipTrigger asChild>
-          <Avatar size="sm" className="border-2 border-card">
-            <AvatarFallback
-              style={{ backgroundColor: avatarColor(primaryAssignee.name), color: "#0B1116" }}
-              className="font-mono text-[10px] font-bold"
-            >
-              {initials(primaryAssignee.name)}
-            </AvatarFallback>
-          </Avatar>
+          <UserAvatar
+            userId={primaryAssignee.userId}
+            name={primaryAssignee.name}
+            className="border-2 border-card"
+            fallbackClassName="font-mono text-[10px]"
+          />
         </TooltipTrigger>
         <TooltipContent>
           {primaryAssignee.name} · {primaryAssignee.department} {t("assignees.primarySuffix")}

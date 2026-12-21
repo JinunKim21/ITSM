@@ -458,3 +458,10 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - 서버: `AuthController.Logout`의 SignOut RedirectUri `/` → `/signed-out`(개발용 인증은 그대로 `/`). `Program.cs`의 `MapFallbackToFile("index.html")`에 `.AllowAnonymous()` — FallbackPolicy 때문에 `/signed-out` 딥링크가 서버에서 먼저 로그인으로 가던 것 방지(index.html엔 데이터 없음, API는 그대로 로그인 필수).
 - 프론트: `features/auth/SignedOutPage.tsx`(API 호출 없음, "다시 로그인" = `/api/auth/login?returnUrl=/`). `App.tsx`를 `/signed-out` + `SignedInApp`(시간대·언어 동기화 훅 + 기존 라우트)으로 나눔. locales `auth.signedOut.*`(ko/en).
 - 검증: `tsc -b` 통과, API 빌드(실행 중인 API가 bin/Debug를 잠가서 별도 출력 폴더로) 경고·오류 0, 테스트 82/82. 실제 Entra 로그아웃 왕복·브라우저 화면 확인은 안 함.
+
+## 2026-12-21 — 아바타에 Microsoft 365 프로필 사진 (완료)
+
+- 백엔드 `Features/Users`: `GET /api/users/{id}/photo` — `GraphUserPhotoSource`(앱 권한, MSAL 클라이언트 자격 증명)가 Graph `photos/96x96/$value` → 없으면 `photo/$value`. oid 없으면 이메일로. `UserPhotoService`가 메모리에 사진 6시간·사진 없음 1시간·오류 5분. 브라우저 캐시는 사진 1시간·404 5분(처음엔 사진 없음도 6시간·1시간 — 이메일을 고쳐도 서버가 예전 "사진 없음"을 기억해 반영 안 되는 걸 보고 줄임).
+- 프론트 `shared/components/UserAvatar.tsx`(사진 → 실패 시 첫 글자) — 헤더·게시판 대표 담당자·담당자/참조자 칩 4곳 교체.
+- API 테스트 호스트 2개가 `DevAuth:Enabled=true`를 직접 지정(개발 설정에서 DevAuth를 끄면 13건이 401로 깨졌음).
+- 검증: 테스트 85/85(사진 3건 추가). `tsc -b` 통과. 새 빌드를 5099 포트(DevAuth + 실제 ClientSecret)로 띄워 실제 Graph 확인 — 사용자 1: 200 image/jpeg 2.9 KB(두 번째는 메모리에서 0.02초), 시드 사용자 2·3(@company.com, Entra에 없음): 404 + 캐시 헤더. 브라우저 화면은 확인 안 함.

@@ -13,9 +13,8 @@ import {
 import { exportTickets, exportTicketsPowerBi } from "@/features/export/api"
 import { ApiError, logout } from "@/shared/api/client"
 import { useNavigate } from "react-router-dom"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { UserAvatar } from "@/shared/components/UserAvatar"
 import { useChangeLanguage, useMeQuery } from "@/features/me/api"
-import { avatarColor, initials } from "@/shared/lib/format"
 import { getLanguage, LANGUAGE_NAMES, SUPPORTED_LANGUAGES, t, type Language } from "@/shared/i18n"
 import { ChevronDownIcon, LogOutIcon, MessageSquareIcon, PlusIcon, SettingsIcon } from "lucide-react"
 
@@ -92,14 +91,7 @@ export function AppHeader() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm" className="gap-2 px-1.5 text-xs" title={me.email}>
-                  <Avatar size="sm" className="size-6">
-                    <AvatarFallback
-                      style={{ backgroundColor: avatarColor(me.name), color: "#0B1116" }}
-                      className="text-[10px] font-bold"
-                    >
-                      {initials(me.name)}
-                    </AvatarFallback>
-                  </Avatar>
+                  <UserAvatar userId={me.id} name={me.name} className="size-6" fallbackClassName="text-[10px]" />
                   <span className="font-medium text-foreground">{me.name}</span>
                   <ChevronDownIcon className="size-3.5 text-muted-foreground" />
                 </Button>

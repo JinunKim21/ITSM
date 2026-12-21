@@ -242,6 +242,12 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
   - **로그아웃 후 화면 `/signed-out`** (2026-12-21): 예전엔 로그아웃 → `/` → `/api/me` 401 → 곧바로 다시 Microsoft 로그인 화면이었다. 이제 `AuthController.Logout`의 RedirectUri가 `/signed-out`이고, 그 화면(`features/auth/SignedOutPage.tsx`)은 API를 부르지 않고 "로그아웃되었습니다 [다시 로그인]"만 보여 준다(언어는 이 PC 저장값). 로그인 사용자 전용 동기화(`useSyncMyTimeZone`/`useSyncMyLanguage` → `/api/me`)는 `App.tsx`의 `SignedInApp` 안으로 옮겨 이 화면에선 돌지 않는다. **로그인 없이 볼 화면을 더 만들면 `SignedInApp` 밖 라우트에 둘 것.** 개발용 인증은 로그아웃이 없으므로 그대로 `/`로 간다.
   - 패키지: Microsoft.Identity.Web 4.19.0. 이것이 끌고 오는 `Microsoft.Bcl.Cryptography` 10.0.2 취약점(GHSA-jhxf-6qff-p2jg) 때문에 10.0.16 직접 참조로 고정. 테스트 `tests/Itsm.Api.Tests/Auth/CurrentUserTests.cs`.
 
+- **사람 아바타 = Microsoft 365 프로필 사진** (2026-12-21): 아바타(헤더의 나, 게시판 대표 담당자, 담당자·참조자 칩)는 공용 `shared/components/UserAvatar.tsx`로 그린다. `<img src="/api/users/{id}/photo">`를 먼저 시도하고, 사진이 없거나(404) 불러오지 못하면 예전처럼 색 동그라미 + 이름 첫 글자(Radix Avatar의 Fallback). 새로 아바타를 그릴 때도 이 컴포넌트를 쓸 것.
+  - 백엔드 `Features/Users`: `GraphUserPhotoSource`가 **앱 자신의 권한(클라이언트 자격 증명, MSAL — Microsoft.Identity.Web에 딸려 옴)**으로 Graph `users/{oid 또는 이메일}/photos/96x96/$value`(없으면 `photo/$value`)를 부른다. 로그인한 사람의 위임 토큰을 쓰지 않은 이유: 한 번도 로그인하지 않은 요청자 사진도 보여야 하고, 위임 토큰을 쓰려면 서버에 토큰 캐시를 두어야 하며, 개발용 인증(DevAuth)에선 토큰이 없어서. 필요: `AzureAd:TenantId/ClientId/ClientSecret`(로그인과 같은 앱 등록) + Graph **애플리케이션** 권한 `ProfilePhoto.Read.All`(또는 `User.Read.All`) + 관리자 동의 — 하나라도 없으면 Graph를 부르지 않고 404(첫 글자). 그래서 ClientSecret이 있으면 **DevAuth로 띄워도 사진이 나온다**.
+  - 사람 찾기: `User.EntraObjectId`가 있으면 그걸로, 없으면 `User.Email`(UPN과 다르면 못 찾음 → 첫 글자).
+  - 기억: `UserPhotoService`가 `IMemoryCache`에 사용자별로 사진 6시간, 사진 없음 1시간, 오류(권한 없음 403 등) 5분. 브라우저는 `Cache-Control: private` 사진 `max-age=3600`, 404 `max-age=300` → **사진을 바꾸면 최대 약 7시간, 처음 올리거나 이메일이 바뀌면 최대 약 1시간 뒤 반영**. 서버 재시작 시 비워짐. (처음엔 사진 없음도 6시간·1시간이었으나, 이메일을 고친 뒤에도 서버가 예전 "사진 없음"을 기억해 반영이 안 되는 일을 겪고 2026-12-21에 줄임 — 다시 묻는 비용은 이 규모에서 무시할 만함)
+  - 테스트 `tests/Itsm.Api.Tests/Users/UserPhotoServiceTests.cs`(가짜 사진 출처). API 테스트 호스트(`TicketVersionApiTests`, `ServerMessageLanguageTests`)는 `DevAuth:Enabled=true`를 직접 지정한다 — 개발 PC에서 Entra를 시험하느라 `appsettings.Development.json`의 DevAuth를 꺼도 깨지지 않게.
+
 - **관리자 페이지 + 관리자 권한** (2026-12-14): `/admin`(프론트 `features/admin/AdminPage.tsx`, 탭: SLA 정책 / 시스템·카테고리 / 일반 설정 / 관리자 / 변경 이력), 백엔드 `Features/Admin`. 마이그레이션 `AddAdminSettings`.
   - **관리자 판단 = `User.IsAdmin`(bool 컬럼)**. 2026-12-11 논의에서는 "설정 파일의 관리자 이메일 목록" 정도로 생각했지만, 화면에서 관리자를 지정/해제하려고 DB 컬럼으로 정했다(사용자 결정). 전역 역할 체계(`User.Role`)는 여전히 없다 — 관리자 여부 하나만 있다. Entra App Role(예: `ITSM.Admin`)도 인정하려면 `AdminOnlyAttribute`에서 클레임을 함께 확인하면 된다.
   - **권한 확인**: `Features/Admin/AdminOnlyAttribute`(액션 필터)가 비로그인 401, 비관리자 403(`{ message }`)을 낸다. `[Authorize(Policy)]`를 쓰지 않은 이유는 개발용 인증이 꺼진 환경에 기본 인증 스킴이 없어 Challenge가 예외를 던지고, 다른 API들의 `{ message }` 응답 형식과 맞추려고. `GET /api/me`의 `isAdmin`은 헤더의 "관리자" 버튼 표시용일 뿐이다.
@@ -292,6 +298,7 @@ GET    /api/tickets/export/powerbi           ← 스텁, 501 반환 (TODO)
 GET    /api/classifications      시스템·카테고리 목록(사용 안 함 포함, 표시 순서대로) — 로그인 사용자 누구나
 
 GET    /api/me                   현재 로그인 사용자 (개발 환경은 DevAuth:UserEmail 사용자)
+GET    /api/users/{id}/photo     프로필 사진(Graph, 96x96) — 없으면 404 → 화면은 이름 첫 글자
 PUT    /api/me/timezone          { timeZone } 브라우저 시간대 저장 (IANA, 모르는 값은 400)
 PUT    /api/me/locale            { locale } 화면·알림 언어 저장 ("ko"|"en", 그 외 400)
 GET    /api/auth/login?returnUrl=  Entra 로그인 시작 (익명 허용, 로그인 후 returnUrl로)

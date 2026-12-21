@@ -4,10 +4,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { UserAvatar } from "@/shared/components/UserAvatar"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { MOCK_USERS } from "@/shared/api/mockUsers"
-import { avatarColor, initials } from "@/shared/lib/format"
 import { PlusIcon, StarIcon, XIcon } from "lucide-react"
 import { t } from "@/shared/i18n"
 
@@ -39,14 +38,7 @@ export function AssigneePicker({
           key={a.userId}
           className="flex items-center gap-1.5 rounded-full border border-border bg-secondary py-1 pr-2.5 pl-1 text-xs"
         >
-          <Avatar size="sm" className="size-5">
-            <AvatarFallback
-              style={{ backgroundColor: avatarColor(a.name), color: "#0B1116" }}
-              className="text-[9px] font-bold"
-            >
-              {initials(a.name)}
-            </AvatarFallback>
-          </Avatar>
+          <UserAvatar userId={a.userId} name={a.name} className="size-5" fallbackClassName="text-[9px]" />
           <span className="font-medium text-foreground">{a.name}</span>
           {a.isPrimary && (
             <Tooltip>
