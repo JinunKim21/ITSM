@@ -48,7 +48,7 @@ export const boardColumns: ColumnDef<typeof boardTableFeatures, TicketListItemDt
     cell: ({ row }) => {
       const ticket = row.original
       return (
-        <div className="max-w-[280px]">
+        <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
             <span className="truncate">{ticket.title}</span>
             {ticket.assigneeCount === 0 && ticket.status !== "Closed" && (
@@ -124,7 +124,11 @@ function ClassificationCell({ name }: { name: string }) {
   )
 }
 
-/** columns 배열과 순서를 맞춘 고정 폭 (colgroup용). 제목 칸만 남는 공간을 채우도록 비워둔다. */
+/**
+ * columns 배열과 순서를 맞춘 고정 폭 (colgroup용) — 개수도 columns와 같아야 한다(남으면 표 끝에 빈 열이 생김).
+ * 제목 칸만 비워 두어 남는 공간을 전부 쓴다(표는 table-fixed라 긴 제목은 그 폭 안에서 말줄임).
+ */
 export const BOARD_COLUMN_WIDTHS = [
-  "32px", "76px", undefined, "130px", "140px", "110px", "170px", "100px", "90px", "90px",
+  // 선택, ID, 제목, 시스템, 카테고리, 담당자, 상태, SLA, 업데이트
+  "32px", "76px", undefined, "150px", "160px", "110px", "170px", "100px", "90px",
 ] as const

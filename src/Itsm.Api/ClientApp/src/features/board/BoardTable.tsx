@@ -77,8 +77,9 @@ export function BoardTable({
   const showGroupHeaders = groups.length > 1 || (groups.length === 1 && groups[0].key !== "all")
 
   return (
-    <div className={cn("overflow-hidden rounded-[10px] border border-border bg-card", isFetching && "opacity-70")}>
-      <table className="w-full border-collapse">
+    <div className={cn("overflow-x-auto rounded-[10px] border border-border bg-card", isFetching && "opacity-70")}>
+      {/* table-fixed: colgroup 폭을 그대로 지키고 제목 칸이 나머지를 다 쓴다. 최소 폭보다 좁은 창에서는 제목을 짓누르지 않고 가로 스크롤. */}
+      <table className="w-full min-w-[1100px] table-fixed border-collapse">
         <colgroup>
           {BOARD_COLUMN_WIDTHS.map((w, i) => (
             <col key={i} style={w ? { width: w } : undefined} />
