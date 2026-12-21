@@ -1,5 +1,5 @@
 import type { TicketGroupDto, TicketListItemDto, TicketListQuery, TicketListResponse } from "./types"
-import { STATUS_META, PRIORITY_META, TYPE_META } from "@/shared/lib/enumMeta"
+import { STATUS_META, PRIORITY_META } from "@/shared/lib/enumMeta"
 import { GROUP_BY_LABELS } from "./labels"
 
 // 개발 초기(API 미연동) 단계에서 게시판 UI(필터/그룹/정렬/벌크액션)를 먼저 확인하기 위한 목 데이터.
@@ -28,7 +28,10 @@ export const MOCK_TICKET_ITEMS: TicketListItemDto[] = [
     id: 1042,
     ticketNumber: "HD-1042",
     title: "노트북 배터리가 30분 만에 방전돼요",
-    type: "Hardware",
+    systemId: 9,
+    systemName: "기타",
+    categoryId: 2,
+    categoryName: "Bug/Error",
     priority: "Normal",
     status: "InProgress",
     pingPongReason: null,
@@ -46,7 +49,10 @@ export const MOCK_TICKET_ITEMS: TicketListItemDto[] = [
     id: 1041,
     ticketNumber: "HD-1041",
     title: "회사 메일에 로그인이 안돼요",
-    type: "Account",
+    systemId: 9,
+    systemName: "기타",
+    categoryId: 6,
+    categoryName: "System Admin Req",
     priority: "Urgent",
     status: "InProgress",
     pingPongReason: "VendorCheck",
@@ -64,7 +70,10 @@ export const MOCK_TICKET_ITEMS: TicketListItemDto[] = [
     id: 1039,
     ticketNumber: "HD-1039",
     title: "Figma 라이선스 추가 요청",
-    type: "Software",
+    systemId: 8,
+    systemName: "SAP",
+    categoryId: 2,
+    categoryName: "Bug/Error",
     priority: "Normal",
     status: "InProgress",
     pingPongReason: "UserReply",
@@ -82,7 +91,10 @@ export const MOCK_TICKET_ITEMS: TicketListItemDto[] = [
     id: 1035,
     ticketNumber: "HD-1035",
     title: "VPN 연결 계속 끊김",
-    type: "Network",
+    systemId: 9,
+    systemName: "기타",
+    categoryId: 2,
+    categoryName: "Bug/Error",
     priority: "Normal",
     status: "Triage",
     pingPongReason: null,
@@ -100,7 +112,10 @@ export const MOCK_TICKET_ITEMS: TicketListItemDto[] = [
     id: 1030,
     ticketNumber: "HD-1030",
     title: "모니터 지급 요청 (신규 입사자)",
-    type: "Hardware",
+    systemId: 9,
+    systemName: "기타",
+    categoryId: 2,
+    categoryName: "Bug/Error",
     priority: "Normal",
     status: "Resolved",
     pingPongReason: null,
@@ -118,7 +133,10 @@ export const MOCK_TICKET_ITEMS: TicketListItemDto[] = [
     id: 1021,
     ticketNumber: "HD-1021",
     title: "사내 그룹웨어 접속 오류",
-    type: "Software",
+    systemId: 8,
+    systemName: "SAP",
+    categoryId: 2,
+    categoryName: "Bug/Error",
     priority: "Urgent",
     status: "Reopened",
     pingPongReason: null,
@@ -136,7 +154,10 @@ export const MOCK_TICKET_ITEMS: TicketListItemDto[] = [
     id: 1018,
     ticketNumber: "HD-1018",
     title: "회의실 A 프로젝터 화면 안나옴",
-    type: "Hardware",
+    systemId: 9,
+    systemName: "기타",
+    categoryId: 2,
+    categoryName: "Bug/Error",
     priority: "Normal",
     status: "Closed",
     pingPongReason: null,
@@ -154,7 +175,10 @@ export const MOCK_TICKET_ITEMS: TicketListItemDto[] = [
     id: 1044,
     ticketNumber: "HD-1044",
     title: "신규 입사자 계정 생성 요청",
-    type: "Account",
+    systemId: 9,
+    systemName: "기타",
+    categoryId: 6,
+    categoryName: "System Admin Req",
     priority: "Normal",
     status: "Received",
     pingPongReason: null,
@@ -176,8 +200,10 @@ function groupKeyFor(item: TicketListItemDto, groupBy: TicketListQuery["groupBy"
       return { key: item.status, label: STATUS_META[item.status].label }
     case "priority":
       return { key: item.priority, label: PRIORITY_META[item.priority].label }
-    case "type":
-      return { key: item.type, label: TYPE_META[item.type] }
+    case "system":
+      return { key: String(item.systemId), label: item.systemName }
+    case "category":
+      return { key: String(item.categoryId), label: item.categoryName }
     case "assignee":
       return item.primaryAssignee
         ? { key: String(item.primaryAssignee.userId), label: item.primaryAssignee.name }
@@ -192,7 +218,8 @@ export function buildMockTicketListResponse(query: TicketListQuery): TicketListR
   let items = MOCK_TICKET_ITEMS.filter((t) => {
     if (query.status.length > 0 && !query.status.includes(t.status)) return false
     if (query.priority.length > 0 && !query.priority.includes(t.priority)) return false
-    if (query.type.length > 0 && !query.type.includes(t.type)) return false
+    if (query.systemIds.length > 0 && !query.systemIds.includes(t.systemId)) return false
+    if (query.categoryIds.length > 0 && !query.categoryIds.includes(t.categoryId)) return false
     if (query.assigneeId !== null && t.primaryAssignee?.userId !== query.assigneeId) return false
     if (query.observerId !== null) return false // mock 목록 데이터에는 참조자 정보가 없다("내 참조"는 실제 API로 확인)
     if (query.pingPongOnly && !t.pingPongReason) return false

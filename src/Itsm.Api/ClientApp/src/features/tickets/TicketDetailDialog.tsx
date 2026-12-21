@@ -10,9 +10,11 @@ import { isVersionConflict } from "@/shared/api/versionConflict"
 import { useTicketQuery, useUpdateTicketMutation } from "./api"
 import { useTicketEdits } from "./useTicketEdits"
 import { useConfirm } from "@/shared/components/confirm/useConfirm"
-import { DetailColumns, MetaRow, SectionLabel } from "./detailLayout"
+import { ChangedMark, DetailColumns, MetaRow, SectionLabel } from "./detailLayout"
 import { NewTicketForm } from "./NewTicketForm"
-import { PRIORITY_META, TYPE_META } from "@/shared/lib/enumMeta"
+import { PRIORITY_META } from "@/shared/lib/enumMeta"
+import { useClassificationsQuery } from "@/features/classification/api"
+import { ClassificationSelect } from "@/features/classification/ClassificationSelect"
 import { formatDateTime, formatPausedDuration } from "@/shared/lib/format"
 import { StatusBadge, PingPongTag } from "@/features/status-workflow/StatusBadge"
 import { PriorityDot } from "@/shared/components/PriorityDot"
@@ -30,7 +32,7 @@ import { t } from "@/shared/i18n"
 /**
  * 티켓 상세 모달. (이전에는 오른쪽 Sheet 드로어였음 — 본문/타임라인을 넓게 보기 위해 모달로 교체.)
  * 왼쪽: 요청 내용 · 연관 티켓 · 활동 내역(댓글+상태이력)+댓글 입력 — 독립 스크롤.
- * 오른쪽 사이드바: 상태/지연 사유 · 담당자 · 참조자 · 상세 정보 — 독립 스크롤.
+ * 오른쪽 사이드바: 상태/지연 사유 · 담당자 · 참조자 · 상세 정보(시스템·카테고리 변경 포함) — 독립 스크롤.
  *   사이드바 변경은 바로 반영하지 않고 하단 저장 바의 "저장"으로 한 번에 보낸다(useTicketEdits, PATCH /api/tickets/{id}).
  *   저장하지 않은 채 닫거나 다른 티켓으로 가면 확인을 받는다. 댓글은 자체 "등록" 버튼으로 따로 저장된다.
  * 열림 상태는 URL이 기준이다: /tickets/:id면 열리고, 닫으면 "/"로 돌아간다(딥링크·새로고침 유지).
@@ -45,6 +47,7 @@ export function TicketDetailDialog() {
   const ticketQuery = useTicketQuery(selectedTicketId)
   const ticket = ticketQuery.data
   const edits = useTicketEdits(ticket)
+  const classifications = useClassificationsQuery().data
   const save = useUpdateTicketMutation(ticket?.id ?? -1)
   const queryClient = useQueryClient()
 
@@ -130,7 +133,7 @@ export function TicketDetailDialog() {
               </div>
               <DialogTitle className="mt-2 font-display text-xl leading-snug font-bold">{ticket.title}</DialogTitle>
               <DialogDescription className="mt-1 text-xs text-foreground/70">
-                {ticket.requesterName} · {TYPE_META[ticket.type]} · {PRIORITY_META[ticket.priority].label} ·{" "}
+                {ticket.requesterName} · {ticket.systemName} · {ticket.categoryName} · {PRIORITY_META[ticket.priority].label} ·{" "}
                 {t("ticket.receivedAt", { time: formatDateTime(ticket.createdAt) })}
               </DialogDescription>
             </div>
@@ -210,14 +213,35 @@ export function TicketDetailDialog() {
                 </div>
 
                 <div className="mt-6">
-                  <SectionLabel>{t("ticket.sections.details")}</SectionLabel>
+                  <SectionLabel>
+                    {t("ticket.sections.details")}
+                    <ChangedMark show={edits.changed.system || edits.changed.category} />
+                  </SectionLabel>
                   <div className="divide-y divide-border rounded-lg border border-border bg-background px-3">
+                    {/* 시스템·카테고리는 잘못 분류된 티켓을 고칠 수 있게 여기서 바꾼다(하단 "저장"으로 함께 저장). */}
+                    <MetaRow label={t("ticket.meta.system")}>
+                      <ClassificationSelect
+                        items={classifications?.systems}
+                        value={edits.systemId}
+                        onChange={edits.setSystemId}
+                        placeholder={ticket.systemName}
+                        className="h-7 w-44 text-xs"
+                      />
+                    </MetaRow>
+                    <MetaRow label={t("ticket.meta.category")}>
+                      <ClassificationSelect
+                        items={classifications?.categories}
+                        value={edits.categoryId}
+                        onChange={edits.setCategoryId}
+                        placeholder={ticket.categoryName}
+                        className="h-7 w-44 text-xs"
+                      />
+                    </MetaRow>
                     <MetaRow label={t("ticket.meta.requester")}>{ticket.requesterName}</MetaRow>
                     {/* 등록자(Creator) = 최초 접수 상태 이벤트의 행위자. 요청자와 다를 수 있다(대리 접수). */}
                     <MetaRow label={t("ticket.meta.creator")}>
                       {ticket.timeline.find((e) => e.kind === "StatusChange" && e.fromStatus == null)?.changedByName ?? "—"}
                     </MetaRow>
-                    <MetaRow label={t("ticket.meta.type")}>{TYPE_META[ticket.type]}</MetaRow>
                     <MetaRow label={t("ticket.meta.priority")}>
                       <PriorityDot priority={ticket.priority} />
                     </MetaRow>

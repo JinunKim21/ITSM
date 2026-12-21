@@ -11,28 +11,69 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { PRIORITY_META, STATUS_META, TYPE_META } from "@/shared/lib/enumMeta"
+import { PRIORITY_META, STATUS_META } from "@/shared/lib/enumMeta"
+import { useClassificationsQuery } from "@/features/classification/api"
+import type { ClassificationItemDto } from "@/features/classification/types"
 import { GROUP_BY_LABELS, SORT_BY_LABELS } from "./labels"
-import { setGroupBy, setPriorityFilter, setSearch, setSort, setStatusFilter, setTypeFilter } from "./boardSlice"
-import type { TicketPriority, TicketStatus, TicketType } from "@/shared/api/types"
+import {
+  setCategoryFilter,
+  setGroupBy,
+  setPriorityFilter,
+  setSearch,
+  setSort,
+  setStatusFilter,
+  setSystemFilter,
+} from "./boardSlice"
+import type { TicketPriority, TicketStatus } from "@/shared/api/types"
 import type { GroupByOption, SortByOption } from "./types"
 import { ChevronDownIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
 import { t } from "@/shared/i18n"
 
-const TYPE_OPTIONS: TicketType[] = ["Hardware", "Account", "Software", "Network"]
 const PRIORITY_OPTIONS: TicketPriority[] = ["Urgent", "Normal"]
 const STATUS_OPTIONS: TicketStatus[] = ["Received", "Triage", "InProgress", "Resolved", "Reopened", "Closed"]
-const GROUP_BY_OPTIONS: GroupByOption[] = ["status", "assignee", "priority", "type", "none"]
+const GROUP_BY_OPTIONS: GroupByOption[] = ["status", "assignee", "priority", "system", "category", "none"]
 const SORT_BY_OPTIONS: SortByOption[] = ["updatedAt", "createdAt", "priority", "status", "ticketNumber"]
+
+/**
+ * 시스템·카테고리 필터 체크 항목. 사용 안 함 항목도 넣는다(그 항목의 기존 티켓을 찾을 수 있게) — 흐리게 표시.
+ */
+function IdCheckboxItems({
+  items,
+  selected,
+  onChange,
+}: {
+  items: ClassificationItemDto[] | undefined
+  selected: number[]
+  onChange: (ids: number[]) => void
+}) {
+  return (
+    <>
+      {items?.map((item) => (
+        <DropdownMenuCheckboxItem
+          key={item.id}
+          checked={selected.includes(item.id)}
+          onCheckedChange={(checked) =>
+            onChange(checked ? [...selected, item.id] : selected.filter((x) => x !== item.id))
+          }
+          onSelect={(e) => e.preventDefault()}
+          className={cn(!item.isActive && "text-muted-foreground")}
+        >
+          {item.name}
+        </DropdownMenuCheckboxItem>
+      ))}
+    </>
+  )
+}
 
 export function BoardToolbar() {
   const dispatch = useAppDispatch()
-  const { status, priority, type, groupBy, sortBy, sortDir, search } = useAppSelector((s) => s.board)
+  const { status, priority, systemIds, categoryIds, groupBy, sortBy, sortDir, search } = useAppSelector((s) => s.board)
+  const classifications = useClassificationsQuery().data
   const [searchDraft, setSearchDraft] = useState(search)
 
-  const filterCount = status.length + priority.length + type.length
+  const filterCount = status.length + priority.length + systemIds.length + categoryIds.length
   const trigger = "flex items-center gap-1.5 rounded-lg border border-border bg-secondary px-3 py-2 text-[12.5px] font-semibold text-muted-foreground hover:text-foreground hover:border-muted-foreground transition-colors"
   const triggerActive = "border-primary text-primary bg-primary/10 hover:border-primary"
 
@@ -61,19 +102,19 @@ export function BoardToolbar() {
             </DropdownMenuCheckboxItem>
           ))}
           <DropdownMenuSeparator />
-          <DropdownMenuLabel>{t("board.toolbar.type")}</DropdownMenuLabel>
-          {TYPE_OPTIONS.map((opt) => (
-            <DropdownMenuCheckboxItem
-              key={opt}
-              checked={type.includes(opt)}
-              onCheckedChange={(checked) =>
-                dispatch(setTypeFilter(checked ? [...type, opt] : type.filter((x) => x !== opt)))
-              }
-              onSelect={(e) => e.preventDefault()}
-            >
-              {TYPE_META[opt]}
-            </DropdownMenuCheckboxItem>
-          ))}
+          <DropdownMenuLabel>{t("board.toolbar.system")}</DropdownMenuLabel>
+          <IdCheckboxItems
+            items={classifications?.systems}
+            selected={systemIds}
+            onChange={(ids) => dispatch(setSystemFilter(ids))}
+          />
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>{t("board.toolbar.category")}</DropdownMenuLabel>
+          <IdCheckboxItems
+            items={classifications?.categories}
+            selected={categoryIds}
+            onChange={(ids) => dispatch(setCategoryFilter(ids))}
+          />
           <DropdownMenuSeparator />
           <DropdownMenuLabel>{t("board.toolbar.priority")}</DropdownMenuLabel>
           {PRIORITY_OPTIONS.map((opt) => (

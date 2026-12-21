@@ -5,8 +5,9 @@ import { PING_PONG_META, STATUS_META } from "@/shared/lib/enumMeta"
 import type { PingPongReason, TicketStatus } from "@/shared/api/types"
 import type { TicketDetailDto, UpdateTicketRequest } from "./types"
 import { t } from "@/shared/i18n"
+import { useClassificationsQuery } from "@/features/classification/api"
 
-// 상세 모달의 "저장 전 변경 사항". 상태·지연 사유·담당자·참조자는 고르는 즉시 서버에 보내지 않고 여기 모아 두었다가
+// 상세 모달의 "저장 전 변경 사항". 상태·지연 사유·담당자·참조자·시스템·카테고리는 고르는 즉시 서버에 보내지 않고 여기 모아 두었다가
 // "저장"을 눌렀을 때 PATCH /api/tickets/{id} 한 번으로 보낸다 — 잘못 누른 것까지 알림(메일)이 가지 않게,
 // 그리고 저장 1번 = 알림 1건이 되도록.
 //
@@ -20,6 +21,8 @@ interface Edits {
   pingPongReason?: PingPongReason | null
   assignees?: AssigneePickerItem[]
   observers?: ObserverPickerItem[]
+  systemId?: number
+  categoryId?: number
 }
 
 const sameIds = (a: { userId: number }[], b: { userId: number }[]) =>
@@ -34,6 +37,9 @@ export function useTicketEdits(ticket: TicketDetailDto | undefined) {
     setState({ ticketId: ticket.id, edits: { ...edits, ...patch } })
   }
   const reset = () => setState({ ticketId: null, edits: {} })
+  const classifications = useClassificationsQuery().data
+  const systemName = (id: number) => classifications?.systems.find((s) => s.id === id)?.name ?? `#${id}`
+  const categoryName = (id: number) => classifications?.categories.find((c) => c.id === id)?.name ?? `#${id}`
 
   // ---- 화면에 보여줄 값(서버 값 + 편집) ----
   const serverAssignees: AssigneePickerItem[] =
@@ -47,6 +53,8 @@ export function useTicketEdits(ticket: TicketDetailDto | undefined) {
   const assignees = edits.assignees ?? serverAssignees
   const observers = edits.observers ?? serverObservers
   const statusReason = edits.statusReason ?? ""
+  const systemId = edits.systemId ?? ticket?.systemId ?? 0
+  const categoryId = edits.categoryId ?? ticket?.categoryId ?? 0
 
   // ---- 바뀐 것 ----
   const statusChanged = !!ticket && status !== ticket.status
@@ -56,7 +64,9 @@ export function useTicketEdits(ticket: TicketDetailDto | undefined) {
     (!sameIds(edits.assignees, serverAssignees) ||
       edits.assignees.find((a) => a.isPrimary)?.userId !== serverAssignees.find((a) => a.isPrimary)?.userId)
   const observersChanged = !!edits.observers && !sameIds(edits.observers, serverObservers)
-  const isDirty = statusChanged || pingPongChanged || assigneesChanged || observersChanged
+  const systemChanged = !!ticket && systemId !== ticket.systemId
+  const categoryChanged = !!ticket && categoryId !== ticket.categoryId
+  const isDirty = statusChanged || pingPongChanged || assigneesChanged || observersChanged || systemChanged || categoryChanged
 
   /** 저장할 수 없는 이유(예: 재오픈 사유 없음). 없으면 null. */
   const blocker = statusChanged && status === "Reopened" && !statusReason.trim() ? t("ticket.edits.reopenReasonRequired") : null
@@ -65,6 +75,8 @@ export function useTicketEdits(ticket: TicketDetailDto | undefined) {
   const summary: string[] = []
   if (ticket) {
     if (statusChanged) summary.push(t("ticket.edits.status", { from: STATUS_META[ticket.status].label, to: STATUS_META[status].label }))
+    if (systemChanged) summary.push(t("ticket.edits.system", { from: ticket.systemName, to: systemName(systemId) }))
+    if (categoryChanged) summary.push(t("ticket.edits.category", { from: ticket.categoryName, to: categoryName(categoryId) }))
     if (pingPongChanged)
       summary.push(
         t("ticket.edits.pingPong", {
@@ -100,6 +112,8 @@ export function useTicketEdits(ticket: TicketDetailDto | undefined) {
     }
     if (assigneesChanged) body.assignees = assignees.map((a) => ({ userId: a.userId, isPrimary: a.isPrimary }))
     if (assigneesChanged || observersChanged) body.observers = observers.map((o) => ({ userId: o.userId }))
+    if (systemChanged) body.systemId = systemId
+    if (categoryChanged) body.categoryId = categoryId
     return body
   }
 
@@ -107,6 +121,8 @@ export function useTicketEdits(ticket: TicketDetailDto | undefined) {
   const setStatus = (next: TicketStatus) => update({ status: next, statusReason: next === "Reopened" ? statusReason : "" })
   const setStatusReason = (reason: string) => update({ statusReason: reason })
   const setPingPongReason = (next: PingPongReason | null) => update({ pingPongReason: next })
+  const setSystemId = (id: number) => update({ systemId: id })
+  const setCategoryId = (id: number) => update({ categoryId: id })
 
   const addAssignee = (userId: number, name: string) => {
     if (assignees.some((a) => a.userId === userId)) return
@@ -135,7 +151,16 @@ export function useTicketEdits(ticket: TicketDetailDto | undefined) {
     pingPongReason,
     assignees,
     observers,
-    changed: { status: statusChanged, pingPong: pingPongChanged, assignees: assigneesChanged, observers: observersChanged },
+    systemId,
+    categoryId,
+    changed: {
+      status: statusChanged,
+      pingPong: pingPongChanged,
+      assignees: assigneesChanged,
+      observers: observersChanged,
+      system: systemChanged,
+      category: categoryChanged,
+    },
     isDirty,
     blocker,
     summary,
@@ -144,6 +169,8 @@ export function useTicketEdits(ticket: TicketDetailDto | undefined) {
     setStatus,
     setStatusReason,
     setPingPongReason,
+    setSystemId,
+    setCategoryId,
     addAssignee,
     removeAssignee,
     addObserver,

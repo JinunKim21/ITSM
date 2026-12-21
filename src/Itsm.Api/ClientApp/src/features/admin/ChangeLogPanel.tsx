@@ -1,15 +1,22 @@
-import { labelRecord, PRIORITY_META, TYPE_META } from "@/shared/lib/enumMeta"
+import { labelRecord, PRIORITY_META } from "@/shared/lib/enumMeta"
 import { formatDateTime } from "@/shared/lib/format"
-import type { TicketPriority, TicketType } from "@/shared/api/types"
+import type { TicketPriority } from "@/shared/api/types"
 import { useAdminUsersQuery, useAppSettingsQuery, useChangeLogsQuery } from "./api"
 import { tableWrapClass, tdClass, thClass } from "./adminTable"
 import type { SettingChangeLogDto } from "./types"
 import { t } from "@/shared/i18n"
 
-// 설정 변경 이력(최신 200건). 서버는 원시 값(필드명, "Hardware/Urgent", "true")을 저장하고, 화면에서 사람이 읽는 말로 바꾼다.
+// 설정 변경 이력(최신 200건). 서버는 원시 값(필드명, "Bug/Error/Urgent", "true")을 저장하고, 화면에서 사람이 읽는 말로 바꾼다.
 
-const CATEGORY_LABEL = labelRecord<SettingChangeLogDto["category"]>(["SlaPolicy", "AppSetting", "UserAdmin"], (k) =>
-  t(`admin.logs.categories.${k}`),
+const CATEGORY_LABEL = labelRecord<SettingChangeLogDto["category"]>(
+  ["SlaPolicy", "AppSetting", "UserAdmin", "TicketSystem", "TicketCategory"],
+  (k) => t(`admin.logs.categories.${k}`),
+)
+
+type ClassificationField = "Created" | "Name" | "IsActive" | "SortOrder"
+const CLASSIFICATION_FIELD_LABEL: Readonly<Record<string, string>> = labelRecord<ClassificationField>(
+  ["Created", "Name", "IsActive", "SortOrder"],
+  (k) => t(`admin.logs.classificationFields.${k}`),
 )
 
 type SlaField = "FirstResponseHours" | "ResolutionHours" | "AutoCloseDaysAfterResolved"
@@ -28,9 +35,24 @@ export function ChangeLogPanel() {
     const to = log.newValue ?? "—"
     switch (log.category) {
       case "SlaPolicy": {
-        const [type, priority] = log.target.split("/") as [TicketType, TicketPriority]
-        const target = `${TYPE_META[type] ?? type} · ${PRIORITY_META[priority]?.label ?? priority}`
+        // "{카테고리명}/{우선순위}" — 카테고리 이름에 "/"가 들어갈 수 있어(Bug/Error) 마지막 "/"로 나눈다.
+        // 2026-12-21 전 기록은 "Hardware/Urgent"처럼 옛 유형이 앞에 있다 — 그대로 보여준다.
+        const slash = log.target.lastIndexOf("/")
+        const category = log.target.slice(0, slash)
+        const priority = log.target.slice(slash + 1) as TicketPriority
+        const target = `${category} · ${PRIORITY_META[priority]?.label ?? priority}`
         return { target, field: SLA_FIELD_LABEL[log.field] ?? log.field, from, to }
+      }
+      case "TicketSystem":
+      case "TicketCategory": {
+        const state = (v: string | null) =>
+          v === "true" ? t("admin.classification.active") : v === "false" ? t("admin.classification.inactive") : (v ?? "—")
+        return {
+          target: log.target === "*" ? t("admin.logs.allItems") : log.target,
+          field: CLASSIFICATION_FIELD_LABEL[log.field] ?? log.field,
+          from: log.field === "IsActive" ? state(log.oldValue) : from,
+          to: log.field === "IsActive" ? state(log.newValue) : to,
+        }
       }
       case "AppSetting": {
         const s = settings?.find((x) => x.key === log.target)

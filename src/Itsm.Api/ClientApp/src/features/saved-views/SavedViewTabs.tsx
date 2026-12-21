@@ -49,7 +49,8 @@ export function SavedViewTabs() {
     const filters: BoardFilters = {
       status: board.status,
       priority: board.priority,
-      type: board.type,
+      systemIds: board.systemIds,
+      categoryIds: board.categoryIds,
       assigneeId: board.assigneeId,
       observerId: board.observerId ?? null,
       pingPongOnly: board.pingPongOnly,

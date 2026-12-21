@@ -9,7 +9,8 @@ export function listTickets(query: TicketListQuery): Promise<TicketListResponse>
   const qs = buildQueryString({
     status: query.status.join(","),
     priority: query.priority.join(","),
-    type: query.type.join(","),
+    systemId: query.systemIds.join(","),
+    categoryId: query.categoryIds.join(","),
     assigneeId: query.assigneeId,
     observerId: query.observerId,
     pingPongOnly: query.pingPongOnly ? true : undefined,

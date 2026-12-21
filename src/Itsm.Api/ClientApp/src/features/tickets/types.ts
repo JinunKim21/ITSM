@@ -1,7 +1,7 @@
 import type { AddAssigneeRequest, AssigneeDto } from "@/features/assignees/types"
 import type { AddObserverRequest, ObserverDto } from "@/features/observers/types"
 import type { AttachmentDto } from "@/features/attachments/types"
-import type { PingPongReason, TicketPriority, TicketStatus, TicketType } from "@/shared/api/types"
+import type { PingPongReason, TicketPriority, TicketStatus } from "@/shared/api/types"
 
 // 백엔드 Features/Tickets/TicketDtos.cs, TicketTimelineEntryDto.cs와 짝.
 
@@ -42,7 +42,10 @@ export interface TicketDetailDto {
   description: string
   requesterId: number
   requesterName: string
-  type: TicketType
+  systemId: number
+  systemName: string
+  categoryId: number
+  categoryName: string
   priority: TicketPriority
   status: TicketStatus
   pingPongReason: PingPongReason | null
@@ -73,7 +76,10 @@ export interface CreateTicketRequest {
   title: string
   description: string
   requesterId: number
-  type: TicketType
+  /** 사용 중인 시스템만(features/classification). */
+  systemId: number
+  /** 사용 중인 카테고리만. SLA 정책이 카테고리 × 우선순위로 정해진다. */
+  categoryId: number
   priority: TicketPriority
   /** 첫 isPrimary=true 항목(없으면 첫 항목)이 대표 담당자 */
   assignees?: AddAssigneeRequest[]
@@ -88,7 +94,9 @@ export interface CreateTicketRequest {
 export interface UpdateTicketRequest {
   title?: string
   description?: string
-  type?: TicketType
+  /** 지금 값과 다르면 사용 중인 항목이어야 한다. */
+  systemId?: number
+  categoryId?: number
   priority?: TicketPriority
   duplicateOfTicketId?: number
   /** 목표 상태. 현재와 같으면 전이 없음. */

@@ -3,7 +3,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ApiError } from "@/shared/api/client"
-import { PRIORITY_META, TYPE_META } from "@/shared/lib/enumMeta"
+import { PRIORITY_META } from "@/shared/lib/enumMeta"
 import { PriorityDot } from "@/shared/components/PriorityDot"
 import { useSlaPoliciesQuery, useUpdateSlaPolicyMutation } from "./api"
 import { numberInputClass, tableWrapClass, tdClass, thClass } from "./adminTable"
@@ -11,7 +11,7 @@ import type { SlaPolicyDto } from "./types"
 import { t } from "@/shared/i18n"
 import { Trans } from "react-i18next"
 
-// 유형×우선순위별 SLA 정책. 바꾼 값은 이미 진행 중이거나 해결된 티켓에도 바로 적용된다
+// 카테고리×우선순위별 SLA 정책(카테고리를 추가하면 두 행이 기본값으로 생긴다 — 시스템·카테고리 탭). 바꾼 값은 이미 진행 중이거나 해결된 티켓에도 바로 적용된다
 // (SLA 초과 표시와 자동 종료가 매번 현재 정책으로 다시 계산하므로).
 
 export function SlaPolicyPanel() {
@@ -29,7 +29,7 @@ export function SlaPolicyPanel() {
         <table className="w-full border-collapse">
           <thead>
             <tr>
-              <th className={thClass}>{t("admin.sla.type")}</th>
+              <th className={thClass}>{t("admin.sla.category")}</th>
               <th className={thClass}>{t("admin.sla.priority")}</th>
               <th className={thClass}>{t("admin.sla.firstResponse")}</th>
               <th className={thClass}>{t("admin.sla.resolution")}</th>
@@ -94,7 +94,7 @@ function SlaPolicyRow({ policy }: { policy: SlaPolicyDto }) {
       {
         onSuccess: () =>
           toast.success(
-            t("admin.sla.saved", { target: `${TYPE_META[policy.type]} · ${PRIORITY_META[policy.priority].label}` }),
+            t("admin.sla.saved", { target: `${policy.categoryName} · ${PRIORITY_META[policy.priority].label}` }),
           ),
         onError: (err) => toast.error(err instanceof ApiError ? err.message : t("admin.saveFailed")),
       },
@@ -103,7 +103,14 @@ function SlaPolicyRow({ policy }: { policy: SlaPolicyDto }) {
 
   return (
     <tr className={dirty ? "bg-primary/5" : undefined}>
-      <td className={tdClass}>{TYPE_META[policy.type]}</td>
+      <td className={tdClass}>
+        <span className={policy.categoryIsActive ? undefined : "text-muted-foreground"}>{policy.categoryName}</span>
+        {!policy.categoryIsActive && (
+          <span className="ml-1.5 text-[11px] text-muted-foreground" title={t("admin.sla.categoryInactive")}>
+            ({t("common.notInUse")})
+          </span>
+        )}
+      </td>
       <td className={tdClass}>
         <PriorityDot priority={policy.priority} />
       </td>

@@ -10,13 +10,14 @@ import { useCreateTicketMutation } from "./api"
 import { DetailColumns, SectionLabel } from "./detailLayout"
 import { ApiError } from "@/shared/api/client"
 import { MOCK_USERS } from "@/shared/api/mockUsers"
-import { PRIORITY_META, TYPE_META } from "@/shared/lib/enumMeta"
+import { PRIORITY_META } from "@/shared/lib/enumMeta"
+import { useClassificationsQuery } from "@/features/classification/api"
+import { ClassificationSelect } from "@/features/classification/ClassificationSelect"
 import { AssigneePicker, type AssigneePickerItem } from "@/features/assignees/AssigneePicker"
 import { ObserverPicker, type ObserverPickerItem } from "@/features/observers/ObserverPicker"
-import type { TicketPriority, TicketType } from "@/shared/api/types"
+import type { TicketPriority } from "@/shared/api/types"
 import { t } from "@/shared/i18n"
 
-const TYPE_OPTIONS: TicketType[] = ["Hardware", "Account", "Software", "Network"]
 const PRIORITY_OPTIONS: TicketPriority[] = ["Normal", "Urgent"]
 
 function userName(userId: number) {
@@ -48,7 +49,9 @@ export function NewTicketForm() {
 
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
-  const [type, setType] = useState<TicketType | "">("")
+  const classifications = useClassificationsQuery().data
+  const [systemId, setSystemId] = useState<number | null>(null)
+  const [categoryId, setCategoryId] = useState<number | null>(null)
   const [priority, setPriority] = useState<TicketPriority | "">("")
   const [assigneeIds, setAssigneeIds] = useState<number[]>([])
   const [observers, setObservers] = useState<ObserverPickerItem[]>([])
@@ -60,7 +63,7 @@ export function NewTicketForm() {
   }))
 
   const isValid =
-    title.trim().length > 0 && description.trim().length > 0 && requesterId !== "" && type !== "" && priority !== ""
+    title.trim().length > 0 && description.trim().length > 0 && requesterId !== "" && systemId !== null && categoryId !== null && priority !== ""
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -71,7 +74,8 @@ export function NewTicketForm() {
         title: title.trim(),
         description: description.trim(),
         requesterId: Number(requesterId),
-        type: type as TicketType,
+        systemId: systemId!,
+        categoryId: categoryId!,
         priority: priority as TicketPriority,
         assignees: assigneeIds.map((userId, i) => ({ userId, isPrimary: i === 0 })),
         observers: observers.map(({ userId }) => ({ userId })),
@@ -145,19 +149,21 @@ export function NewTicketForm() {
                   </SelectContent>
                 </Select>
               </FieldRow>
-              <FieldRow label={t("ticket.meta.type")} htmlFor="new-ticket-type">
-                <Select value={type} onValueChange={(v) => setType(v as TicketType)}>
-                  <SelectTrigger id="new-ticket-type" size="sm" className="w-full">
-                    <SelectValue placeholder={t("ticket.new.select")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TYPE_OPTIONS.map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {TYPE_META[t]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <FieldRow label={t("ticket.meta.system")} htmlFor="new-ticket-system">
+                <ClassificationSelect
+                  id="new-ticket-system"
+                  items={classifications?.systems}
+                  value={systemId}
+                  onChange={setSystemId}
+                />
+              </FieldRow>
+              <FieldRow label={t("ticket.meta.category")} htmlFor="new-ticket-category">
+                <ClassificationSelect
+                  id="new-ticket-category"
+                  items={classifications?.categories}
+                  value={categoryId}
+                  onChange={setCategoryId}
+                />
               </FieldRow>
               <FieldRow label={t("ticket.meta.priority")} htmlFor="new-ticket-priority">
                 <Select value={priority} onValueChange={(v) => setPriority(v as TicketPriority)}>

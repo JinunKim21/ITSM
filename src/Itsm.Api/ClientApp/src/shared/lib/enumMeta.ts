@@ -1,9 +1,9 @@
-import type { PingPongReason, TicketPriority, TicketStatus, TicketType } from "@/shared/api/types"
+import type { PingPongReason, TicketPriority, TicketStatus } from "@/shared/api/types"
 import { t } from "@/shared/i18n"
 
-// 상태/우선순위/유형/핑퐁 사유의 표시 라벨 + 상태 토큰 클래스 매핑 (여러 기능 공용 — 백엔드 Shared/EnumLabels.cs와 같은 역할).
+// 상태/우선순위/핑퐁 사유의 표시 라벨 + 상태 토큰 클래스 매핑 (여러 기능 공용 — 백엔드 Shared/EnumLabels.cs와 같은 역할).
 // 라벨 문구는 다국어 파일(shared/i18n/locales, enums.*)에 있고, 여기서는 getter로 "읽는 순간의 언어"로 돌려준다
-// (STATUS_META[s].label, TYPE_META[t] 같은 기존 사용처는 그대로).
+// (STATUS_META[s].label 같은 사용처). 시스템·카테고리는 관리자가 관리하는 목록이라 여기 없다(features/classification).
 // 색은 반드시 docs/design-tokens.md의 status-*/priority-* 토큰만 사용한다(임의 색 추가 금지).
 
 // Tailwind는 소스에 "리터럴로" 등장하는 클래스명만 스캔해서 CSS를 생성하기 때문에
@@ -68,7 +68,6 @@ export const PING_PONG_META = labelRecord<PingPongReason>(["UserReply", "VendorC
   t(`enums.pingPong.${k}`),
 )
 
-export const TYPE_META = labelRecord<TicketType>(["Hardware", "Account", "Software", "Network"], (k) => t(`enums.type.${k}`))
 
 export const PRIORITY_META: Record<TicketPriority, { label: string; dotClass: string; textClass: string }> = {
   Urgent: {
