@@ -14,7 +14,6 @@ public class BoardGroupingTests
 
     private static TicketListItemDto Item(
         TicketStatus status = TicketStatus.Received,
-        TicketPriority priority = TicketPriority.Normal,
         int systemId = 1,
         int systemOrder = 1,
         AssigneeDto? primary = null) => new()
@@ -23,7 +22,6 @@ public class BoardGroupingTests
         TicketNumber = "HD-1",
         Title = "t",
         Status = status,
-        Priority = priority,
         SystemId = systemId,
         SystemName = $"system-{systemId}",
         SystemSortOrder = systemOrder,
@@ -64,13 +62,14 @@ public class BoardGroupingTests
     }
 
     [Fact]
-    public void Groups_follow_workflow_order_and_urgent_first()
+    public void Groups_follow_workflow_order()
     {
         var items = new[] { Item(TicketStatus.Closed), Item(TicketStatus.InProgress), Item(TicketStatus.Received) };
         Assert.Equal(["Received", "InProgress", "Closed"], BoardGrouping.Build(items, "status", 10).Select(g => g.Key));
 
-        var byPriority = new[] { Item(priority: TicketPriority.Normal), Item(priority: TicketPriority.Urgent) };
-        Assert.Equal(["Urgent", "Normal"], BoardGrouping.Build(byPriority, "priority", 10).Select(g => g.Key));
+        // 우선순위(2026-12-21 제거)·유형 그룹은 예전 저장된 뷰가 보내도 "그룹 없음"으로 본다.
+        Assert.False(BoardGrouping.IsGrouped("priority"));
+        Assert.False(BoardGrouping.IsGrouped("type"));
     }
 
     [Fact]

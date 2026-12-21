@@ -15,7 +15,7 @@ namespace Itsm.Api.Features.Tickets;
 public static class TicketDetailMapper
 {
     /// <param name="viewer">상세를 보는 현재 사용자(null = 비로그인). 이 티켓의 담당자가 아니면 내부 메모를 빼고, 첨부 삭제 가능 여부도 이 사람 기준.</param>
-    public static TicketDetailDto Map(Ticket ticket, TimeSpan pausedDuration, Dictionary<(int CategoryId, TicketPriority Priority), SlaPolicy> slaPolicies, User? viewer)
+    public static TicketDetailDto Map(Ticket ticket, TimeSpan pausedDuration, Dictionary<int, SlaPolicy> slaPolicies, User? viewer)
     {
         var canViewInternal = InternalNoteAccess.CanView(ticket.Assignees, viewer?.Id);
 
@@ -65,7 +65,6 @@ public static class TicketDetailMapper
             SystemName = ticket.System.Name,
             CategoryId = ticket.CategoryId,
             CategoryName = ticket.Category.Name,
-            Priority = ticket.Priority,
             Status = ticket.Status,
             PingPongReason = ticket.PingPongReason,
             CreatedAt = ticket.CreatedAt,

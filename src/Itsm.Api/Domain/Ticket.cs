@@ -17,11 +17,10 @@ public class Ticket
     public int SystemId { get; set; }
     public TicketSystem System { get; set; } = null!;
 
-    /// <summary>요청 성격 카테고리(관리자가 목록 관리). SLA 정책은 카테고리 × 우선순위.</summary>
+    /// <summary>요청 성격 카테고리(관리자가 목록 관리). SLA 정책은 카테고리별.</summary>
     public int CategoryId { get; set; }
     public TicketCategory Category { get; set; } = null!;
 
-    public TicketPriority Priority { get; set; }
     public TicketStatus Status { get; set; }
 
     /// <summary>

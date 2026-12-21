@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Itsm.Api.Data;
 
 /// <summary>
-/// 개발용 시드 데이터. 사용자 6명, 티켓 10건(다양한 Status/시스템/카테고리/Priority 조합, 일부 핑퐁 정지 상태 포함).
+/// 개발용 시드 데이터. 사용자 6명, 티켓 10건(다양한 Status/시스템/카테고리 조합, 일부 핑퐁 정지 상태 포함).
 /// 프로덕션에서는 절대 실행하지 않는다 — 호출부(Program.cs)에서 Development 환경으로 제한한다.
 /// </summary>
 public static class SeedData
@@ -32,7 +32,7 @@ public static class SeedData
         await context.SaveChangesAsync();
 
         // ---- 시스템·카테고리, SLA 정책 ----
-        // 기본 목록과 카테고리별 SLA 정책(보통·긴급, D-3 자동종료)은 마이그레이션 AddTicketSystemCategory가 넣는다
+        // 기본 목록과 카테고리별 SLA 정책(D-3 자동종료)은 마이그레이션 AddTicketSystemCategory가 넣는다(RemovePriority가 카테고리당 1행으로 줄임)
         // (운영 DB에도 들어가야 하므로 시드가 아니라 마이그레이션). 여기서는 이름으로 찾아 티켓에 붙인다.
         var systems = await context.TicketSystems.ToDictionaryAsync(s => s.Name);
         var categories = await context.TicketCategories.ToDictionaryAsync(c => c.Name);
@@ -49,7 +49,6 @@ public static class SeedData
             Description = "충전을 해도 배터리 지속 시간이 급격히 짧아졌습니다. 확인 부탁드립니다.",
             RequesterId = yujin.Id,
             SystemId = Sys("기타"), CategoryId = Cat("Bug/Error"),
-            Priority = TicketPriority.Urgent,
             Status = TicketStatus.Received,
             CreatedAt = now.AddDays(-1).AddHours(-2),
             UpdatedAt = now.AddDays(-1).AddHours(-2)
@@ -63,7 +62,6 @@ public static class SeedData
             Description = "그룹웨어 접속 시 간헐적으로 500 에러 페이지가 뜹니다.",
             RequesterId = haneul.Id,
             SystemId = Sys("전결/웹전표/비관시"), CategoryId = Cat("Bug/Error"),
-            Priority = TicketPriority.Normal,
             Status = TicketStatus.Triage,
             CreatedAt = now.AddDays(-3),
             UpdatedAt = now.AddHours(-5)
@@ -77,7 +75,6 @@ public static class SeedData
             Description = "마케팅팀 신규 입사자의 공유 드라이브 접근 권한이 필요합니다.",
             RequesterId = dohyun.Id,
             SystemId = Sys("MANSA"), CategoryId = Cat("System Admin Req"),
-            Priority = TicketPriority.Normal,
             Status = TicketStatus.InProgress,
             PingPongReason = Domain.PingPongReason.UserReply,
             CreatedAt = now.AddDays(-4),
@@ -92,7 +89,6 @@ public static class SeedData
             Description = "3층 대회의실 유선랜이 간헐적으로 끊깁니다. 화상회의 중 영향 있음.",
             RequesterId = yujin.Id,
             SystemId = Sys("기타"), CategoryId = Cat("Bug/Error"),
-            Priority = TicketPriority.Urgent,
             Status = TicketStatus.InProgress,
             CreatedAt = now.AddDays(-2),
             UpdatedAt = now.AddHours(-3)
@@ -106,7 +102,6 @@ public static class SeedData
             Description = "외장 모니터 연결 시 화면이 주기적으로 깜빡입니다.",
             RequesterId = haneul.Id,
             SystemId = Sys("기타"), CategoryId = Cat("Bug/Error"),
-            Priority = TicketPriority.Normal,
             Status = TicketStatus.Resolved,
             CreatedAt = now.AddDays(-6),
             UpdatedAt = now.AddDays(-1),
@@ -121,7 +116,6 @@ public static class SeedData
             Description = "Adobe 라이선스가 만료되어 프로그램이 실행되지 않습니다.",
             RequesterId = dohyun.Id,
             SystemId = Sys("PLM"), CategoryId = Cat("Upgrade"),
-            Priority = TicketPriority.Urgent,
             Status = TicketStatus.Resolved,
             CreatedAt = now.AddDays(-8),
             UpdatedAt = now.AddDays(-3),
@@ -136,7 +130,6 @@ public static class SeedData
             Description = "VPN 계정이 하루에도 여러 번 잠깁니다. 재발급 이후에도 동일 증상.",
             RequesterId = yujin.Id,
             SystemId = Sys("VTS/VKS"), CategoryId = Cat("System Admin Req"),
-            Priority = TicketPriority.Normal,
             Status = TicketStatus.Reopened,
             CreatedAt = now.AddDays(-10),
             UpdatedAt = now.AddHours(-6),
@@ -151,7 +144,6 @@ public static class SeedData
             Description = "5층 좌석 이동에 따라 네트워크 포트 재배선이 완료되었습니다.",
             RequesterId = haneul.Id,
             SystemId = Sys("기타"), CategoryId = Cat("System Admin Req"),
-            Priority = TicketPriority.Normal,
             Status = TicketStatus.Closed,
             CreatedAt = now.AddDays(-15),
             UpdatedAt = now.AddDays(-9),
@@ -167,7 +159,6 @@ public static class SeedData
             Description = "제조사 정기 점검 이후 인쇄물에 줄무늬가 발생합니다.",
             RequesterId = dohyun.Id,
             SystemId = Sys("MES"), CategoryId = Cat("Bug/Error"),
-            Priority = TicketPriority.Urgent,
             Status = TicketStatus.InProgress,
             PingPongReason = Domain.PingPongReason.VendorCheck,
             CreatedAt = now.AddDays(-2).AddHours(-6),
@@ -182,7 +173,6 @@ public static class SeedData
             Description = "야간 배치 완료 후에도 지연 알림 메일이 발송됩니다.",
             RequesterId = yujin.Id,
             SystemId = Sys("SAP"), CategoryId = Cat("Interface Error"),
-            Priority = TicketPriority.Normal,
             Status = TicketStatus.InProgress,
             PingPongReason = Domain.PingPongReason.ConditionChange,
             CreatedAt = now.AddDays(-1).AddHours(-4),

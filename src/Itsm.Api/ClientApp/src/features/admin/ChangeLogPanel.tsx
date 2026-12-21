@@ -1,12 +1,11 @@
-import { labelRecord, PRIORITY_META } from "@/shared/lib/enumMeta"
+import { labelRecord } from "@/shared/lib/enumMeta"
 import { formatDateTime } from "@/shared/lib/format"
-import type { TicketPriority } from "@/shared/api/types"
 import { useAdminUsersQuery, useAppSettingsQuery, useChangeLogsQuery } from "./api"
 import { tableWrapClass, tdClass, thClass } from "./adminTable"
 import type { SettingChangeLogDto } from "./types"
 import { t } from "@/shared/i18n"
 
-// 설정 변경 이력(최신 200건). 서버는 원시 값(필드명, "Bug/Error/Urgent", "true")을 저장하고, 화면에서 사람이 읽는 말로 바꾼다.
+// 설정 변경 이력(최신 200건). 서버는 원시 값(필드명, 카테고리 이름, "true")을 저장하고, 화면에서 사람이 읽는 말로 바꾼다.
 
 const CATEGORY_LABEL = labelRecord<SettingChangeLogDto["category"]>(
   ["SlaPolicy", "AppSetting", "UserAdmin", "TicketSystem", "TicketCategory"],
@@ -35,12 +34,12 @@ export function ChangeLogPanel() {
     const to = log.newValue ?? "—"
     switch (log.category) {
       case "SlaPolicy": {
-        // "{카테고리명}/{우선순위}" — 카테고리 이름에 "/"가 들어갈 수 있어(Bug/Error) 마지막 "/"로 나눈다.
-        // 2026-12-21 전 기록은 "Hardware/Urgent"처럼 옛 유형이 앞에 있다 — 그대로 보여준다.
-        const slash = log.target.lastIndexOf("/")
-        const category = log.target.slice(0, slash)
-        const priority = log.target.slice(slash + 1) as TicketPriority
-        const target = `${category} · ${PRIORITY_META[priority]?.label ?? priority}`
+        // 2026-12-21부터 대상 = 카테고리 이름. 그 전 기록은 "{카테고리 또는 옛 유형}/{Normal|Urgent}" —
+        // 카테고리 이름에도 "/"가 들어갈 수 있어(Data/Query) 끝이 우선순위 값일 때만 나눈다. 최초 응답(FirstResponseHours) 필드도 예전 기록에만 있다.
+        const legacy = /^(.*)\/(Normal|Urgent)$/.exec(log.target)
+        const target = legacy
+          ? `${legacy[1]} · ${t(`admin.logs.legacyPriority.${legacy[2] as "Normal" | "Urgent"}`)}`
+          : log.target
         return { target, field: SLA_FIELD_LABEL[log.field] ?? log.field, from, to }
       }
       case "TicketSystem":

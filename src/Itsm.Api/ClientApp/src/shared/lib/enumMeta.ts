@@ -1,7 +1,7 @@
-import type { PingPongReason, TicketPriority, TicketStatus } from "@/shared/api/types"
+import type { PingPongReason, TicketStatus } from "@/shared/api/types"
 import { t } from "@/shared/i18n"
 
-// 상태/우선순위/핑퐁 사유의 표시 라벨 + 상태 토큰 클래스 매핑 (여러 기능 공용 — 백엔드 Shared/EnumLabels.cs와 같은 역할).
+// 상태/핑퐁 사유의 표시 라벨 + 상태 토큰 클래스 매핑 (여러 기능 공용 — 백엔드 Shared/EnumLabels.cs와 같은 역할).
 // 라벨 문구는 다국어 파일(shared/i18n/locales, enums.*)에 있고, 여기서는 getter로 "읽는 순간의 언어"로 돌려준다
 // (STATUS_META[s].label 같은 사용처). 시스템·카테고리는 관리자가 관리하는 목록이라 여기 없다(features/classification).
 // 색은 반드시 docs/design-tokens.md의 status-*/priority-* 토큰만 사용한다(임의 색 추가 금지).
@@ -67,24 +67,6 @@ export const PING_PONG_BADGE_CLASS = "bg-status-pingpong/10 text-status-pingpong
 export const PING_PONG_META = labelRecord<PingPongReason>(["UserReply", "VendorCheck", "ConditionChange", "Question"], (k) =>
   t(`enums.pingPong.${k}`),
 )
-
-
-export const PRIORITY_META: Record<TicketPriority, { label: string; dotClass: string; textClass: string }> = {
-  Urgent: {
-    get label() {
-      return t("enums.priority.Urgent")
-    },
-    dotClass: "bg-priority-urgent",
-    textClass: "text-priority-urgent",
-  },
-  Normal: {
-    get label() {
-      return t("enums.priority.Normal")
-    },
-    dotClass: "bg-priority-normal",
-    textClass: "text-priority-normal",
-  },
-}
 
 /**
  * 키마다 라벨을 "읽을 때" 번역해 돌려주는 Record. 언어를 바꾸면 다음 렌더에서 새 언어로 읽힌다

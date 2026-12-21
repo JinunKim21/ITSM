@@ -41,7 +41,6 @@ public class TicketNotificationTests
         var users = await db.Users.OrderBy(u => u.Id).ToListAsync();
         var ticket = await db.Tickets.SingleAsync(t => t.Id == ticketId);
         ticket.Title = title;
-        ticket.Priority = TicketPriority.Urgent;
         ticket.Description = "어제부터 VPN이 안 됩니다.\n<script>alert(1)</script>";
         var now = DateTime.UtcNow;
         db.TicketAssignees.Add(new TicketAssignee { TicketId = ticketId, UserId = users[1].Id, IsPrimary = true, AssignedAt = now });
@@ -75,7 +74,7 @@ public class TicketNotificationTests
         Assert.Contains("참조자입니다", sent[3].TextBody);
 
         var mail = sent[1];
-        Assert.StartsWith("[ITSM] [긴급] 새 티켓 접수 · ", mail.Subject);
+        Assert.StartsWith("[ITSM] 새 티켓 접수 · ", mail.Subject);
         Assert.Contains("VPN 접속 불가", mail.Subject);
         Assert.Contains($"https://itsm.test/tickets/{ticketId}", mail.HtmlBody);
         Assert.DoesNotContain("<script>", mail.HtmlBody); // 사용자 입력은 HTML 인코딩
@@ -133,16 +132,16 @@ public class TicketNotificationTests
         var sent = (await RunAsync(ticketId, users[4].Id, new NotificationOptions { BaseUrl = "https://itsm.test", Email = { Enabled = true } })).Sent;
         var en = sent.Single(m => m.ToAddress == users[1].Email);
 
-        Assert.StartsWith("[ITSM] [Urgent] New ticket · ", en.Subject);
+        Assert.StartsWith("[ITSM] New ticket · ", en.Subject);
         Assert.Contains("VPN 접속 불가", en.Subject);                         // 사람이 쓴 제목은 그대로
         Assert.Contains("you are receiving this as the primary assignee of this ticket", en.TextBody);
-        Assert.Contains("Priority: Urgent", en.TextBody);
+        Assert.DoesNotContain("Priority", en.TextBody);                     // 우선순위는 2026-12-21 제거
         Assert.Contains($"Assignees: {users[1].Name} (primary), {users[2].Name}", en.TextBody);
         Assert.Contains($"Created by: {users[4].Name}", en.TextBody);
         Assert.Contains("Open ticket", en.HtmlBody);
         Assert.DoesNotContain("요청 내용", en.TextBody);
 
-        Assert.StartsWith("[ITSM] [긴급] 새 티켓 접수 · ", sent.Single(m => m.ToAddress == users[0].Email).Subject);
+        Assert.StartsWith("[ITSM] 새 티켓 접수 · ", sent.Single(m => m.ToAddress == users[0].Email).Subject);
         Assert.Contains("참조자입니다", sent.Single(m => m.ToAddress == users[3].Email).TextBody);
     }
 

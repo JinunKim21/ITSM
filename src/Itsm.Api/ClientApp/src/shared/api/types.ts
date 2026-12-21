@@ -2,7 +2,6 @@
 // enum은 JsonStringEnumConverter 등록에 따라 전부 문자열로 직렬화된다 (Program.cs 참고).
 // 기능별 DTO 타입은 각 features/<기능>/types.ts에 있다 (백엔드 Features/<기능>/*Dtos.cs와 짝).
 
-export type TicketPriority = "Normal" | "Urgent"
 export type TicketStatus =
   | "Received"
   | "Triage"

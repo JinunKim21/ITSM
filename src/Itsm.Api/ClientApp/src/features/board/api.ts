@@ -8,7 +8,6 @@ import type { TicketListQuery, TicketListResponse } from "./types"
 export function listTickets(query: TicketListQuery): Promise<TicketListResponse> {
   const qs = buildQueryString({
     status: query.status.join(","),
-    priority: query.priority.join(","),
     systemId: query.systemIds.join(","),
     categoryId: query.categoryIds.join(","),
     assigneeId: query.assigneeId,

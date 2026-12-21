@@ -36,7 +36,6 @@ public sealed class TicketCreatedContent
     // ---- 메일 문구 (한국어·영어) ----
     private static class Text
     {
-        public static readonly LocalizedText Urgent = new("긴급", "Urgent");
         public static readonly LocalizedText NewTicket = new("새 티켓 접수", "New ticket");
         public static readonly LocalizedText RequestDetails = new("요청 내용", "Request details");
         public static readonly LocalizedText OpenTicket = new("티켓 열기", "Open ticket");
@@ -47,7 +46,6 @@ public sealed class TicketCreatedContent
         public static readonly LocalizedText Requester = new("요청자", "Requester");
         public static readonly LocalizedText SystemLabel = new("시스템", "System");
         public static readonly LocalizedText CategoryLabel = new("카테고리", "Category");
-        public static readonly LocalizedText Priority = new("우선순위", "Priority");
         public static readonly LocalizedText Assignees = new("담당자", "Assignees");
         public static readonly LocalizedText Unassigned = new("미지정", "Unassigned");
         public static readonly LocalizedText PrimarySuffix = new("(대표)", " (primary)");
@@ -74,7 +72,7 @@ public sealed class TicketCreatedContent
     }
 
     public string Subject(string? locale) =>
-        $"[ITSM] {(_ticket.Priority == TicketPriority.Urgent ? $"[{Text.Urgent.For(locale)}] " : "")}{Text.NewTicket.For(locale)} · {_ticket.TicketNumber} · {_ticket.Title}";
+        $"[ITSM] {Text.NewTicket.For(locale)} · {_ticket.TicketNumber} · {_ticket.Title}";
 
     public EmailMessage Build(NotificationRecipient to)
     {
@@ -89,7 +87,7 @@ public sealed class TicketCreatedContent
         var h = new StringBuilder();
         h.Append("<div style=\"font-family:'Malgun Gothic','Segoe UI',sans-serif;font-size:14px;color:#1f2937;max-width:640px\">");
         h.Append($"<p style=\"margin:0 0 4px;font-size:12px;color:#6b7280\">{Text.YouAre(lang, E(to.Name), $"<b>{E(roles)}</b>")}</p>");
-        h.Append($"<h2 style=\"margin:0 0 12px;font-size:18px\">{(_ticket.Priority == TicketPriority.Urgent ? $"<span style=\"color:#dc2626\">[{E(Text.Urgent.For(lang))}]</span> " : "")}{E(_ticket.Title)}</h2>");
+        h.Append($"<h2 style=\"margin:0 0 12px;font-size:18px\">{E(_ticket.Title)}</h2>");
         h.Append("<table cellpadding=\"6\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:13px;width:100%\">");
         foreach (var (label, value) in rows)
             h.Append($"<tr><td style=\"width:90px;color:#6b7280;border-bottom:1px solid #e5e7eb;vertical-align:top\">{E(label)}</td><td style=\"border-bottom:1px solid #e5e7eb\">{E(value)}</td></tr>");
@@ -135,7 +133,6 @@ public sealed class TicketCreatedContent
             // 시스템·카테고리 이름은 관리자가 입력한 그대로(번역하지 않음).
             (Text.SystemLabel.For(lang), _ticket.System.Name),
             (Text.CategoryLabel.For(lang), _ticket.Category.Name),
-            (Text.Priority.For(lang), EnumLabels.Priority[_ticket.Priority].For(lang)),
             (Text.Assignees.For(lang), assignees.Count > 0 ? string.Join(", ", assignees) : Text.Unassigned.For(lang)),
         };
         if (observers.Count > 0) rows.Add((Text.Observers.For(lang), string.Join(", ", observers)));

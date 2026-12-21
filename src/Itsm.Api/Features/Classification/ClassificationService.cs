@@ -10,7 +10,7 @@ namespace Itsm.Api.Features.Classification;
 /// <summary>
 /// 티켓 분류(시스템·카테고리) 목록 조회와 관리자 편집(추가·이름 변경·사용 안 함·순서).
 /// 지우지 않는다 — 티켓이 참조하므로 "사용 안 함"으로 숨긴다. 변경은 관리자 변경 이력(SettingChangeLog)에 남는다.
-/// 카테고리를 추가하면 SLA 정책(카테고리 × 우선순위) 2행이 기본값으로 같은 SaveChanges에 만들어진다.
+/// 카테고리를 추가하면 SLA 정책 1행이 기본값으로 같은 SaveChanges에 만들어진다.
 /// 권한 확인(관리자 여부)은 컨트롤러의 [AdminOnly]가 한다.
 /// </summary>
 public interface IClassificationService
@@ -142,15 +142,12 @@ public class ClassificationService : IClassificationService
             ids.Select(id => ClassificationItemDto.From(byId[id])).ToList());
     }
 
-    /// <summary>새 카테고리의 SLA 정책(보통·긴급)을 기본값으로 같이 만든다. 관리자가 SLA 정책 탭에서 고친다.</summary>
+    /// <summary>새 카테고리의 SLA 정책을 기본값으로 같이 만든다. 관리자가 SLA 정책 탭에서 고친다.</summary>
     private void AddDefaultSlaPolicies(TicketCategory category)
     {
-        foreach (var priority in Enum.GetValues<TicketPriority>())
-        {
-            var policy = SlaPolicy.Default(priority);
-            policy.Category = category;
-            _db.SlaPolicies.Add(policy);
-        }
+        var policy = SlaPolicy.Default();
+        policy.Category = category;
+        _db.SlaPolicies.Add(policy);
     }
 
     private static string? ValidateName(string name)

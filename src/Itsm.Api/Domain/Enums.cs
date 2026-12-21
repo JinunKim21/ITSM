@@ -1,11 +1,5 @@
 namespace Itsm.Api.Domain;
 
-public enum TicketPriority
-{
-    Normal,
-    Urgent
-}
-
 public enum TicketStatus
 {
     Received,

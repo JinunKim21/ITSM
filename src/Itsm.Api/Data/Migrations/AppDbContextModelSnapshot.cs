@@ -151,20 +151,12 @@ namespace Itsm.Api.Data.Migrations
                     b.Property<int>("CategoryId")
                         .HasColumnType("int");
 
-                    b.Property<int>("FirstResponseHours")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Priority")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
                     b.Property<int>("ResolutionHours")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CategoryId", "Priority")
+                    b.HasIndex("CategoryId")
                         .IsUnique();
 
                     b.ToTable("SlaPolicies");
@@ -197,11 +189,6 @@ namespace Itsm.Api.Data.Migrations
                     b.Property<string>("PingPongReason")
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
-
-                    b.Property<string>("Priority")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
 
                     b.Property<int>("RequesterId")
                         .HasColumnType("int");
@@ -241,8 +228,6 @@ namespace Itsm.Api.Data.Migrations
                     b.HasIndex("CategoryId");
 
                     b.HasIndex("DuplicateOfTicketId");
-
-                    b.HasIndex("Priority");
 
                     b.HasIndex("RequesterId");
 

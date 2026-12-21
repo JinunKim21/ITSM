@@ -66,7 +66,6 @@ public class AppDbContext : DbContext
             entity.Property(t => t.Title).IsRequired().HasMaxLength(300);
             entity.Property(t => t.Description).IsRequired();
 
-            entity.Property(t => t.Priority).HasConversion<string>().HasMaxLength(20);
             entity.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
             entity.Property(t => t.PingPongReason).HasConversion<string>().HasMaxLength(30);
 
@@ -75,7 +74,6 @@ public class AppDbContext : DbContext
 
             entity.HasIndex(t => t.TicketNumber).IsUnique();
             entity.HasIndex(t => t.Status);
-            entity.HasIndex(t => t.Priority);
             entity.HasIndex(t => t.UpdatedAt);
 
             entity.HasOne(t => t.Requester)
@@ -224,9 +222,7 @@ public class AppDbContext : DbContext
         // ---- SlaPolicy ----
         modelBuilder.Entity<SlaPolicy>(entity =>
         {
-            entity.Property(p => p.Priority).HasConversion<string>().HasMaxLength(20);
-
-            entity.HasIndex(p => new { p.CategoryId, p.Priority }).IsUnique();
+            entity.HasIndex(p => p.CategoryId).IsUnique();
 
             entity.HasOne(p => p.Category)
                 .WithMany()

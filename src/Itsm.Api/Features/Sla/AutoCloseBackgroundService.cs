@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Itsm.Api.Features.Sla;
 
 /// <summary>
-/// Resolved 상태 티켓 중 SlaPolicy.AutoCloseDaysAfterResolved(카테고리+우선순위 기준)를 초과한 것을
+/// Resolved 상태 티켓 중 SlaPolicy.AutoCloseDaysAfterResolved(카테고리별)를 초과한 것을
 /// 주기적으로 찾아 Closed로 전환하는 배치. 지금은 간단한 BackgroundService로 구현했지만,
 /// 실제 배포 시엔 Hangfire/Quartz.NET 도입을 고려할 수 있다 (CLAUDE.md 메모 참고).
 /// </summary>
@@ -73,16 +73,16 @@ public class AutoCloseBackgroundService : BackgroundService
         var now = DateTime.UtcNow;
 
         var slaPolicies = await db.SlaPolicies.AsNoTracking().ToListAsync(ct);
-        var policyLookup = slaPolicies.ToDictionary(p => (p.CategoryId, p.Priority));
+        var policyLookup = slaPolicies.ToDictionary(p => p.CategoryId);
 
         var resolvedTickets = await db.Tickets
             .AsNoTracking()
             .Where(t => t.Status == TicketStatus.Resolved && t.ResolvedAt != null)
-            .Select(t => new { t.Id, t.CategoryId, t.Priority, t.ResolvedAt })
+            .Select(t => new { t.Id, t.CategoryId, t.ResolvedAt })
             .ToListAsync(ct);
 
         var candidateIds = resolvedTickets
-            .Where(t => IsDue(t.CategoryId, t.Priority, t.ResolvedAt))
+            .Where(t => IsDue(t.CategoryId, t.ResolvedAt))
             .Select(t => t.Id)
             .ToList();
 
@@ -106,7 +106,7 @@ public class AutoCloseBackgroundService : BackgroundService
                 .FirstOrDefaultAsync(t => t.Id == ticketId, ct);
 
             // 후보를 고른 뒤 이미 상태가 바뀌었으면 대상이 아니다.
-            if (ticket is not { Status: TicketStatus.Resolved } || !IsDue(ticket.CategoryId, ticket.Priority, ticket.ResolvedAt))
+            if (ticket is not { Status: TicketStatus.Resolved } || !IsDue(ticket.CategoryId, ticket.ResolvedAt))
             {
                 skipped++;
                 continue;
@@ -119,7 +119,7 @@ public class AutoCloseBackgroundService : BackgroundService
                           ?? ticket.Assignees.FirstOrDefault()?.UserId
                           ?? ticket.RequesterId;
 
-            var policy = policyLookup[(ticket.CategoryId, ticket.Priority)];
+            var policy = policyLookup[ticket.CategoryId];
 
             db.TicketStatusEvents.Add(new TicketStatusEvent
             {
@@ -153,9 +153,9 @@ public class AutoCloseBackgroundService : BackgroundService
         db.ChangeTracker.Clear();
         _logger.LogInformation("자동 종료 배치: {Closed}건 Closed로 전환, {Skipped}건 건너뜀.", closed, skipped);
 
-        bool IsDue(int categoryId, TicketPriority priority, DateTime? resolvedAt) =>
+        bool IsDue(int categoryId, DateTime? resolvedAt) =>
             resolvedAt != null
-            && policyLookup.TryGetValue((categoryId, priority), out var policy)
+            && policyLookup.TryGetValue(categoryId, out var policy)
             && resolvedAt.Value.AddDays(policy.AutoCloseDaysAfterResolved) <= now;
     }
 }

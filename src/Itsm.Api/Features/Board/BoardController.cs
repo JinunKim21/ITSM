@@ -19,7 +19,6 @@ public class BoardController : ApiControllerBase
     [HttpGet]
     public async Task<ActionResult<TicketListResponse>> GetTickets(
         [FromQuery] string? status,
-        [FromQuery] string? priority,
         [FromQuery] string? systemId,
         [FromQuery] string? categoryId,
         [FromQuery] int? assigneeId,
@@ -38,8 +37,6 @@ public class BoardController : ApiControllerBase
     {
         if (!TryParseEnumList<TicketStatus>(status, out var statusList, out var statusError))
             return BadRequest(statusError);
-        if (!TryParseEnumList<TicketPriority>(priority, out var priorityList, out var priorityError))
-            return BadRequest(priorityError);
         if (!TryParseIntList(systemId, "systemId", out var systemIds, out var systemError))
             return BadRequest(systemError);
         if (!TryParseIntList(categoryId, "categoryId", out var categoryIds, out var categoryError))
@@ -50,7 +47,6 @@ public class BoardController : ApiControllerBase
         var query = new TicketListQuery
         {
             Status = statusList,
-            Priority = priorityList,
             SystemIds = systemIds,
             CategoryIds = categoryIds,
             AssigneeId = assigneeId,

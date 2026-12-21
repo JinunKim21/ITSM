@@ -13,8 +13,6 @@ public class SlaPolicyDto
     /// <summary>카테고리가 "사용 안 함"이어도 그 카테고리의 기존 티켓에는 계속 적용되므로 목록에 남긴다(화면에서 흐리게).</summary>
     public bool CategoryIsActive { get; set; }
 
-    public TicketPriority Priority { get; set; }
-    public int FirstResponseHours { get; set; }
 
     /// <summary>해결 목표 시간. 정지 시간을 뺀 경과 시간이 이를 넘으면 "SLA 초과"로 표시된다.</summary>
     public int ResolutionHours { get; set; }
@@ -29,8 +27,6 @@ public class SlaPolicyDto
         CategoryId = p.CategoryId,
         CategoryName = p.Category.Name,
         CategoryIsActive = p.Category.IsActive,
-        Priority = p.Priority,
-        FirstResponseHours = p.FirstResponseHours,
         ResolutionHours = p.ResolutionHours,
         AutoCloseDaysAfterResolved = p.AutoCloseDaysAfterResolved
     };
@@ -38,7 +34,6 @@ public class SlaPolicyDto
 
 public class UpdateSlaPolicyRequest
 {
-    public int FirstResponseHours { get; set; }
     public int ResolutionHours { get; set; }
     public int AutoCloseDaysAfterResolved { get; set; }
 }

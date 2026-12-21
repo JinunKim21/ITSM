@@ -27,7 +27,7 @@ public class TicketSystem : ITicketClassification
 
 /// <summary>
 /// 요청의 성격(Data/Query, Bug/Error …). 모든 시스템에 공통인 목록.
-/// SLA 정책은 카테고리 × 우선순위로 정해진다 — 카테고리를 추가하면 SLA 정책 2행(보통·긴급)이 기본값으로 같이 만들어진다.
+/// SLA 정책은 카테고리별로 정해진다 — 카테고리를 추가하면 SLA 정책 1행이 기본값으로 같이 만들어진다.
 /// </summary>
 public class TicketCategory : ITicketClassification
 {

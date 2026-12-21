@@ -1,5 +1,5 @@
 import type { TicketGroupDto, TicketListItemDto, TicketListQuery, TicketListResponse } from "./types"
-import { STATUS_META, PRIORITY_META } from "@/shared/lib/enumMeta"
+import { STATUS_META } from "@/shared/lib/enumMeta"
 import { GROUP_BY_LABELS } from "./labels"
 
 // 개발 초기(API 미연동) 단계에서 게시판 UI(필터/그룹/정렬/벌크액션)를 먼저 확인하기 위한 목 데이터.
@@ -32,7 +32,6 @@ export const MOCK_TICKET_ITEMS: TicketListItemDto[] = [
     systemName: "기타",
     categoryId: 2,
     categoryName: "Bug/Error",
-    priority: "Normal",
     status: "InProgress",
     pingPongReason: null,
     requesterId: 101,
@@ -53,7 +52,6 @@ export const MOCK_TICKET_ITEMS: TicketListItemDto[] = [
     systemName: "기타",
     categoryId: 6,
     categoryName: "System Admin Req",
-    priority: "Urgent",
     status: "InProgress",
     pingPongReason: "VendorCheck",
     requesterId: 102,
@@ -74,7 +72,6 @@ export const MOCK_TICKET_ITEMS: TicketListItemDto[] = [
     systemName: "SAP",
     categoryId: 2,
     categoryName: "Bug/Error",
-    priority: "Normal",
     status: "InProgress",
     pingPongReason: "UserReply",
     requesterId: 103,
@@ -95,7 +92,6 @@ export const MOCK_TICKET_ITEMS: TicketListItemDto[] = [
     systemName: "기타",
     categoryId: 2,
     categoryName: "Bug/Error",
-    priority: "Normal",
     status: "Triage",
     pingPongReason: null,
     requesterId: 104,
@@ -116,7 +112,6 @@ export const MOCK_TICKET_ITEMS: TicketListItemDto[] = [
     systemName: "기타",
     categoryId: 2,
     categoryName: "Bug/Error",
-    priority: "Normal",
     status: "Resolved",
     pingPongReason: null,
     requesterId: 105,
@@ -137,7 +132,6 @@ export const MOCK_TICKET_ITEMS: TicketListItemDto[] = [
     systemName: "SAP",
     categoryId: 2,
     categoryName: "Bug/Error",
-    priority: "Urgent",
     status: "Reopened",
     pingPongReason: null,
     requesterId: 106,
@@ -158,7 +152,6 @@ export const MOCK_TICKET_ITEMS: TicketListItemDto[] = [
     systemName: "기타",
     categoryId: 2,
     categoryName: "Bug/Error",
-    priority: "Normal",
     status: "Closed",
     pingPongReason: null,
     requesterId: 107,
@@ -179,7 +172,6 @@ export const MOCK_TICKET_ITEMS: TicketListItemDto[] = [
     systemName: "기타",
     categoryId: 6,
     categoryName: "System Admin Req",
-    priority: "Normal",
     status: "Received",
     pingPongReason: null,
     requesterId: 108,
@@ -198,8 +190,6 @@ function groupKeyFor(item: TicketListItemDto, groupBy: TicketListQuery["groupBy"
   switch (groupBy) {
     case "status":
       return { key: item.status, label: STATUS_META[item.status].label }
-    case "priority":
-      return { key: item.priority, label: PRIORITY_META[item.priority].label }
     case "system":
       return { key: String(item.systemId), label: item.systemName }
     case "category":
@@ -217,7 +207,6 @@ function groupKeyFor(item: TicketListItemDto, groupBy: TicketListQuery["groupBy"
 export function buildMockTicketListResponse(query: TicketListQuery): TicketListResponse {
   let items = MOCK_TICKET_ITEMS.filter((t) => {
     if (query.status.length > 0 && !query.status.includes(t.status)) return false
-    if (query.priority.length > 0 && !query.priority.includes(t.priority)) return false
     if (query.systemIds.length > 0 && !query.systemIds.includes(t.systemId)) return false
     if (query.categoryIds.length > 0 && !query.categoryIds.includes(t.categoryId)) return false
     if (query.assigneeId !== null && t.primaryAssignee?.userId !== query.assigneeId) return false
@@ -240,8 +229,6 @@ export function buildMockTicketListResponse(query: TicketListQuery): TicketListR
     switch (query.sortBy) {
       case "createdAt":
         return dir * (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
-      case "priority":
-        return dir * ((a.priority === "Urgent" ? 0 : 1) - (b.priority === "Urgent" ? 0 : 1))
       case "status":
         return dir * a.status.localeCompare(b.status)
       case "ticketNumber":

@@ -35,8 +35,6 @@ public class BoardService : IBoardService
 
         if (query.Status is { Count: > 0 })
             ticketsQuery = ticketsQuery.Where(t => query.Status.Contains(t.Status));
-        if (query.Priority is { Count: > 0 })
-            ticketsQuery = ticketsQuery.Where(t => query.Priority.Contains(t.Priority));
         if (query.SystemIds is { Count: > 0 })
             ticketsQuery = ticketsQuery.Where(t => query.SystemIds.Contains(t.SystemId));
         if (query.CategoryIds is { Count: > 0 })
@@ -91,7 +89,7 @@ public class BoardService : IBoardService
         };
     }
 
-    private static TicketListItemDto MapToListItem(Ticket t, TimeSpan pausedDuration, Dictionary<(int CategoryId, TicketPriority Priority), SlaPolicy> slaPolicies)
+    private static TicketListItemDto MapToListItem(Ticket t, TimeSpan pausedDuration, Dictionary<int, SlaPolicy> slaPolicies)
     {
         var primary = t.Assignees.FirstOrDefault(a => a.IsPrimary);
 
@@ -106,7 +104,6 @@ public class BoardService : IBoardService
             CategoryId = t.CategoryId,
             CategoryName = t.Category.Name,
             CategorySortOrder = t.Category.SortOrder,
-            Priority = t.Priority,
             Status = t.Status,
             PingPongReason = t.PingPongReason,
             RequesterId = t.RequesterId,
@@ -128,7 +125,6 @@ public class BoardService : IBoardService
         IOrderedEnumerable<TicketListItemDto> ordered = sortBy?.ToLowerInvariant() switch
         {
             "createdat" => desc ? items.OrderByDescending(i => i.CreatedAt) : items.OrderBy(i => i.CreatedAt),
-            "priority" => desc ? items.OrderByDescending(i => i.Priority) : items.OrderBy(i => i.Priority),
             "status" => desc ? items.OrderByDescending(i => i.Status) : items.OrderBy(i => i.Status),
             "ticketnumber" => desc ? items.OrderByDescending(i => i.TicketNumber) : items.OrderBy(i => i.TicketNumber),
             _ => desc ? items.OrderByDescending(i => i.UpdatedAt) : items.OrderBy(i => i.UpdatedAt),

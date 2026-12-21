@@ -30,10 +30,6 @@ export const ko: LocaleShape<typeof en> = {
       Reopened: "재오픈",
       Closed: "종료",
     },
-    priority: {
-      Urgent: "긴급",
-      Normal: "보통",
-    },
     pingPong: {
       UserReply: "사용자 답변 대기",
       VendorCheck: "협력사/타팀 확인 대기",
@@ -80,7 +76,6 @@ export const ko: LocaleShape<typeof en> = {
       status: "상태",
       system: "시스템",
       category: "카테고리",
-      priority: "우선순위",
       groupBy: "Group by: {{value}}",
       sort: "Sort: {{value}}",
       desc: "내림차순",
@@ -91,7 +86,6 @@ export const ko: LocaleShape<typeof en> = {
     groupByOptions: {
       none: "그룹 없음",
       status: "상태",
-      priority: "우선순위",
       system: "시스템",
       category: "카테고리",
       assignee: "담당자",
@@ -99,7 +93,6 @@ export const ko: LocaleShape<typeof en> = {
     sortOptions: {
       updatedAt: "최근 업데이트순",
       createdAt: "생성일순",
-      priority: "우선순위순",
       status: "상태순",
       ticketNumber: "티켓번호순",
     },
@@ -111,7 +104,6 @@ export const ko: LocaleShape<typeof en> = {
       category: "카테고리",
       assignee: "담당자",
       status: "상태",
-      priority: "우선순위",
       updated: "업데이트",
       unassigned: "미배정",
       unassignedTitle: "담당자 미배정",
@@ -179,7 +171,6 @@ export const ko: LocaleShape<typeof en> = {
       creator: "등록자",
       system: "시스템",
       category: "카테고리",
-      priority: "우선순위",
       received: "접수",
       updated: "최근 변경",
       resolved: "해결",
@@ -342,15 +333,12 @@ export const ko: LocaleShape<typeof en> = {
       loadError: "SLA 정책을 불러오지 못했어요.",
       category: "카테고리",
       categoryInactive: "사용 안 함 카테고리 — 이 카테고리의 기존 티켓에는 계속 적용됩니다.",
-      priority: "우선순위",
-      firstResponse: "최초 응답 목표 (시간)",
       resolution: "해결 목표 (시간)",
       autoClose: "자동 종료 (해결 후 일)",
-      firstResponseNote: "최초 응답 목표는 아직 화면 표시에 쓰이지 않습니다(값만 관리).",
       saved: "{{target}} SLA 정책을 저장했어요.",
     },
     classification: {
-      help: "티켓을 만들 때 <b>시스템</b>과 <b>카테고리</b>를 고릅니다. 티켓이 참조하므로 지울 수는 없고, <b>사용 안 함</b>으로 바꾸면 새 티켓에서 고를 수 없게 됩니다(기존 티켓에는 그대로 보임). 카테고리를 추가하면 그 카테고리의 SLA 정책(보통·긴급)이 기본값으로 함께 만들어지니 SLA 정책 탭에서 조정하세요.",
+      help: "티켓을 만들 때 <b>시스템</b>과 <b>카테고리</b>를 고릅니다. 티켓이 참조하므로 지울 수는 없고, <b>사용 안 함</b>으로 바꾸면 새 티켓에서 고를 수 없게 됩니다(기존 티켓에는 그대로 보임). 카테고리를 추가하면 그 카테고리의 SLA 정책이 기본값으로 함께 만들어지니 SLA 정책 탭에서 조정하세요.",
       systems: "시스템",
       categories: "카테고리",
       loadError: "목록을 불러오지 못했어요.",
@@ -409,9 +397,14 @@ export const ko: LocaleShape<typeof en> = {
       },
       allItems: "(전체)",
       slaFields: {
+        // 2026-12-21에 없앤 필드 — 예전 변경 이력 표시용
         FirstResponseHours: "최초 응답 목표 (시간)",
         ResolutionHours: "해결 목표 (시간)",
         AutoCloseDaysAfterResolved: "자동 종료 (일)",
+      },
+      legacyPriority: {
+        Normal: "보통",
+        Urgent: "긴급",
       },
       value: "값",
       valueWithUnit: "값 ({{unit}})",

@@ -49,7 +49,6 @@ public sealed class SqlServerTestDatabase : IAsyncLifetime
             RequesterId = requester.Id,
             SystemId = await db.TicketSystems.OrderBy(s => s.Id).Select(s => s.Id).FirstAsync(),
             CategoryId = await db.TicketCategories.OrderBy(c => c.Id).Select(c => c.Id).FirstAsync(),
-            Priority = TicketPriority.Normal,
             Status = status,
             CreatedAt = now.AddDays(-40),
             UpdatedAt = now.AddDays(-40),

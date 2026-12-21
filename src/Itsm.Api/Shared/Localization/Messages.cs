@@ -104,9 +104,7 @@ public static class Messages
     public static string UnsupportedLocale => T("지원하지 않는 언어입니다.", "Unsupported language.");
 
     // ---- 관리자 ----
-    public static string SlaFirstResponseRange(int max) => T($"최초 응답 목표는 1~{max}시간 사이여야 합니다.", $"The first response target must be between 1 and {max} hours.");
     public static string SlaResolutionRange(int max) => T($"해결 목표는 1~{max}시간 사이여야 합니다.", $"The resolution target must be between 1 and {max} hours.");
-    public static string SlaFirstResponseOverResolution => T("최초 응답 목표는 해결 목표보다 길 수 없습니다.", "The first response target can't be longer than the resolution target.");
     public static string SlaAutoCloseRange(int max) => T($"자동 종료 기한은 1~{max}일 사이여야 합니다.", $"The auto-close period must be between 1 and {max} days.");
     public static string SlaPolicyNotFound => T("SLA 정책을 찾을 수 없습니다.", "SLA policy not found.");
     public static string SettingNotFound => T("알 수 없는 설정입니다.", "Unknown setting.");

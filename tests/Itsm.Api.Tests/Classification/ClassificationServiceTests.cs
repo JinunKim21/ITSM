@@ -29,9 +29,9 @@ public class ClassificationServiceTests
         Assert.Equal("Data/Query", all.Categories[0].Name);
         Assert.Contains(all.Categories, c => c.Name == "Interface Error");
 
-        // 카테고리마다 보통·긴급 2행
+        // 카테고리마다 SLA 1행
         var counts = await db.SlaPolicies.GroupBy(p => p.CategoryId).Select(g => g.Count()).ToListAsync();
-        Assert.All(counts, c => Assert.Equal(2, c));
+        Assert.All(counts, c => Assert.Equal(1, c));
         Assert.Equal(await db.TicketCategories.CountAsync(), counts.Count);
     }
 
@@ -47,8 +47,8 @@ public class ClassificationServiceTests
         Assert.True(result.Succeeded);
         Assert.Equal(name, result.Value!.Name);
         Assert.True(result.Value.IsActive);
-        var policies = await db.SlaPolicies.AsNoTracking().Where(p => p.CategoryId == result.Value.Id).OrderBy(p => p.Priority).ToListAsync();
-        Assert.Equal([(TicketPriority.Normal, 72), (TicketPriority.Urgent, 24)], policies.Select(p => (p.Priority, p.ResolutionHours)));
+        var policy = await db.SlaPolicies.AsNoTracking().SingleAsync(p => p.CategoryId == result.Value.Id);
+        Assert.Equal((72, 3), (policy.ResolutionHours, policy.AutoCloseDaysAfterResolved));
         Assert.True(await db.SettingChangeLogs.AnyAsync(l => l.Category == SettingChangeCategory.TicketCategory && l.Target == name && l.Field == "Created"));
     }
 

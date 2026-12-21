@@ -11,30 +11,28 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { PRIORITY_META, STATUS_META } from "@/shared/lib/enumMeta"
+import { STATUS_META } from "@/shared/lib/enumMeta"
 import { useClassificationsQuery } from "@/features/classification/api"
 import type { ClassificationItemDto } from "@/features/classification/types"
 import { GROUP_BY_LABELS, SORT_BY_LABELS } from "./labels"
 import {
   setCategoryFilter,
   setGroupBy,
-  setPriorityFilter,
   setSearch,
   setSort,
   setStatusFilter,
   setSystemFilter,
 } from "./boardSlice"
-import type { TicketPriority, TicketStatus } from "@/shared/api/types"
+import type { TicketStatus } from "@/shared/api/types"
 import type { GroupByOption, SortByOption } from "./types"
 import { ChevronDownIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
 import { t } from "@/shared/i18n"
 
-const PRIORITY_OPTIONS: TicketPriority[] = ["Urgent", "Normal"]
 const STATUS_OPTIONS: TicketStatus[] = ["Received", "Triage", "InProgress", "Resolved", "Reopened", "Closed"]
-const GROUP_BY_OPTIONS: GroupByOption[] = ["status", "assignee", "priority", "system", "category", "none"]
-const SORT_BY_OPTIONS: SortByOption[] = ["updatedAt", "createdAt", "priority", "status", "ticketNumber"]
+const GROUP_BY_OPTIONS: GroupByOption[] = ["status", "assignee", "system", "category", "none"]
+const SORT_BY_OPTIONS: SortByOption[] = ["updatedAt", "createdAt", "status", "ticketNumber"]
 
 /**
  * 필터 항목. 체크 표시(오른쪽 아이콘)는 좁은 메뉴에서 글자와 겹쳐서 숨기고,
@@ -78,11 +76,11 @@ function IdCheckboxItems({
 
 export function BoardToolbar() {
   const dispatch = useAppDispatch()
-  const { status, priority, systemIds, categoryIds, groupBy, sortBy, sortDir, search } = useAppSelector((s) => s.board)
+  const { status, systemIds, categoryIds, groupBy, sortBy, sortDir, search } = useAppSelector((s) => s.board)
   const classifications = useClassificationsQuery().data
   const [searchDraft, setSearchDraft] = useState(search)
 
-  const filterCount = status.length + priority.length + systemIds.length + categoryIds.length
+  const filterCount = status.length + systemIds.length + categoryIds.length
   const trigger = "flex items-center gap-1.5 rounded-lg border border-border bg-secondary px-3 py-2 text-[12.5px] font-semibold text-muted-foreground hover:text-foreground hover:border-muted-foreground transition-colors"
   const triggerActive = "border-primary text-primary bg-primary/10 hover:border-primary"
 
@@ -125,21 +123,6 @@ export function BoardToolbar() {
             selected={categoryIds}
             onChange={(ids) => dispatch(setCategoryFilter(ids))}
           />
-          <DropdownMenuSeparator />
-          <DropdownMenuLabel>{t("board.toolbar.priority")}</DropdownMenuLabel>
-          {PRIORITY_OPTIONS.map((opt) => (
-            <DropdownMenuCheckboxItem
-              key={opt}
-              checked={priority.includes(opt)}
-              onCheckedChange={(checked) =>
-                dispatch(setPriorityFilter(checked ? [...priority, opt] : priority.filter((p) => p !== opt)))
-              }
-              onSelect={(e) => e.preventDefault()}
-              className={FILTER_ITEM}
-            >
-              {PRIORITY_META[opt].label}
-            </DropdownMenuCheckboxItem>
-          ))}
         </DropdownMenuContent>
       </DropdownMenu>
 

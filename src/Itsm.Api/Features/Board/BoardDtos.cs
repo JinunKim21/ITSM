@@ -19,7 +19,6 @@ public class TicketListItemDto
     [JsonIgnore] public int SystemSortOrder { get; set; }
     [JsonIgnore] public int CategorySortOrder { get; set; }
 
-    public TicketPriority Priority { get; set; }
     public TicketStatus Status { get; set; }
     public PingPongReason? PingPongReason { get; set; }
 
@@ -37,7 +36,7 @@ public class TicketListItemDto
     public bool IsSlaPaused { get; set; }
 
     /// <summary>
-    /// SlaPolicy(카테고리+우선순위) 기준 해결 목표 시간 대비, 정지 시간을 제외한 경과 시간이 초과했는지.
+    /// SlaPolicy(카테고리별) 기준 해결 목표 시간 대비, 정지 시간을 제외한 경과 시간이 초과했는지.
     /// 정책이 없으면 항상 false.
     /// </summary>
     public bool IsOverdue { get; set; }

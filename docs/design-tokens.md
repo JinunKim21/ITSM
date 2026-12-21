@@ -113,7 +113,7 @@ colors: {
 |---|---|---|
 | 상태 뱃지 (접수됨/처리중/해결됨 등) | `Badge` (variant 커스텀) | 배경 `bg-status-{key}/10`, 텍스트 `text-status-{key}` — 목업에서 `${color}22` 알파값 쓰던 것과 동일한 패턴, Tailwind는 `/10` opacity 문법 사용 |
 | SLA 정지 뱃지 | `Badge` | `bg-status-pingpong/10 text-status-pingpong` |
-| 우선순위 점(dot) | 커스텀 span | `bg-priority-urgent` / `bg-priority-normal` |
+| ~~우선순위 점(dot)~~ | — | 2026-12-21 우선순위 기능을 없애며 삭제(`PriorityDot`) |
 | 상세 드로어 | `Sheet` | `bg-card`, `border-border` |
 | 필터/그룹/정렬 드롭다운 | `DropdownMenu` | 기본 토큰 그대로 (`bg-popover`, `border-border`) |
 | 벌크 액션 바 | 커스텀 div | `bg-primary/10 border-primary` (목업의 `rgba(15,158,146,0.08)` 대응) |
@@ -146,4 +146,5 @@ fontFamily: {
 
 - 새 컴포넌트를 만들 때 색이 필요하면 **먼저 이 문서에 항목이 있는지 확인**하고, 없으면 이 문서에 먼저 추가한 뒤 코드에 반영한다 (컴포넌트 안에 즉흥적으로 hex 값을 쓰지 않는다).
 - 상태 색상(`status-*`)과 우선순위 색상(`priority-*`)은 도메인 의미가 고정된 토큰이므로, 임의로 다른 용도에 재사용하지 않는다 (예: "진행중" 색을 성공 버튼에 쓰지 않기).
+  - **예외(2026-12-21 기록)**: 우선순위 기능은 없앴지만 `priority-*` 토큰은 남아 있다. `priority-normal`(#2563EB)은 그 전부터 로고 그라데이션·연관 티켓 링크·대표 담당자 별·댓글 점 등 **info 강조색**으로 쓰이고 있어 그대로 두었고, `priority-urgent`는 지금 쓰는 곳이 없다. 이름을 `info` 등으로 바꾸는 정리는 따로 할 일.
 - shadcn 기본 토큰(`primary`, `destructive` 등)과 상태 토큰이 겹치는 경우(`progress`=`primary`, `reopened`=`destructive`)는 의도적으로 맞춘 것 — 두 개의 색 체계가 시각적으로 따로 놀지 않게 하기 위함이다.

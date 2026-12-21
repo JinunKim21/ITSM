@@ -89,11 +89,10 @@ public class AdminServiceTests
         await using var db = _db.CreateContext();
         var service = new AdminService(db);
         var policy = await db.SlaPolicies.AsNoTracking()
-            .SingleAsync(p => p.Category.Name == "Interface Error" && p.Priority == TicketPriority.Urgent);
+            .SingleAsync(p => p.Category.Name == "Interface Error");
 
         var result = await service.UpdateSlaPolicyAsync(policy.Id, new UpdateSlaPolicyRequest
         {
-            FirstResponseHours = policy.FirstResponseHours,             // 그대로
             ResolutionHours = policy.ResolutionHours + 6,
             AutoCloseDaysAfterResolved = policy.AutoCloseDaysAfterResolved + 2
         }, actor);
@@ -102,7 +101,7 @@ public class AdminServiceTests
         Assert.Equal(policy.ResolutionHours + 6, result.Value!.ResolutionHours);
 
         var logs = await db.SettingChangeLogs.AsNoTracking()
-            .Where(l => l.Category == SettingChangeCategory.SlaPolicy && l.Target == "Interface Error/Urgent")
+            .Where(l => l.Category == SettingChangeCategory.SlaPolicy && l.Target == "Interface Error")
             .ToListAsync();
         Assert.Equal(
             [nameof(SlaPolicy.AutoCloseDaysAfterResolved), nameof(SlaPolicy.ResolutionHours)],
@@ -112,20 +111,18 @@ public class AdminServiceTests
     }
 
     [Theory]
-    [InlineData(0, 24, 3)]     // 최초 응답 0시간
-    [InlineData(30, 24, 3)]    // 최초 응답 > 해결 목표
-    [InlineData(2, 24, 0)]     // 자동 종료 0일
-    [InlineData(2, 9000, 3)]   // 1년 초과
-    public async Task SLA_정책_범위를_벗어나면_400이고_저장하지_않는다(int firstResponse, int resolution, int autoClose)
+    [InlineData(0, 3)]      // 해결 목표 0시간
+    [InlineData(24, 0)]     // 자동 종료 0일
+    [InlineData(9000, 3)]   // 1년 초과
+    public async Task SLA_정책_범위를_벗어나면_400이고_저장하지_않는다(int resolution, int autoClose)
     {
         var actor = await _db.AnyUserIdAsync();
         await using var db = _db.CreateContext();
         var policy = await db.SlaPolicies.AsNoTracking()
-            .SingleAsync(p => p.Category.Name == "System Admin Req" && p.Priority == TicketPriority.Normal);
+            .SingleAsync(p => p.Category.Name == "System Admin Req");
 
         var result = await new AdminService(db).UpdateSlaPolicyAsync(policy.Id, new UpdateSlaPolicyRequest
         {
-            FirstResponseHours = firstResponse,
             ResolutionHours = resolution,
             AutoCloseDaysAfterResolved = autoClose
         }, actor);

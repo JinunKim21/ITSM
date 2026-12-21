@@ -2,7 +2,6 @@ import type { ColumnDef } from "@tanstack/react-table"
 import type { TicketListItemDto } from "./types"
 import { Checkbox } from "@/components/ui/checkbox"
 import { StatusBadge, PingPongTag } from "@/features/status-workflow/StatusBadge"
-import { PriorityDot } from "@/shared/components/PriorityDot"
 import { AvatarStack } from "@/features/assignees/AvatarStack"
 import { SlaTag } from "@/features/sla/SlaTag"
 import { formatRelativeTime } from "@/shared/lib/format"
@@ -104,11 +103,6 @@ export const boardColumns: ColumnDef<typeof boardTableFeatures, TicketListItemDt
       const ticket = row.original
       return <SlaTag status={ticket.status} isSlaPaused={ticket.isSlaPaused} isOverdue={ticket.isOverdue} />
     },
-  },
-  {
-    accessorKey: "priority",
-    header: () => t("board.columns.priority"),
-    cell: ({ row }) => <PriorityDot priority={row.original.priority} />,
   },
   {
     accessorKey: "updatedAt",

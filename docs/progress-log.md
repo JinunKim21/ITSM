@@ -465,3 +465,10 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - 프론트 `shared/components/UserAvatar.tsx`(사진 → 실패 시 첫 글자) — 헤더·게시판 대표 담당자·담당자/참조자 칩 4곳 교체.
 - API 테스트 호스트 2개가 `DevAuth:Enabled=true`를 직접 지정(개발 설정에서 DevAuth를 끄면 13건이 401로 깨졌음).
 - 검증: 테스트 85/85(사진 3건 추가). `tsc -b` 통과. 새 빌드를 5099 포트(DevAuth + 실제 ClientSecret)로 띄워 실제 Graph 확인 — 사용자 1: 200 image/jpeg 2.9 KB(두 번째는 메모리에서 0.02초), 시드 사용자 2·3(@company.com, Entra에 없음): 404 + 캐시 헤더. 브라우저 화면은 확인 안 함.
+
+## 2026-12-21 — 우선순위 제거, SLA는 카테고리별 해결 시간만 (완료)
+
+- 사용자 결정: 우선순위(보통/긴급)가 의미 없음 → 제거. SLA는 카테고리당 1행(해결 목표 + 자동 종료), 이전 값은 보통 행, 최초 응답 시간도 제거.
+- 백엔드: `TicketPriority` enum, `Ticket.Priority`, `SlaPolicy.Priority`/`FirstResponseHours` 삭제. 마이그레이션 `RemovePriority`(긴급 행 삭제 → 컬럼 삭제 → `IX_SlaPolicies_CategoryId` 유니크, Down은 긴급 행 재생성). SLA 조회 키 `(CategoryId, Priority)` → `CategoryId`. 게시판 필터·정렬·그룹, 상세·생성 DTO, 관리자 SLA API, 메일 `[긴급]`·우선순위 줄, `EnumLabels.Priority`, 관련 오류 메시지 2개 삭제.
+- 프론트: 게시판 컬럼·필터·Group by/Sort 옵션, 새 티켓 필수 항목, 상세 머리말·상세 정보, 관리자 SLA 표(카테고리·해결 목표·자동 종료), `PriorityDot`, `PRIORITY_META`, locales 삭제. 예전 저장된 뷰의 `priority`는 버리고, 예전 SLA 변경 이력은 `legacyPriority` 문구로 표시.
+- 검증: 테스트 84/84(범위 검사 케이스 4→3, 우선순위 그룹 → 예전 groupBy는 그룹 없음 확인으로 교체, 메일 제목·본문). `tsc -b`, oxlint, vite build 통과. 마이그레이션은 임시 DB에서 Up(14→7행, 바꿔 둔 보통 값 50h 유지) → Down(보통 7 + 긴급 7, 최초 응답 8/2) → Up 확인. 새 빌드를 임시 DB로 5099에 띄워 확인: 목록에 priority 없음, `groupBy=priority&priority=Urgent&sortBy=priority` → 200·그룹 없음, SLA 7행(72h/3d), priority를 보낸 생성 요청도 201. 개발 DB(ItsmDb)는 아직 이전 상태 — API 재시작 시 마이그레이션 적용. 브라우저 화면 확인은 안 함.

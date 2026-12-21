@@ -1,5 +1,5 @@
 import type { AssigneeDto } from "@/features/assignees/types"
-import type { PingPongReason, TicketPriority, TicketStatus } from "@/shared/api/types"
+import type { PingPongReason, TicketStatus } from "@/shared/api/types"
 
 // 백엔드 Features/Board/BoardDtos.cs, TicketListQuery.cs와 짝.
 
@@ -11,7 +11,6 @@ export interface TicketListItemDto {
   systemName: string
   categoryId: number
   categoryName: string
-  priority: TicketPriority
   status: TicketStatus
   pingPongReason: PingPongReason | null
   requesterId: number
@@ -38,14 +37,13 @@ export interface TicketListResponse {
 }
 
 // ---- 목록 조회 쿼리 파라미터 (프론트 상태 표현용) ----
-export type GroupByOption = "none" | "status" | "priority" | "system" | "category" | "assignee"
-export type SortByOption = "updatedAt" | "createdAt" | "priority" | "status" | "ticketNumber"
+export type GroupByOption = "none" | "status" | "system" | "category" | "assignee"
+export type SortByOption = "updatedAt" | "createdAt" | "status" | "ticketNumber"
 export type SortDirOption = "asc" | "desc"
 export type SlaStateOption = "overdue" | null
 
 export interface TicketListQuery {
   status: TicketStatus[]
-  priority: TicketPriority[]
   /** 시스템 id 목록(쿼리 systemId=1,2) */
   systemIds: number[]
   /** 카테고리 id 목록(쿼리 categoryId=3) */

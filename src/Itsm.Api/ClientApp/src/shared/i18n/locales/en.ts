@@ -28,10 +28,6 @@ export const en = {
       Reopened: "Reopened",
       Closed: "Closed",
     },
-    priority: {
-      Urgent: "Urgent",
-      Normal: "Normal",
-    },
     pingPong: {
       UserReply: "Waiting for user reply",
       VendorCheck: "Waiting on vendor / other team",
@@ -81,7 +77,6 @@ export const en = {
       status: "Status",
       system: "System",
       category: "Category",
-      priority: "Priority",
       groupBy: "Group by: {{value}}",
       sort: "Sort: {{value}}",
       desc: "Descending",
@@ -92,7 +87,6 @@ export const en = {
     groupByOptions: {
       none: "No grouping",
       status: "Status",
-      priority: "Priority",
       system: "System",
       category: "Category",
       assignee: "Assignee",
@@ -100,7 +94,6 @@ export const en = {
     sortOptions: {
       updatedAt: "Last updated",
       createdAt: "Created",
-      priority: "Priority",
       status: "Status",
       ticketNumber: "Ticket number",
     },
@@ -112,7 +105,6 @@ export const en = {
       category: "Category",
       assignee: "Assignee",
       status: "Status",
-      priority: "Priority",
       updated: "Updated",
       unassigned: "Unassigned",
       unassignedTitle: "No assignee yet",
@@ -183,7 +175,6 @@ export const en = {
       creator: "Created by",
       system: "System",
       category: "Category",
-      priority: "Priority",
       received: "Received",
       updated: "Last changed",
       resolved: "Resolved",
@@ -349,15 +340,12 @@ export const en = {
       loadError: "Couldn't load the SLA policies.",
       category: "Category",
       categoryInactive: "Category not in use — still applies to its existing tickets.",
-      priority: "Priority",
-      firstResponse: "First response target (hours)",
       resolution: "Resolution target (hours)",
       autoClose: "Auto-close (days after resolved)",
-      firstResponseNote: "The first response target isn't shown anywhere yet (value only).",
       saved: "Saved the {{target}} SLA policy.",
     },
     classification: {
-      help: "Choose a <b>system</b> and a <b>category</b> when creating a ticket. Items can't be deleted because tickets use them — set them to <b>not in use</b> to hide them from new tickets (existing tickets keep showing them). Adding a category also adds its SLA policies (normal/urgent) with default values; adjust them in the SLA policies tab.",
+      help: "Choose a <b>system</b> and a <b>category</b> when creating a ticket. Items can't be deleted because tickets use them — set them to <b>not in use</b> to hide them from new tickets (existing tickets keep showing them). Adding a category also adds its SLA policy with default values; adjust it in the SLA policies tab.",
       systems: "Systems",
       categories: "Categories",
       loadError: "Couldn't load the list.",
@@ -416,9 +404,15 @@ export const en = {
       },
       allItems: "(all)",
       slaFields: {
+        // Removed 2026-12-21 — kept only to show old change-log entries
         FirstResponseHours: "First response target (hours)",
         ResolutionHours: "Resolution target (hours)",
         AutoCloseDaysAfterResolved: "Auto-close (days)",
+      },
+      // Priority was removed 2026-12-21 — for old SLA change-log targets ("Category/Urgent")
+      legacyPriority: {
+        Normal: "Normal",
+        Urgent: "Urgent",
       },
       value: "Value",
       valueWithUnit: "Value ({{unit}})",

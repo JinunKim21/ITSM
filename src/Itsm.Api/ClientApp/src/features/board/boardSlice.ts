@@ -1,5 +1,5 @@
 import { createSelector, createSlice, type PayloadAction } from "@reduxjs/toolkit"
-import type { TicketPriority, TicketStatus } from "@/shared/api/types"
+import type { TicketStatus } from "@/shared/api/types"
 import type { GroupByOption, SlaStateOption, SortByOption, SortDirOption, TicketListQuery } from "./types"
 
 // Redux Toolkit 담당 범위(결정 기록): 서버 상태(티켓 데이터 자체)는 전부 TanStack Query가 갖고 있고,
@@ -10,7 +10,6 @@ export type QuickView = "all" | "mine" | "observing" | "pingpong" | "overdue"
 
 export interface BoardFilters {
   status: TicketStatus[]
-  priority: TicketPriority[]
   /** 시스템 id 목록. 이 필드 추가(2026-12-21) 전에 저장된 뷰 JSON에는 없다(→ 빈 목록). */
   systemIds: number[]
   /** 카테고리 id 목록. 위와 같음. */
@@ -45,7 +44,6 @@ export const GROUP_SIZE_STEP = 20
 
 const EMPTY_FILTERS: BoardFilters = {
   status: [],
-  priority: [],
   systemIds: [],
   categoryIds: [],
   assigneeId: null,
@@ -74,12 +72,6 @@ const boardSlice = createSlice({
   reducers: {
     setStatusFilter(state, action: PayloadAction<TicketStatus[]>) {
       state.status = action.payload
-      state.page = 1
-      state.groupLimits = {}
-      state.activeSavedViewId = null
-    },
-    setPriorityFilter(state, action: PayloadAction<TicketPriority[]>) {
-      state.priority = action.payload
       state.page = 1
       state.groupLimits = {}
       state.activeSavedViewId = null
@@ -137,7 +129,6 @@ const boardSlice = createSlice({
       state.page = 1
       state.groupLimits = {}
       state.status = []
-      state.priority = []
       state.systemIds = []
       state.categoryIds = []
       state.assigneeId = view === "mine" ? currentUserId : null
@@ -151,9 +142,13 @@ const boardSlice = createSlice({
       state.page = 1
       state.groupLimits = {}
       // 빈 필터에서 시작해 덮어쓴다 — 예전에 저장된 뷰 JSON에 없는 필드(observerId 등)가 이전 탭 값으로 남지 않게.
-      // 유형(type) 필터는 시스템·카테고리로 바뀌어(2026-12-21) 예전 뷰의 type 값은 버린다.
-      const { type: _legacyType, ...filters } = action.payload.filters as BoardFilters & { type?: unknown }
+      // 2026-12-21에 없앤 필터는 예전 뷰 JSON에 남아 있어도 버린다: 유형(type → 시스템·카테고리), 우선순위(priority).
+      const { type: _legacyType, priority: _legacyPriority, ...filters } = action.payload.filters as BoardFilters & {
+        type?: unknown
+        priority?: unknown
+      }
       void _legacyType
+      void _legacyPriority
       Object.assign(state, EMPTY_FILTERS, filters)
     },
   },
@@ -161,7 +156,6 @@ const boardSlice = createSlice({
 
 export const {
   setStatusFilter,
-  setPriorityFilter,
   setSystemFilter,
   setCategoryFilter,
   setSearch,
@@ -190,7 +184,6 @@ type BoardRootState = { board: BoardState }
 export const selectBoardQuery = createSelector(
   [
     (s: BoardRootState) => s.board.status,
-    (s: BoardRootState) => s.board.priority,
     (s: BoardRootState) => s.board.systemIds,
     (s: BoardRootState) => s.board.categoryIds,
     (s: BoardRootState) => s.board.assigneeId,
@@ -207,7 +200,6 @@ export const selectBoardQuery = createSelector(
   ],
   (
     status,
-    priority,
     systemIds,
     categoryIds,
     assigneeId,
@@ -223,7 +215,6 @@ export const selectBoardQuery = createSelector(
     groupLimits,
   ): TicketListQuery => ({
     status,
-    priority,
     systemIds,
     categoryIds,
     assigneeId,

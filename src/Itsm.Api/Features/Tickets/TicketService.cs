@@ -117,7 +117,6 @@ public class TicketService : ITicketService
             RequesterId = request.RequesterId,
             SystemId = request.SystemId,
             CategoryId = request.CategoryId,
-            Priority = request.Priority,
             Status = TicketStatus.Received,
             CreatedAt = now,
             UpdatedAt = now
@@ -206,7 +205,6 @@ public class TicketService : ITicketService
         if (request.Description != null && request.Description != ticket.Description) { ticket.Description = request.Description; changed = true; }
         if (request.SystemId is { } systemId && systemId != ticket.SystemId) { ticket.SystemId = systemId; changed = true; }
         if (request.CategoryId is { } categoryId && categoryId != ticket.CategoryId) { ticket.CategoryId = categoryId; changed = true; }
-        if (request.Priority is { } priority && priority != ticket.Priority) { ticket.Priority = priority; changed = true; }
         if (request.DuplicateOfTicketId is { } dup && dup != ticket.DuplicateOfTicketId) { ticket.DuplicateOfTicketId = dup; changed = true; }
 
         // 담당자 동기화는 대표 담당자 유니크 인덱스 때문에 중간 저장이 있을 수 있어 트랜잭션으로 묶는다.

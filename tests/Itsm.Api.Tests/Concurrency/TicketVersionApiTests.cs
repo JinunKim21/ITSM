@@ -78,8 +78,8 @@ public class TicketVersionApiTests : IDisposable
         var seenByA = await GetTicketAsync(id);
         var staleVersion = seenByA.GetProperty("version").GetString()!;
 
-        // B가 먼저 우선순위를 바꾼다.
-        var b = await PatchAsync($"/api/tickets/{id}", new { priority = "Urgent" }, Quote(staleVersion));
+        // B가 먼저 요청 내용을 바꾼다.
+        var b = await PatchAsync($"/api/tickets/{id}", new { description = "B가 고친 내용" }, Quote(staleVersion));
         Assert.Equal(HttpStatusCode.OK, b.StatusCode);
 
         // A는 예전 화면 기준으로 제목을 고친다.
@@ -90,7 +90,7 @@ public class TicketVersionApiTests : IDisposable
         Assert.Equal("VersionConflict", body.GetProperty("code").GetString());
 
         var latest = await GetTicketAsync(id);
-        Assert.Equal("Urgent", latest.GetProperty("priority").GetString()); // B의 변경은 유지
+        Assert.Equal("B가 고친 내용", latest.GetProperty("description").GetString()); // B의 변경은 유지
         Assert.Equal("동시성 테스트", latest.GetProperty("title").GetString()); // A의 변경은 저장되지 않음
     }
 
@@ -119,7 +119,7 @@ public class TicketVersionApiTests : IDisposable
     public async Task If_Match가_없으면_검사_없이_처리한다()
     {
         var id = await _db.CreateTicketAsync(TicketStatus.InProgress);
-        await PatchAsync($"/api/tickets/{id}", new { priority = "Urgent" }, ifMatch: null);
+        await PatchAsync($"/api/tickets/{id}", new { description = "먼저 바꾼 내용" }, ifMatch: null);
 
         var res = await PatchAsync($"/api/tickets/{id}", new { title = "헤더 없이" }, ifMatch: null);
 

@@ -18,10 +18,4 @@ public static class EnumLabels
         [TicketStatus.Reopened] = new("재오픈", "Reopened"),
         [TicketStatus.Closed] = new("종료", "Closed"),
     };
-
-    public static readonly IReadOnlyDictionary<TicketPriority, LocalizedText> Priority = new Dictionary<TicketPriority, LocalizedText>
-    {
-        [TicketPriority.Normal] = new("보통", "Normal"),
-        [TicketPriority.Urgent] = new("긴급", "Urgent"),
-    };
-}
+}

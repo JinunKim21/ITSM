@@ -10,15 +10,11 @@ import { useCreateTicketMutation } from "./api"
 import { DetailColumns, SectionLabel } from "./detailLayout"
 import { ApiError } from "@/shared/api/client"
 import { MOCK_USERS } from "@/shared/api/mockUsers"
-import { PRIORITY_META } from "@/shared/lib/enumMeta"
 import { useClassificationsQuery } from "@/features/classification/api"
 import { ClassificationSelect } from "@/features/classification/ClassificationSelect"
 import { AssigneePicker, type AssigneePickerItem } from "@/features/assignees/AssigneePicker"
 import { ObserverPicker, type ObserverPickerItem } from "@/features/observers/ObserverPicker"
-import type { TicketPriority } from "@/shared/api/types"
 import { t } from "@/shared/i18n"
-
-const PRIORITY_OPTIONS: TicketPriority[] = ["Normal", "Urgent"]
 
 function userName(userId: number) {
   return MOCK_USERS.find((u) => u.id === userId)?.name
@@ -52,7 +48,6 @@ export function NewTicketForm() {
   const classifications = useClassificationsQuery().data
   const [systemId, setSystemId] = useState<number | null>(null)
   const [categoryId, setCategoryId] = useState<number | null>(null)
-  const [priority, setPriority] = useState<TicketPriority | "">("")
   const [assigneeIds, setAssigneeIds] = useState<number[]>([])
   const [observers, setObservers] = useState<ObserverPickerItem[]>([])
 
@@ -63,7 +58,7 @@ export function NewTicketForm() {
   }))
 
   const isValid =
-    title.trim().length > 0 && description.trim().length > 0 && requesterId !== "" && systemId !== null && categoryId !== null && priority !== ""
+    title.trim().length > 0 && description.trim().length > 0 && requesterId !== "" && systemId !== null && categoryId !== null
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -76,7 +71,6 @@ export function NewTicketForm() {
         requesterId: Number(requesterId),
         systemId: systemId!,
         categoryId: categoryId!,
-        priority: priority as TicketPriority,
         assignees: assigneeIds.map((userId, i) => ({ userId, isPrimary: i === 0 })),
         observers: observers.map(({ userId }) => ({ userId })),
       },
@@ -164,20 +158,6 @@ export function NewTicketForm() {
                   value={categoryId}
                   onChange={setCategoryId}
                 />
-              </FieldRow>
-              <FieldRow label={t("ticket.meta.priority")} htmlFor="new-ticket-priority">
-                <Select value={priority} onValueChange={(v) => setPriority(v as TicketPriority)}>
-                  <SelectTrigger id="new-ticket-priority" size="sm" className="w-full">
-                    <SelectValue placeholder={t("ticket.new.select")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PRIORITY_OPTIONS.map((p) => (
-                      <SelectItem key={p} value={p}>
-                        {PRIORITY_META[p].label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
               </FieldRow>
             </div>
 

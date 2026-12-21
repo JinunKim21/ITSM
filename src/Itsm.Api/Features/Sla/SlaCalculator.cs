@@ -17,8 +17,8 @@ public interface ISlaCalculator
     /// <summary>여러 티켓의 정지 시간을 한 번의 쿼리로 계산(목록 조회용). 정지 이력이 없는 티켓은 키가 없다.</summary>
     Task<Dictionary<int, TimeSpan>> GetPausedDurationsAsync(List<int> ticketIds, DateTime asOf, CancellationToken ct = default);
 
-    /// <summary>(CategoryId, Priority) → SlaPolicy 조회 테이블.</summary>
-    Task<Dictionary<(int CategoryId, TicketPriority Priority), SlaPolicy>> GetPolicyLookupAsync(CancellationToken ct = default);
+    /// <summary>CategoryId → SlaPolicy 조회 테이블.</summary>
+    Task<Dictionary<int, SlaPolicy>> GetPolicyLookupAsync(CancellationToken ct = default);
 }
 
 public class SlaCalculator : ISlaCalculator
@@ -54,23 +54,23 @@ public class SlaCalculator : ISlaCalculator
             .ToDictionary(g => g.Key, g => PairPauseEvents(g, asOf));
     }
 
-    public async Task<Dictionary<(int CategoryId, TicketPriority Priority), SlaPolicy>> GetPolicyLookupAsync(CancellationToken ct = default)
+    public async Task<Dictionary<int, SlaPolicy>> GetPolicyLookupAsync(CancellationToken ct = default)
     {
         var policies = await _db.SlaPolicies.AsNoTracking().ToListAsync(ct);
-        return policies.ToDictionary(p => (p.CategoryId, p.Priority));
+        return policies.ToDictionary(p => p.CategoryId);
     }
 
     /// <summary>
-    /// SlaPolicy(카테고리+우선순위) 기준 해결 목표 시간 대비, 정지 시간을 제외한 경과 시간이 초과했는지.
+    /// SlaPolicy(카테고리별) 기준 해결 목표 시간 대비, 정지 시간을 제외한 경과 시간이 초과했는지.
     /// - Closed 티켓은 더 이상 SLA 초과 여부를 추적하지 않는다(항상 false).
     /// - Resolved 티켓은 ResolvedAt까지의 경과 시간으로 "제때 해결했는지"를 판단한다.
     /// - 그 외(진행 중/재오픈) 티켓은 지금(now)까지의 경과 시간으로 판단한다.
-    /// 해당 카테고리+우선순위 조합에 정책이 없으면 판단 불가로 보고 false.
+    /// 해당 카테고리에 정책이 없으면 판단 불가로 보고 false.
     /// </summary>
-    public static bool ComputeIsOverdue(Ticket t, TimeSpan pausedDuration, Dictionary<(int CategoryId, TicketPriority Priority), SlaPolicy> slaPolicies)
+    public static bool ComputeIsOverdue(Ticket t, TimeSpan pausedDuration, Dictionary<int, SlaPolicy> slaPolicies)
     {
         if (t.Status == TicketStatus.Closed) return false;
-        if (!slaPolicies.TryGetValue((t.CategoryId, t.Priority), out var policy)) return false;
+        if (!slaPolicies.TryGetValue(t.CategoryId, out var policy)) return false;
 
         var endTime = t.Status == TicketStatus.Resolved ? (t.ResolvedAt ?? DateTime.UtcNow) : DateTime.UtcNow;
         var elapsed = endTime - t.CreatedAt - pausedDuration;

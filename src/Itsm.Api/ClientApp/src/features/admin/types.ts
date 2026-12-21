@@ -1,5 +1,3 @@
-import type { TicketPriority } from "@/shared/api/types"
-
 // 백엔드 Features/Admin/AdminDtos.cs와 짝.
 
 export interface SlaPolicyDto {
@@ -8,8 +6,6 @@ export interface SlaPolicyDto {
   categoryName: string
   /** 사용 안 함 카테고리여도 그 카테고리의 기존 티켓에는 계속 적용되므로 목록에 남는다. */
   categoryIsActive: boolean
-  priority: TicketPriority
-  firstResponseHours: number
   /** 해결 목표 시간 — 정지 시간을 뺀 경과 시간이 이를 넘으면 "SLA 초과". */
   resolutionHours: number
   /** 해결됨 이후 이 일수가 지나면 자동 종료. */
@@ -17,7 +13,6 @@ export interface SlaPolicyDto {
 }
 
 export interface UpdateSlaPolicyRequest {
-  firstResponseHours: number
   resolutionHours: number
   autoCloseDaysAfterResolved: number
 }

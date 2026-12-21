@@ -41,22 +41,17 @@ public class AdminService : IAdminService
     public async Task<List<SlaPolicyDto>> GetSlaPoliciesAsync(CancellationToken ct = default)
     {
         var policies = await _db.SlaPolicies.AsNoTracking().Include(p => p.Category).ToListAsync(ct);
-        // 카테고리 표시 순서, 그 안에서 우선순위 열거형 순서(Normal→Urgent). Priority는 문자열로 저장돼 SQL 정렬은 알파벳순이 된다.
+        // 카테고리 표시 순서(카테고리당 1행).
         return policies
             .OrderBy(p => p.Category.SortOrder).ThenBy(p => p.CategoryId)
-            .ThenBy(p => p.Priority)
             .Select(SlaPolicyDto.From)
             .ToList();
     }
 
     public async Task<ServiceResult<SlaPolicyDto>> UpdateSlaPolicyAsync(int id, UpdateSlaPolicyRequest request, int actorId, CancellationToken ct = default)
     {
-        if (request.FirstResponseHours is < 1 or > MaxHours)
-            return ServiceResult<SlaPolicyDto>.Fail(Messages.SlaFirstResponseRange(MaxHours));
         if (request.ResolutionHours is < 1 or > MaxHours)
             return ServiceResult<SlaPolicyDto>.Fail(Messages.SlaResolutionRange(MaxHours));
-        if (request.FirstResponseHours > request.ResolutionHours)
-            return ServiceResult<SlaPolicyDto>.Fail(Messages.SlaFirstResponseOverResolution);
         if (request.AutoCloseDaysAfterResolved is < 1 or > MaxAutoCloseDays)
             return ServiceResult<SlaPolicyDto>.Fail(Messages.SlaAutoCloseRange(MaxAutoCloseDays));
 
@@ -65,7 +60,8 @@ public class AdminService : IAdminService
             return ServiceResult<SlaPolicyDto>.Fail(Messages.SlaPolicyNotFound, ServiceErrorType.NotFound);
 
         var now = DateTime.UtcNow;
-        var target = $"{policy.Category.Name}/{policy.Priority}";
+        // 변경 이력 Target = 카테고리 이름(2026-12-21 전 기록은 "카테고리/우선순위", 그 전은 "유형/우선순위").
+        var target = policy.Category.Name;
 
         void Change(string field, int oldValue, int newValue, Action apply)
         {
@@ -74,8 +70,6 @@ public class AdminService : IAdminService
             Log(SettingChangeCategory.SlaPolicy, target, field, Str(oldValue), Str(newValue), actorId, now);
         }
 
-        Change(nameof(SlaPolicy.FirstResponseHours), policy.FirstResponseHours, request.FirstResponseHours,
-            () => policy.FirstResponseHours = request.FirstResponseHours);
         Change(nameof(SlaPolicy.ResolutionHours), policy.ResolutionHours, request.ResolutionHours,
             () => policy.ResolutionHours = request.ResolutionHours);
         Change(nameof(SlaPolicy.AutoCloseDaysAfterResolved), policy.AutoCloseDaysAfterResolved, request.AutoCloseDaysAfterResolved,

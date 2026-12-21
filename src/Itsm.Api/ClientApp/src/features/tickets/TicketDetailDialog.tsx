@@ -12,12 +12,10 @@ import { useTicketEdits } from "./useTicketEdits"
 import { useConfirm } from "@/shared/components/confirm/useConfirm"
 import { ChangedMark, DetailColumns, MetaRow, SectionLabel } from "./detailLayout"
 import { NewTicketForm } from "./NewTicketForm"
-import { PRIORITY_META } from "@/shared/lib/enumMeta"
 import { useClassificationsQuery } from "@/features/classification/api"
 import { ClassificationSelect } from "@/features/classification/ClassificationSelect"
 import { formatDateTime, formatPausedDuration } from "@/shared/lib/format"
 import { StatusBadge, PingPongTag } from "@/features/status-workflow/StatusBadge"
-import { PriorityDot } from "@/shared/components/PriorityDot"
 import { SlaTag } from "@/features/sla/SlaTag"
 import { AssigneeSection } from "@/features/assignees/AssigneeSection"
 import { ObserverSection } from "@/features/observers/ObserverSection"
@@ -133,7 +131,7 @@ export function TicketDetailDialog() {
               </div>
               <DialogTitle className="mt-2 font-display text-xl leading-snug font-bold">{ticket.title}</DialogTitle>
               <DialogDescription className="mt-1 text-xs text-foreground/70">
-                {ticket.requesterName} · {ticket.systemName} · {ticket.categoryName} · {PRIORITY_META[ticket.priority].label} ·{" "}
+                {ticket.requesterName} · {ticket.systemName} · {ticket.categoryName} ·{" "}
                 {t("ticket.receivedAt", { time: formatDateTime(ticket.createdAt) })}
               </DialogDescription>
             </div>
@@ -241,9 +239,6 @@ export function TicketDetailDialog() {
                     {/* 등록자(Creator) = 최초 접수 상태 이벤트의 행위자. 요청자와 다를 수 있다(대리 접수). */}
                     <MetaRow label={t("ticket.meta.creator")}>
                       {ticket.timeline.find((e) => e.kind === "StatusChange" && e.fromStatus == null)?.changedByName ?? "—"}
-                    </MetaRow>
-                    <MetaRow label={t("ticket.meta.priority")}>
-                      <PriorityDot priority={ticket.priority} />
                     </MetaRow>
                     <MetaRow label={t("ticket.meta.received")}>{formatDateTime(ticket.createdAt)}</MetaRow>
                     <MetaRow label={t("ticket.meta.updated")}>{formatDateTime(ticket.updatedAt)}</MetaRow>

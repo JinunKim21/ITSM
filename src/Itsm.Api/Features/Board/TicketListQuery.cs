@@ -9,7 +9,6 @@ namespace Itsm.Api.Features.Board;
 public class TicketListQuery
 {
     public List<TicketStatus>? Status { get; set; }
-    public List<TicketPriority>? Priority { get; set; }
     /// <summary>시스템 id 목록(쿼리스트링 systemId=1,2). 이 중 하나인 티켓만.</summary>
     public List<int>? SystemIds { get; set; }
 
@@ -26,10 +25,10 @@ public class TicketListQuery
 
     public string? Search { get; set; }
 
-    /// <summary>"none" | "status" | "priority" | "system" | "category" | "assignee". 대소문자 무관, 기본 "none".</summary>
+    /// <summary>"none" | "status" | "system" | "category" | "assignee". 대소문자 무관, 기본 "none"(모르는 값도 none).</summary>
     public string GroupBy { get; set; } = "none";
 
-    /// <summary>"updatedAt" | "createdAt" | "priority" | "status" | "ticketNumber". 기본 "updatedAt".</summary>
+    /// <summary>"updatedAt" | "createdAt" | "status" | "ticketNumber". 기본 "updatedAt"(모르는 값도).</summary>
     public string SortBy { get; set; } = "updatedAt";
 
     /// <summary>"asc" | "desc". 기본 "desc".</summary>

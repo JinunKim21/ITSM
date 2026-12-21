@@ -48,7 +48,6 @@ export function SavedViewTabs() {
     if (!name) return
     const filters: BoardFilters = {
       status: board.status,
-      priority: board.priority,
       systemIds: board.systemIds,
       categoryIds: board.categoryIds,
       assigneeId: board.assigneeId,
