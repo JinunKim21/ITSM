@@ -100,6 +100,8 @@ export const en = {
       selectAll: "Select all",
       selectRow: "Select row",
       title: "Title",
+      system: "System",
+      category: "Category",
       assignee: "Assignee",
       status: "Status",
       priority: "Priority",

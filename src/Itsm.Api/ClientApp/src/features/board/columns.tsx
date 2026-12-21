@@ -68,6 +68,16 @@ export const boardColumns: ColumnDef<typeof boardTableFeatures, TicketListItemDt
     },
   },
   {
+    id: "system",
+    header: () => t("board.columns.system"),
+    cell: ({ row }) => <ClassificationCell name={row.original.systemName} />,
+  },
+  {
+    id: "category",
+    header: () => t("board.columns.category"),
+    cell: ({ row }) => <ClassificationCell name={row.original.categoryName} />,
+  },
+  {
     id: "assignee",
     header: () => t("board.columns.assignee"),
     cell: ({ row }) => (
@@ -111,5 +121,16 @@ export const boardColumns: ColumnDef<typeof boardTableFeatures, TicketListItemDt
   },
 ]
 
+/** 시스템·카테고리 이름은 관리자가 정해 길이가 제각각이라 칸 안에서 말줄임, 전체 이름은 툴팁으로. */
+function ClassificationCell({ name }: { name: string }) {
+  return (
+    <div className="truncate text-[12.5px] text-foreground" title={name}>
+      {name}
+    </div>
+  )
+}
+
 /** columns 배열과 순서를 맞춘 고정 폭 (colgroup용). 제목 칸만 남는 공간을 채우도록 비워둔다. */
-export const BOARD_COLUMN_WIDTHS = ["32px", "76px", undefined, "110px", "170px", "100px", "90px", "90px"] as const
+export const BOARD_COLUMN_WIDTHS = [
+  "32px", "76px", undefined, "130px", "140px", "110px", "170px", "100px", "90px", "90px",
+] as const

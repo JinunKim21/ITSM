@@ -99,6 +99,8 @@ export const ko: LocaleShape<typeof en> = {
       selectAll: "전체 선택",
       selectRow: "행 선택",
       title: "제목",
+      system: "시스템",
+      category: "카테고리",
       assignee: "담당자",
       status: "상태",
       priority: "우선순위",
