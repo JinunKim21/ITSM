@@ -59,6 +59,14 @@ export const en = {
     logout: "Sign out",
   },
 
+  auth: {
+    signedOut: {
+      title: "You've been signed out",
+      description: "You have been signed out of ITSM and your Microsoft account.",
+      signInAgain: "Sign in again",
+    },
+  },
+
   board: {
     loadError: "Couldn't load the ticket list.",
     empty: "No tickets match these filters.",

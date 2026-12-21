@@ -17,6 +17,9 @@ namespace Itsm.Api.Features.Auth;
 [AllowAnonymous]
 public class AuthController : ControllerBase
 {
+    /// <summary>로그아웃 후 돌아오는 화면(React 라우트). /api/me를 부르지 않아 다시 로그인으로 튕기지 않는다.</summary>
+    private const string SignedOutPath = "/signed-out";
+
     private readonly IAuthenticationSchemeProvider _schemes;
 
     public AuthController(IAuthenticationSchemeProvider schemes) => _schemes = schemes;
@@ -39,7 +42,9 @@ public class AuthController : ControllerBase
         return Challenge(new AuthenticationProperties { RedirectUri = target }, OpenIdConnectDefaults.AuthenticationScheme);
     }
 
-    // POST /api/auth/logout — 쿠키를 지우고 Entra에서도 로그아웃한 뒤 첫 화면으로 돌아온다.
+    // POST /api/auth/logout — 쿠키를 지우고 Entra에서도 로그아웃한 뒤 /signed-out(로그아웃 안내 화면)으로 돌아온다.
+    // 첫 화면("/")으로 보내면 화면이 /api/me 401을 받고 곧바로 다시 Microsoft 로그인으로 가 버려 로그아웃된 걸 볼 수 없다.
+    // 개발용 인증은 로그아웃이 없으므로(다음 요청도 같은 사용자) 안내 화면 없이 첫 화면으로.
     [HttpPost("logout")]
     public async Task<IActionResult> Logout()
     {
@@ -47,7 +52,7 @@ public class AuthController : ControllerBase
             return LocalRedirect("/");
 
         return SignOut(
-            new AuthenticationProperties { RedirectUri = "/" },
+            new AuthenticationProperties { RedirectUri = SignedOutPath },
             CookieAuthenticationDefaults.AuthenticationScheme,
             OpenIdConnectDefaults.AuthenticationScheme);
     }

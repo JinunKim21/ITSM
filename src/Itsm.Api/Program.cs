@@ -166,6 +166,9 @@ app.MapFallback("/api/{**path}", () => Results.NotFound());
 
 // 그 외 나머지 GET 요청(= React Router가 처리할 클라이언트 사이드 라우트, 예: /board/123)은
 // index.html로 폴백시켜서 브라우저 새로고침/딥링크로 들어와도 SPA가 라우팅을 이어받을 수 있게 한다.
-app.MapFallbackToFile("index.html");
+// AllowAnonymous: index.html에는 데이터가 없어 로그인 없이 내려줘도 된다. 로그인 필수(FallbackPolicy)를 걸어 두면
+// 로그아웃 후 돌아오는 /signed-out까지 서버가 곧바로 Microsoft 로그인으로 보내 버린다.
+// 다른 화면은 index.html이 뜬 뒤 /api/me 401 → 로그인으로 간다(데이터는 API가 지킨다).
+app.MapFallbackToFile("index.html").AllowAnonymous();
 
 app.Run();

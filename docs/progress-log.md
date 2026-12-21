@@ -451,3 +451,10 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - `TicketStatusEvent.SystemReason`(enum `SystemReason`: AutoClosed / SlaPauseAutoReleased, 문자열 저장) + `SystemReasonValue`(자동 종료 일수). 마이그레이션 `AddStatusEventSystemReason` — 기존 이벤트는 문장과 정확히 같은 것만 코드로 채움(자동 종료는 문장에서 일수 추출). 한국어 문장은 감사 기록용으로 계속 저장.
 - 상세 타임라인 DTO에 `systemReason`/`systemReasonValue`, 프론트 `CommentTimeline`이 코드로 번역(영어는 단복수). 코드가 없거나 일수가 없으면 저장된 문장 그대로.
 - 검증: 테스트 63/63(자동 해제 시 코드 저장·상세 DTO 노출 1건 추가, 마이그레이션은 테스트 DB에 적용됨). 채우기 SQL을 LocalDB에서 예시 문장으로 실행해 AutoClosed 3/14·SlaPauseAutoReleased·사람 입력 사유 미변경 확인. `tsc -b`·oxlint 통과. 개발 DB(ItsmDb)는 API 재시작 시 마이그레이션 적용. 브라우저 화면 확인은 안 함.
+
+## 2026-12-21 — 로그아웃 후 화면 `/signed-out` (완료)
+
+- 문제: 로그아웃 → `/` → `/api/me` 401 → 곧바로 다시 Microsoft 로그인 화면이라 로그아웃된 걸 볼 수 없었다.
+- 서버: `AuthController.Logout`의 SignOut RedirectUri `/` → `/signed-out`(개발용 인증은 그대로 `/`). `Program.cs`의 `MapFallbackToFile("index.html")`에 `.AllowAnonymous()` — FallbackPolicy 때문에 `/signed-out` 딥링크가 서버에서 먼저 로그인으로 가던 것 방지(index.html엔 데이터 없음, API는 그대로 로그인 필수).
+- 프론트: `features/auth/SignedOutPage.tsx`(API 호출 없음, "다시 로그인" = `/api/auth/login?returnUrl=/`). `App.tsx`를 `/signed-out` + `SignedInApp`(시간대·언어 동기화 훅 + 기존 라우트)으로 나눔. locales `auth.signedOut.*`(ko/en).
+- 검증: `tsc -b` 통과, API 빌드(실행 중인 API가 bin/Debug를 잠가서 별도 출력 폴더로) 경고·오류 0, 테스트 82/82. 실제 Entra 로그아웃 왕복·브라우저 화면 확인은 안 함.

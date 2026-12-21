@@ -61,6 +61,14 @@ export const ko: LocaleShape<typeof en> = {
     logout: "로그아웃",
   },
 
+  auth: {
+    signedOut: {
+      title: "로그아웃되었습니다",
+      description: "ITSM과 Microsoft 계정에서 로그아웃했어요.",
+      signInAgain: "다시 로그인",
+    },
+  },
+
   board: {
     loadError: "티켓 목록을 불러오지 못했어요.",
     empty: "조건에 맞는 티켓이 없어요.",
