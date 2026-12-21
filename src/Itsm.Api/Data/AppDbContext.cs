@@ -18,6 +18,8 @@ public class AppDbContext : DbContext
     public DbSet<TicketStatusEvent> TicketStatusEvents => Set<TicketStatusEvent>();
     public DbSet<TicketAttachment> TicketAttachments => Set<TicketAttachment>();
     public DbSet<SlaPolicy> SlaPolicies => Set<SlaPolicy>();
+    public DbSet<TicketSystem> TicketSystems => Set<TicketSystem>();
+    public DbSet<TicketCategory> TicketCategories => Set<TicketCategory>();
     public DbSet<SavedView> SavedViews => Set<SavedView>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
     public DbSet<SettingChangeLog> SettingChangeLogs => Set<SettingChangeLog>();
@@ -64,7 +66,6 @@ public class AppDbContext : DbContext
             entity.Property(t => t.Title).IsRequired().HasMaxLength(300);
             entity.Property(t => t.Description).IsRequired();
 
-            entity.Property(t => t.Type).HasConversion<string>().HasMaxLength(20);
             entity.Property(t => t.Priority).HasConversion<string>().HasMaxLength(20);
             entity.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
             entity.Property(t => t.PingPongReason).HasConversion<string>().HasMaxLength(30);
@@ -75,12 +76,22 @@ public class AppDbContext : DbContext
             entity.HasIndex(t => t.TicketNumber).IsUnique();
             entity.HasIndex(t => t.Status);
             entity.HasIndex(t => t.Priority);
-            entity.HasIndex(t => t.Type);
             entity.HasIndex(t => t.UpdatedAt);
 
             entity.HasOne(t => t.Requester)
                 .WithMany()
                 .HasForeignKey(t => t.RequesterId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // 시스템·카테고리는 지우지 않고 "사용 안 함"으로 숨긴다(티켓이 참조하므로). FK는 삭제 제한.
+            entity.HasOne(t => t.System)
+                .WithMany()
+                .HasForeignKey(t => t.SystemId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(t => t.Category)
+                .WithMany()
+                .HasForeignKey(t => t.CategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             // 자기참조 FK(중복 티켓). 삭제 시 연쇄삭제 방지.
@@ -213,10 +224,27 @@ public class AppDbContext : DbContext
         // ---- SlaPolicy ----
         modelBuilder.Entity<SlaPolicy>(entity =>
         {
-            entity.Property(p => p.Type).HasConversion<string>().HasMaxLength(20);
             entity.Property(p => p.Priority).HasConversion<string>().HasMaxLength(20);
 
-            entity.HasIndex(p => new { p.Type, p.Priority }).IsUnique();
+            entity.HasIndex(p => new { p.CategoryId, p.Priority }).IsUnique();
+
+            entity.HasOne(p => p.Category)
+                .WithMany()
+                .HasForeignKey(p => p.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---- TicketSystem / TicketCategory (관리자가 목록 관리하는 티켓 분류) ----
+        modelBuilder.Entity<TicketSystem>(entity =>
+        {
+            entity.Property(s => s.Name).IsRequired().HasMaxLength(100);
+            entity.HasIndex(s => s.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<TicketCategory>(entity =>
+        {
+            entity.Property(c => c.Name).IsRequired().HasMaxLength(100);
+            entity.HasIndex(c => c.Name).IsUnique();
         });
 
         // ---- SavedView ----

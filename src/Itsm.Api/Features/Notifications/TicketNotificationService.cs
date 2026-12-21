@@ -48,6 +48,8 @@ public class TicketNotificationService : ITicketNotificationService
         {
             var ticket = await _db.Tickets.AsNoTracking()
                 .Include(t => t.Requester)
+                .Include(t => t.System)
+                .Include(t => t.Category)
                 .Include(t => t.Assignees).ThenInclude(a => a.User)
                 .Include(t => t.Observers).ThenInclude(o => o.User)
                 .AsSplitQuery()

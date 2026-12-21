@@ -28,6 +28,8 @@ public class BoardService : IBoardService
     {
         var ticketsQuery = _db.Tickets
             .Include(t => t.Requester)
+            .Include(t => t.System)
+            .Include(t => t.Category)
             .Include(t => t.Assignees).ThenInclude(a => a.User)
             .AsQueryable();
 
@@ -35,8 +37,10 @@ public class BoardService : IBoardService
             ticketsQuery = ticketsQuery.Where(t => query.Status.Contains(t.Status));
         if (query.Priority is { Count: > 0 })
             ticketsQuery = ticketsQuery.Where(t => query.Priority.Contains(t.Priority));
-        if (query.Type is { Count: > 0 })
-            ticketsQuery = ticketsQuery.Where(t => query.Type.Contains(t.Type));
+        if (query.SystemIds is { Count: > 0 })
+            ticketsQuery = ticketsQuery.Where(t => query.SystemIds.Contains(t.SystemId));
+        if (query.CategoryIds is { Count: > 0 })
+            ticketsQuery = ticketsQuery.Where(t => query.CategoryIds.Contains(t.CategoryId));
         if (query.AssigneeId is int assigneeId)
             ticketsQuery = ticketsQuery.Where(t => t.Assignees.Any(a => a.UserId == assigneeId));
         if (query.ObserverId is int observerId)
@@ -87,7 +91,7 @@ public class BoardService : IBoardService
         };
     }
 
-    private static TicketListItemDto MapToListItem(Ticket t, TimeSpan pausedDuration, Dictionary<(TicketType, TicketPriority), SlaPolicy> slaPolicies)
+    private static TicketListItemDto MapToListItem(Ticket t, TimeSpan pausedDuration, Dictionary<(int CategoryId, TicketPriority Priority), SlaPolicy> slaPolicies)
     {
         var primary = t.Assignees.FirstOrDefault(a => a.IsPrimary);
 
@@ -96,7 +100,12 @@ public class BoardService : IBoardService
             Id = t.Id,
             TicketNumber = t.TicketNumber,
             Title = t.Title,
-            Type = t.Type,
+            SystemId = t.SystemId,
+            SystemName = t.System.Name,
+            SystemSortOrder = t.System.SortOrder,
+            CategoryId = t.CategoryId,
+            CategoryName = t.Category.Name,
+            CategorySortOrder = t.Category.SortOrder,
             Priority = t.Priority,
             Status = t.Status,
             PingPongReason = t.PingPongReason,

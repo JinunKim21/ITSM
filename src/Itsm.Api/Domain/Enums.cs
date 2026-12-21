@@ -1,13 +1,5 @@
 namespace Itsm.Api.Domain;
 
-public enum TicketType
-{
-    Hardware,
-    Account,
-    Software,
-    Network
-}
-
 public enum TicketPriority
 {
     Normal,

@@ -89,7 +89,7 @@ public class AdminServiceTests
         await using var db = _db.CreateContext();
         var service = new AdminService(db);
         var policy = await db.SlaPolicies.AsNoTracking()
-            .SingleAsync(p => p.Type == TicketType.Network && p.Priority == TicketPriority.Urgent);
+            .SingleAsync(p => p.Category.Name == "Interface Error" && p.Priority == TicketPriority.Urgent);
 
         var result = await service.UpdateSlaPolicyAsync(policy.Id, new UpdateSlaPolicyRequest
         {
@@ -102,7 +102,7 @@ public class AdminServiceTests
         Assert.Equal(policy.ResolutionHours + 6, result.Value!.ResolutionHours);
 
         var logs = await db.SettingChangeLogs.AsNoTracking()
-            .Where(l => l.Category == SettingChangeCategory.SlaPolicy && l.Target == "Network/Urgent")
+            .Where(l => l.Category == SettingChangeCategory.SlaPolicy && l.Target == "Interface Error/Urgent")
             .ToListAsync();
         Assert.Equal(
             [nameof(SlaPolicy.AutoCloseDaysAfterResolved), nameof(SlaPolicy.ResolutionHours)],
@@ -121,7 +121,7 @@ public class AdminServiceTests
         var actor = await _db.AnyUserIdAsync();
         await using var db = _db.CreateContext();
         var policy = await db.SlaPolicies.AsNoTracking()
-            .SingleAsync(p => p.Type == TicketType.Account && p.Priority == TicketPriority.Normal);
+            .SingleAsync(p => p.Category.Name == "System Admin Req" && p.Priority == TicketPriority.Normal);
 
         var result = await new AdminService(db).UpdateSlaPolicyAsync(policy.Id, new UpdateSlaPolicyRequest
         {

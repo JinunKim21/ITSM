@@ -15,7 +15,8 @@ public class BoardGroupingTests
     private static TicketListItemDto Item(
         TicketStatus status = TicketStatus.Received,
         TicketPriority priority = TicketPriority.Normal,
-        TicketType type = TicketType.Hardware,
+        int systemId = 1,
+        int systemOrder = 1,
         AssigneeDto? primary = null) => new()
     {
         Id = _nextId++,
@@ -23,7 +24,10 @@ public class BoardGroupingTests
         Title = "t",
         Status = status,
         Priority = priority,
-        Type = type,
+        SystemId = systemId,
+        SystemName = $"system-{systemId}",
+        SystemSortOrder = systemOrder,
+        CategoryName = "c",
         RequesterName = "r",
         PrimaryAssignee = primary,
     };
@@ -67,6 +71,19 @@ public class BoardGroupingTests
 
         var byPriority = new[] { Item(priority: TicketPriority.Normal), Item(priority: TicketPriority.Urgent) };
         Assert.Equal(["Urgent", "Normal"], BoardGrouping.Build(byPriority, "priority", 10).Select(g => g.Key));
+    }
+
+    [Fact]
+    public void System_groups_follow_admin_sort_order_with_id_keys_and_names()
+    {
+        // id 5가 표시 순서 1, id 2가 표시 순서 3 — id 순이 아니라 관리자가 정한 순서.
+        var items = new[] { Item(systemId: 2, systemOrder: 3), Item(systemId: 5, systemOrder: 1), Item(systemId: 2, systemOrder: 3) };
+
+        var groups = BoardGrouping.Build(items, "system", 10);
+
+        Assert.Equal(["5", "2"], groups.Select(g => g.Key));
+        Assert.Equal(["system-5", "system-2"], groups.Select(g => g.Label));
+        Assert.Equal(2, groups[1].Count);
     }
 
     [Fact]

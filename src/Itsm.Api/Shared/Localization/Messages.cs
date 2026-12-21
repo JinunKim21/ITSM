@@ -61,6 +61,8 @@ public static class Messages
     public static string MembersNotFound(IEnumerable<int> ids) => T(
         $"담당자/참조자 UserId {Ids(ids)}에 해당하는 사용자가 없습니다.",
         $"No assignee/observer user with UserId {Ids(ids)}.");
+    public static string SystemUnavailable => T("선택한 시스템이 없거나 사용하지 않는 시스템입니다.", "The selected system doesn't exist or is no longer in use.");
+    public static string CategoryUnavailable => T("선택한 카테고리가 없거나 사용하지 않는 카테고리입니다.", "The selected category doesn't exist or is no longer in use.");
     public static string SelfDuplicate => T("자기 자신을 중복 원본으로 지정할 수 없습니다.", "A ticket can't be marked as a duplicate of itself.");
     public static string DuplicateTicketNotFound(int id) => T($"DuplicateOfTicketId {id}에 해당하는 티켓이 없습니다.", $"No ticket with DuplicateOfTicketId {id}.");
 
@@ -111,6 +113,16 @@ public static class Messages
     public static string SettingOutOfRange(string label, int min, int max, string unit) => T(
         $"{label}은(는) {min}~{max}{unit} 사이여야 합니다.",
         $"{label} must be between {min} and {max} {unit}.");
+    public static string ClassificationNotFound => T("항목을 찾을 수 없습니다.", "Item not found.");
+    public static string ClassificationNameRequired => T("이름은 필수입니다.", "Name is required.");
+    public static string ClassificationNameTooLong(int max) => T($"이름은 {max}자까지 입력할 수 있습니다.", $"Name can be up to {max} characters.");
+    public static string ClassificationNameDuplicate(string name) => T($"'{name}'은(는) 이미 있는 이름입니다.", $"'{name}' already exists.");
+    public static string LastActiveClassification => T(
+        "사용 중인 항목이 하나는 있어야 합니다. 다른 항목을 먼저 사용으로 바꾸세요.",
+        "At least one item must stay in use. Turn another item on first.");
+    public static string ClassificationOrderInvalid => T(
+        "순서에는 목록의 모든 항목이 한 번씩 있어야 합니다.",
+        "The order must list every item exactly once.");
     public static string LastAdminCannotBeRemoved => T(
         "마지막 관리자는 해제할 수 없습니다. 다른 사람을 먼저 관리자로 지정하세요.",
         "You can't remove the last administrator. Make someone else an administrator first.");

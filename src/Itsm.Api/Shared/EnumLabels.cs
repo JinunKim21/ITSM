@@ -24,12 +24,4 @@ public static class EnumLabels
         [TicketPriority.Normal] = new("보통", "Normal"),
         [TicketPriority.Urgent] = new("긴급", "Urgent"),
     };
-
-    public static readonly IReadOnlyDictionary<TicketType, LocalizedText> Type = new Dictionary<TicketType, LocalizedText>
-    {
-        [TicketType.Hardware] = new("하드웨어", "Hardware"),
-        [TicketType.Account] = new("계정·권한", "Account & access"),
-        [TicketType.Software] = new("소프트웨어", "Software"),
-        [TicketType.Network] = new("네트워크", "Network"),
-    };
-}
+}

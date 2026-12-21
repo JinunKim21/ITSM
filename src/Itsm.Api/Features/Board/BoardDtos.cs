@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Itsm.Api.Domain;
 using Itsm.Api.Features.Assignees;
 
@@ -9,7 +10,15 @@ public class TicketListItemDto
     public int Id { get; set; }
     public string TicketNumber { get; set; } = null!;
     public string Title { get; set; } = null!;
-    public TicketType Type { get; set; }
+    public int SystemId { get; set; }
+    public string SystemName { get; set; } = null!;
+    public int CategoryId { get; set; }
+    public string CategoryName { get; set; } = null!;
+
+    /// <summary>Group by 시스템/카테고리의 그룹 순서(관리자가 정한 표시 순서). 응답에는 싣지 않는다.</summary>
+    [JsonIgnore] public int SystemSortOrder { get; set; }
+    [JsonIgnore] public int CategorySortOrder { get; set; }
+
     public TicketPriority Priority { get; set; }
     public TicketStatus Status { get; set; }
     public PingPongReason? PingPongReason { get; set; }
@@ -28,7 +37,7 @@ public class TicketListItemDto
     public bool IsSlaPaused { get; set; }
 
     /// <summary>
-    /// SlaPolicy(Type+Priority) 기준 해결 목표 시간 대비, 정지 시간을 제외한 경과 시간이 초과했는지.
+    /// SlaPolicy(카테고리+우선순위) 기준 해결 목표 시간 대비, 정지 시간을 제외한 경과 시간이 초과했는지.
     /// 정책이 없으면 항상 false.
     /// </summary>
     public bool IsOverdue { get; set; }

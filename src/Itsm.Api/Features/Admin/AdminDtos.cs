@@ -7,7 +7,12 @@ namespace Itsm.Api.Features.Admin;
 public class SlaPolicyDto
 {
     public int Id { get; set; }
-    public TicketType Type { get; set; }
+    public int CategoryId { get; set; }
+    public string CategoryName { get; set; } = null!;
+
+    /// <summary>카테고리가 "사용 안 함"이어도 그 카테고리의 기존 티켓에는 계속 적용되므로 목록에 남긴다(화면에서 흐리게).</summary>
+    public bool CategoryIsActive { get; set; }
+
     public TicketPriority Priority { get; set; }
     public int FirstResponseHours { get; set; }
 
@@ -17,10 +22,13 @@ public class SlaPolicyDto
     /// <summary>해결됨 이후 이 일수가 지나면 자동 종료.</summary>
     public int AutoCloseDaysAfterResolved { get; set; }
 
+    /// <summary>p.Category가 로드된 상태여야 한다.</summary>
     public static SlaPolicyDto From(SlaPolicy p) => new()
     {
         Id = p.Id,
-        Type = p.Type,
+        CategoryId = p.CategoryId,
+        CategoryName = p.Category.Name,
+        CategoryIsActive = p.Category.IsActive,
         Priority = p.Priority,
         FirstResponseHours = p.FirstResponseHours,
         ResolutionHours = p.ResolutionHours,

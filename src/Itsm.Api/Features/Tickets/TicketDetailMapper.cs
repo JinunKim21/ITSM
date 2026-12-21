@@ -9,13 +9,13 @@ using Itsm.Api.Shared;
 namespace Itsm.Api.Features.Tickets;
 
 /// <summary>
-/// Ticket 엔티티(Requester/Assignees/Observers/Comments/StatusEvents가 Include된 상태) → TicketDetailDto 변환.
+/// Ticket 엔티티(Requester/System/Category/Assignees/Observers/Comments/StatusEvents가 Include된 상태) → TicketDetailDto 변환.
 /// 담당자·참조자·상태 변경 API도 모두 변경 후 상세 DTO를 돌려주므로 공용으로 분리했다.
 /// </summary>
 public static class TicketDetailMapper
 {
     /// <param name="viewer">상세를 보는 현재 사용자(null = 비로그인). 이 티켓의 담당자가 아니면 내부 메모를 빼고, 첨부 삭제 가능 여부도 이 사람 기준.</param>
-    public static TicketDetailDto Map(Ticket ticket, TimeSpan pausedDuration, Dictionary<(TicketType, TicketPriority), SlaPolicy> slaPolicies, User? viewer)
+    public static TicketDetailDto Map(Ticket ticket, TimeSpan pausedDuration, Dictionary<(int CategoryId, TicketPriority Priority), SlaPolicy> slaPolicies, User? viewer)
     {
         var canViewInternal = InternalNoteAccess.CanView(ticket.Assignees, viewer?.Id);
 
@@ -61,7 +61,10 @@ public static class TicketDetailMapper
             Description = ticket.Description,
             RequesterId = ticket.RequesterId,
             RequesterName = ticket.Requester.Name,
-            Type = ticket.Type,
+            SystemId = ticket.SystemId,
+            SystemName = ticket.System.Name,
+            CategoryId = ticket.CategoryId,
+            CategoryName = ticket.Category.Name,
             Priority = ticket.Priority,
             Status = ticket.Status,
             PingPongReason = ticket.PingPongReason,

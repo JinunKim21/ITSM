@@ -10,7 +10,11 @@ public class TicketListQuery
 {
     public List<TicketStatus>? Status { get; set; }
     public List<TicketPriority>? Priority { get; set; }
-    public List<TicketType>? Type { get; set; }
+    /// <summary>시스템 id 목록(쿼리스트링 systemId=1,2). 이 중 하나인 티켓만.</summary>
+    public List<int>? SystemIds { get; set; }
+
+    /// <summary>카테고리 id 목록(쿼리스트링 categoryId=3).</summary>
+    public List<int>? CategoryIds { get; set; }
     public int? AssigneeId { get; set; }
 
     /// <summary>이 사용자가 참조자로 걸린 티켓만.</summary>
@@ -22,7 +26,7 @@ public class TicketListQuery
 
     public string? Search { get; set; }
 
-    /// <summary>"none" | "status" | "priority" | "type" | "assignee". 대소문자 무관, 기본 "none".</summary>
+    /// <summary>"none" | "status" | "priority" | "system" | "category" | "assignee". 대소문자 무관, 기본 "none".</summary>
     public string GroupBy { get; set; } = "none";
 
     /// <summary>"updatedAt" | "createdAt" | "priority" | "status" | "ticketNumber". 기본 "updatedAt".</summary>

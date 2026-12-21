@@ -12,7 +12,7 @@ public class SettingChangeLog
     /// <summary>바뀐 대상의 종류. SettingChangeCategory 상수 중 하나.</summary>
     public string Category { get; set; } = null!;
 
-    /// <summary>대상 식별자. SlaPolicy는 "Hardware/Urgent", AppSetting은 설정 키, UserAdmin은 사용자 이메일.</summary>
+    /// <summary>대상 식별자. SlaPolicy는 "{카테고리명}/Urgent"(2026-12-21 전 기록은 "Hardware/Urgent" 같은 유형), AppSetting은 설정 키, UserAdmin은 사용자 이메일.</summary>
     public string Target { get; set; } = null!;
 
     /// <summary>바뀐 필드. SlaPolicy는 "ResolutionHours" 등, AppSetting은 "Value", UserAdmin은 "IsAdmin".</summary>
@@ -31,4 +31,10 @@ public static class SettingChangeCategory
     public const string SlaPolicy = "SlaPolicy";
     public const string AppSetting = "AppSetting";
     public const string UserAdmin = "UserAdmin";
+
+    /// <summary>티켓 시스템 목록. Target=이름(순서 변경은 "*"), Field=Created/Name/IsActive/SortOrder.</summary>
+    public const string TicketSystem = "TicketSystem";
+
+    /// <summary>티켓 카테고리 목록. TicketSystem과 같은 형식.</summary>
+    public const string TicketCategory = "TicketCategory";
 }

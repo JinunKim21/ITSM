@@ -20,7 +20,7 @@ public sealed record AppSettingDefinition(
 /// <summary>
 /// 전역 설정 목록. 새 설정을 추가하려면 여기에 정의를 하나 더하고, 쓰는 쪽에서 IAppSettings.GetIntAsync(키)로 읽으면 된다
 /// (DB 마이그레이션 필요 없음 — AppSetting 테이블에는 관리자가 바꾼 값만 저장되고, 행이 없으면 DefaultValue).
-/// 유형×우선순위마다 다른 SLA 값(해결 목표 시간, 자동 종료 일수 등)은 여기가 아니라 SlaPolicy 테이블에 둔다.
+/// 카테고리×우선순위마다 다른 SLA 값(해결 목표 시간, 자동 종료 일수 등)은 여기가 아니라 SlaPolicy 테이블에 둔다.
 /// 지금은 정수 설정만 있다. 다른 형식이 필요해지면 정의에 형식을 추가할 것(저장 컬럼은 이미 문자열).
 /// </summary>
 public static class AppSettingDefinitions

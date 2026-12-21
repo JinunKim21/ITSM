@@ -23,7 +23,7 @@ public sealed class TicketCreatedContent
     private readonly string? _link;
     private readonly string _defaultTimeZone;
 
-    /// <param name="ticket">Requester, Assignees.User, Observers.User가 Include된 티켓.</param>
+    /// <param name="ticket">Requester, System, Category, Assignees.User, Observers.User가 Include된 티켓.</param>
     /// <param name="defaultTimeZone">받는 사람 시간대를 모를 때 쓰는 시간대(IANA, Notifications:TimeZone).</param>
     public TicketCreatedContent(Ticket ticket, User? creator, string baseUrl, string defaultTimeZone)
     {
@@ -45,7 +45,8 @@ public sealed class TicketCreatedContent
             "This email was sent automatically by the ITSM help desk. Please do not reply.");
         public static readonly LocalizedText TicketNumber = new("티켓 번호", "Ticket");
         public static readonly LocalizedText Requester = new("요청자", "Requester");
-        public static readonly LocalizedText Type = new("유형", "Type");
+        public static readonly LocalizedText SystemLabel = new("시스템", "System");
+        public static readonly LocalizedText CategoryLabel = new("카테고리", "Category");
         public static readonly LocalizedText Priority = new("우선순위", "Priority");
         public static readonly LocalizedText Assignees = new("담당자", "Assignees");
         public static readonly LocalizedText Unassigned = new("미지정", "Unassigned");
@@ -131,7 +132,9 @@ public sealed class TicketCreatedContent
         {
             (Text.TicketNumber.For(lang), _ticket.TicketNumber),
             (Text.Requester.For(lang), string.IsNullOrWhiteSpace(_ticket.Requester.Department) ? _ticket.Requester.Name : $"{_ticket.Requester.Name} ({_ticket.Requester.Department})"),
-            (Text.Type.For(lang), EnumLabels.Type[_ticket.Type].For(lang)),
+            // 시스템·카테고리 이름은 관리자가 입력한 그대로(번역하지 않음).
+            (Text.SystemLabel.For(lang), _ticket.System.Name),
+            (Text.CategoryLabel.For(lang), _ticket.Category.Name),
             (Text.Priority.For(lang), EnumLabels.Priority[_ticket.Priority].For(lang)),
             (Text.Assignees.For(lang), assignees.Count > 0 ? string.Join(", ", assignees) : Text.Unassigned.For(lang)),
         };

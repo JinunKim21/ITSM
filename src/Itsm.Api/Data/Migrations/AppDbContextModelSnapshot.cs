@@ -148,6 +148,9 @@ namespace Itsm.Api.Data.Migrations
                     b.Property<int>("AutoCloseDaysAfterResolved")
                         .HasColumnType("int");
 
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
+
                     b.Property<int>("FirstResponseHours")
                         .HasColumnType("int");
 
@@ -159,14 +162,9 @@ namespace Itsm.Api.Data.Migrations
                     b.Property<int>("ResolutionHours")
                         .HasColumnType("int");
 
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("Type", "Priority")
+                    b.HasIndex("CategoryId", "Priority")
                         .IsUnique();
 
                     b.ToTable("SlaPolicies");
@@ -179,6 +177,9 @@ namespace Itsm.Api.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("datetime2");
@@ -219,6 +220,9 @@ namespace Itsm.Api.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int>("SystemId")
+                        .HasColumnType("int");
+
                     b.Property<string>("TicketNumber")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -229,15 +233,12 @@ namespace Itsm.Api.Data.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
 
                     b.HasIndex("DuplicateOfTicketId");
 
@@ -247,10 +248,10 @@ namespace Itsm.Api.Data.Migrations
 
                     b.HasIndex("Status");
 
+                    b.HasIndex("SystemId");
+
                     b.HasIndex("TicketNumber")
                         .IsUnique();
-
-                    b.HasIndex("Type");
 
                     b.HasIndex("UpdatedAt");
 
@@ -325,6 +326,33 @@ namespace Itsm.Api.Data.Migrations
                     b.HasIndex("UploadedById");
 
                     b.ToTable("TicketAttachments");
+                });
+
+            modelBuilder.Entity("Itsm.Api.Domain.TicketCategory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("TicketCategories");
                 });
 
             modelBuilder.Entity("Itsm.Api.Domain.TicketComment", b =>
@@ -433,6 +461,33 @@ namespace Itsm.Api.Data.Migrations
                     b.ToTable("TicketStatusEvents");
                 });
 
+            modelBuilder.Entity("Itsm.Api.Domain.TicketSystem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("TicketSystems");
+                });
+
             modelBuilder.Entity("Itsm.Api.Domain.User", b =>
                 {
                     b.Property<int>("Id")
@@ -535,8 +590,25 @@ namespace Itsm.Api.Data.Migrations
                     b.Navigation("ChangedBy");
                 });
 
+            modelBuilder.Entity("Itsm.Api.Domain.SlaPolicy", b =>
+                {
+                    b.HasOne("Itsm.Api.Domain.TicketCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("Itsm.Api.Domain.Ticket", b =>
                 {
+                    b.HasOne("Itsm.Api.Domain.TicketCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Itsm.Api.Domain.Ticket", "DuplicateOfTicket")
                         .WithMany()
                         .HasForeignKey("DuplicateOfTicketId")
@@ -548,9 +620,19 @@ namespace Itsm.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Itsm.Api.Domain.TicketSystem", "System")
+                        .WithMany()
+                        .HasForeignKey("SystemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+
                     b.Navigation("DuplicateOfTicket");
 
                     b.Navigation("Requester");
+
+                    b.Navigation("System");
                 });
 
             modelBuilder.Entity("Itsm.Api.Domain.TicketAssignee", b =>

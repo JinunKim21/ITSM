@@ -40,10 +40,10 @@ public class AdminService : IAdminService
 
     public async Task<List<SlaPolicyDto>> GetSlaPoliciesAsync(CancellationToken ct = default)
     {
-        var policies = await _db.SlaPolicies.AsNoTracking().ToListAsync(ct);
-        // 열거형 정의 순서(Hardware→… / Normal→Urgent)로. DB에는 문자열로 저장돼 있어 SQL 정렬은 알파벳순이 된다.
+        var policies = await _db.SlaPolicies.AsNoTracking().Include(p => p.Category).ToListAsync(ct);
+        // 카테고리 표시 순서, 그 안에서 우선순위 열거형 순서(Normal→Urgent). Priority는 문자열로 저장돼 SQL 정렬은 알파벳순이 된다.
         return policies
-            .OrderBy(p => p.Type)
+            .OrderBy(p => p.Category.SortOrder).ThenBy(p => p.CategoryId)
             .ThenBy(p => p.Priority)
             .Select(SlaPolicyDto.From)
             .ToList();
@@ -60,12 +60,12 @@ public class AdminService : IAdminService
         if (request.AutoCloseDaysAfterResolved is < 1 or > MaxAutoCloseDays)
             return ServiceResult<SlaPolicyDto>.Fail(Messages.SlaAutoCloseRange(MaxAutoCloseDays));
 
-        var policy = await _db.SlaPolicies.FirstOrDefaultAsync(p => p.Id == id, ct);
+        var policy = await _db.SlaPolicies.Include(p => p.Category).FirstOrDefaultAsync(p => p.Id == id, ct);
         if (policy == null)
             return ServiceResult<SlaPolicyDto>.Fail(Messages.SlaPolicyNotFound, ServiceErrorType.NotFound);
 
         var now = DateTime.UtcNow;
-        var target = $"{policy.Type}/{policy.Priority}";
+        var target = $"{policy.Category.Name}/{policy.Priority}";
 
         void Change(string field, int oldValue, int newValue, Action apply)
         {

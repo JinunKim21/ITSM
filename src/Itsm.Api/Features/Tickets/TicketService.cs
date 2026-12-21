@@ -43,6 +43,8 @@ public class TicketService : ITicketService
     {
         var ticket = await _db.Tickets
             .Include(t => t.Requester)
+            .Include(t => t.System)
+            .Include(t => t.Category)
             .Include(t => t.Assignees).ThenInclude(a => a.User)
             .Include(t => t.Observers).ThenInclude(o => o.User)
             .Include(t => t.Comments).ThenInclude(c => c.Author)
@@ -74,6 +76,12 @@ public class TicketService : ITicketService
         var requester = await _db.Users.FindAsync([request.RequesterId], ct);
         if (requester == null)
             return ServiceResult<TicketDetailDto>.Fail(Messages.RequesterNotFound(request.RequesterId), ServiceErrorType.NotFound);
+
+        // 시스템·카테고리는 사용 중인 항목만 고를 수 있다(관리자가 "사용 안 함"으로 바꾼 항목은 기존 티켓에만 남음).
+        if (!await _db.TicketSystems.AnyAsync(s => s.Id == request.SystemId && s.IsActive, ct))
+            return ServiceResult<TicketDetailDto>.Fail(Messages.SystemUnavailable);
+        if (!await _db.TicketCategories.AnyAsync(c => c.Id == request.CategoryId && c.IsActive, ct))
+            return ServiceResult<TicketDetailDto>.Fail(Messages.CategoryUnavailable);
 
         // 담당자/참조자: 같은 userId가 여러 번 오면 한 번만 추가한다. 담당자로도 지정된 사람은
         // 참조자에서 뺀다 — "참조자를 담당자로 지정하면 참조자 행 자동 제거" 규칙과 같은 결과.
@@ -107,7 +115,8 @@ public class TicketService : ITicketService
             Title = request.Title.Trim(),
             Description = request.Description,
             RequesterId = request.RequesterId,
-            Type = request.Type,
+            SystemId = request.SystemId,
+            CategoryId = request.CategoryId,
             Priority = request.Priority,
             Status = TicketStatus.Received,
             CreatedAt = now,
@@ -162,6 +171,14 @@ public class TicketService : ITicketService
                 return ServiceResult<TicketDetailDto>.Fail(Messages.DuplicateTicketNotFound(dupId), ServiceErrorType.NotFound);
         }
 
+        // 지금 값과 다른 시스템·카테고리로 바꿀 때만 사용 중인지 검사한다(사용 안 함이 된 지금 값은 그대로 둘 수 있음).
+        if (request.SystemId is { } newSystemId && newSystemId != ticket.SystemId
+            && !await _db.TicketSystems.AnyAsync(s => s.Id == newSystemId && s.IsActive, ct))
+            return ServiceResult<TicketDetailDto>.Fail(Messages.SystemUnavailable);
+        if (request.CategoryId is { } newCategoryId && newCategoryId != ticket.CategoryId
+            && !await _db.TicketCategories.AnyAsync(c => c.Id == newCategoryId && c.IsActive, ct))
+            return ServiceResult<TicketDetailDto>.Fail(Messages.CategoryUnavailable);
+
         var memberIds = (request.Assignees?.Select(a => a.UserId) ?? [])
             .Concat(request.Observers?.Select(o => o.UserId) ?? [])
             .Distinct()
@@ -187,7 +204,8 @@ public class TicketService : ITicketService
 
         if (request.Title != null && request.Title.Trim() != ticket.Title) { ticket.Title = request.Title.Trim(); changed = true; }
         if (request.Description != null && request.Description != ticket.Description) { ticket.Description = request.Description; changed = true; }
-        if (request.Type is { } type && type != ticket.Type) { ticket.Type = type; changed = true; }
+        if (request.SystemId is { } systemId && systemId != ticket.SystemId) { ticket.SystemId = systemId; changed = true; }
+        if (request.CategoryId is { } categoryId && categoryId != ticket.CategoryId) { ticket.CategoryId = categoryId; changed = true; }
         if (request.Priority is { } priority && priority != ticket.Priority) { ticket.Priority = priority; changed = true; }
         if (request.DuplicateOfTicketId is { } dup && dup != ticket.DuplicateOfTicketId) { ticket.DuplicateOfTicketId = dup; changed = true; }
 

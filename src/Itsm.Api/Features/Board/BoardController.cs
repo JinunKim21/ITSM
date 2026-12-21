@@ -20,7 +20,8 @@ public class BoardController : ApiControllerBase
     public async Task<ActionResult<TicketListResponse>> GetTickets(
         [FromQuery] string? status,
         [FromQuery] string? priority,
-        [FromQuery] string? type,
+        [FromQuery] string? systemId,
+        [FromQuery] string? categoryId,
         [FromQuery] int? assigneeId,
         [FromQuery] int? observerId,
         [FromQuery] bool? pingPongOnly,
@@ -39,8 +40,10 @@ public class BoardController : ApiControllerBase
             return BadRequest(statusError);
         if (!TryParseEnumList<TicketPriority>(priority, out var priorityList, out var priorityError))
             return BadRequest(priorityError);
-        if (!TryParseEnumList<TicketType>(type, out var typeList, out var typeError))
-            return BadRequest(typeError);
+        if (!TryParseIntList(systemId, "systemId", out var systemIds, out var systemError))
+            return BadRequest(systemError);
+        if (!TryParseIntList(categoryId, "categoryId", out var categoryIds, out var categoryError))
+            return BadRequest(categoryError);
         if (!BoardGrouping.TryParseLimits(groupLimits, out var limits))
             return BadRequest(new { message = Messages.InvalidGroupLimits });
 
@@ -48,7 +51,8 @@ public class BoardController : ApiControllerBase
         {
             Status = statusList,
             Priority = priorityList,
-            Type = typeList,
+            SystemIds = systemIds,
+            CategoryIds = categoryIds,
             AssigneeId = assigneeId,
             ObserverId = observerId,
             PingPongOnly = pingPongOnly,
@@ -65,6 +69,30 @@ public class BoardController : ApiControllerBase
 
         var result = await _boardService.GetTicketListAsync(query, ct);
         return Ok(result);
+    }
+
+    /// <summary>"3,5" 형태의 콤마 구분 id 목록(시스템·카테고리 필터).</summary>
+    private static bool TryParseIntList(string? raw, string name, out List<int>? result, out string? error)
+    {
+        result = null;
+        error = null;
+
+        if (string.IsNullOrWhiteSpace(raw))
+            return true;
+
+        var values = new List<int>();
+        foreach (var part in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!int.TryParse(part, out var parsed))
+            {
+                error = Messages.InvalidEnumValue(part, name);
+                return false;
+            }
+            values.Add(parsed);
+        }
+
+        result = values;
+        return true;
     }
 
     /// <summary>"InProgress,Triage" 형태의 콤마 구분 쿼리스트링을 enum 리스트로 파싱.</summary>

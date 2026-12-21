@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Itsm.Api.Data;
 
 /// <summary>
-/// 개발용 시드 데이터. 사용자 6명, 티켓 10건(다양한 Status/Type/Priority 조합, 일부 핑퐁 정지 상태 포함).
+/// 개발용 시드 데이터. 사용자 6명, 티켓 10건(다양한 Status/시스템/카테고리/Priority 조합, 일부 핑퐁 정지 상태 포함).
 /// 프로덕션에서는 절대 실행하지 않는다 — 호출부(Program.cs)에서 Development 환경으로 제한한다.
 /// </summary>
 public static class SeedData
@@ -31,29 +31,13 @@ public static class SeedData
         context.Users.AddRange(jinun, seoyeon, jihoon, yujin, haneul, dohyun);
         await context.SaveChangesAsync();
 
-        // ---- SLA Policies (Type x Priority 조합, D-3 자동종료) ----
-        var slaPolicies = new List<SlaPolicy>();
-        foreach (TicketType type in Enum.GetValues<TicketType>())
-        {
-            slaPolicies.Add(new SlaPolicy
-            {
-                Type = type,
-                Priority = TicketPriority.Normal,
-                FirstResponseHours = 8,
-                ResolutionHours = 72,
-                AutoCloseDaysAfterResolved = 3
-            });
-            slaPolicies.Add(new SlaPolicy
-            {
-                Type = type,
-                Priority = TicketPriority.Urgent,
-                FirstResponseHours = 2,
-                ResolutionHours = 24,
-                AutoCloseDaysAfterResolved = 3
-            });
-        }
-        context.SlaPolicies.AddRange(slaPolicies);
-        await context.SaveChangesAsync();
+        // ---- 시스템·카테고리, SLA 정책 ----
+        // 기본 목록과 카테고리별 SLA 정책(보통·긴급, D-3 자동종료)은 마이그레이션 AddTicketSystemCategory가 넣는다
+        // (운영 DB에도 들어가야 하므로 시드가 아니라 마이그레이션). 여기서는 이름으로 찾아 티켓에 붙인다.
+        var systems = await context.TicketSystems.ToDictionaryAsync(s => s.Name);
+        var categories = await context.TicketCategories.ToDictionaryAsync(c => c.Name);
+        int Sys(string name) => systems[name].Id;
+        int Cat(string name) => categories[name].Id;
 
         // ---- Tickets ----
 
@@ -64,7 +48,7 @@ public static class SeedData
             Title = "노트북 배터리가 20분 만에 방전됩니다",
             Description = "충전을 해도 배터리 지속 시간이 급격히 짧아졌습니다. 확인 부탁드립니다.",
             RequesterId = yujin.Id,
-            Type = TicketType.Hardware,
+            SystemId = Sys("기타"), CategoryId = Cat("Bug/Error"),
             Priority = TicketPriority.Urgent,
             Status = TicketStatus.Received,
             CreatedAt = now.AddDays(-1).AddHours(-2),
@@ -78,7 +62,7 @@ public static class SeedData
             Title = "사내 그룹웨어 로그인 시 500 오류",
             Description = "그룹웨어 접속 시 간헐적으로 500 에러 페이지가 뜹니다.",
             RequesterId = haneul.Id,
-            Type = TicketType.Software,
+            SystemId = Sys("전결/웹전표/비관시"), CategoryId = Cat("Bug/Error"),
             Priority = TicketPriority.Normal,
             Status = TicketStatus.Triage,
             CreatedAt = now.AddDays(-3),
@@ -92,7 +76,7 @@ public static class SeedData
             Title = "신규 입사자 계정 권한 부여 요청",
             Description = "마케팅팀 신규 입사자의 공유 드라이브 접근 권한이 필요합니다.",
             RequesterId = dohyun.Id,
-            Type = TicketType.Account,
+            SystemId = Sys("MANSA"), CategoryId = Cat("System Admin Req"),
             Priority = TicketPriority.Normal,
             Status = TicketStatus.InProgress,
             PingPongReason = Domain.PingPongReason.UserReply,
@@ -107,7 +91,7 @@ public static class SeedData
             Title = "3층 회의실 네트워크 단절",
             Description = "3층 대회의실 유선랜이 간헐적으로 끊깁니다. 화상회의 중 영향 있음.",
             RequesterId = yujin.Id,
-            Type = TicketType.Network,
+            SystemId = Sys("기타"), CategoryId = Cat("Bug/Error"),
             Priority = TicketPriority.Urgent,
             Status = TicketStatus.InProgress,
             CreatedAt = now.AddDays(-2),
@@ -121,7 +105,7 @@ public static class SeedData
             Title = "모니터 화면 깜빡임 현상",
             Description = "외장 모니터 연결 시 화면이 주기적으로 깜빡입니다.",
             RequesterId = haneul.Id,
-            Type = TicketType.Hardware,
+            SystemId = Sys("기타"), CategoryId = Cat("Bug/Error"),
             Priority = TicketPriority.Normal,
             Status = TicketStatus.Resolved,
             CreatedAt = now.AddDays(-6),
@@ -136,7 +120,7 @@ public static class SeedData
             Title = "라이선스 만료로 디자인 툴 실행 불가",
             Description = "Adobe 라이선스가 만료되어 프로그램이 실행되지 않습니다.",
             RequesterId = dohyun.Id,
-            Type = TicketType.Software,
+            SystemId = Sys("PLM"), CategoryId = Cat("Upgrade"),
             Priority = TicketPriority.Urgent,
             Status = TicketStatus.Resolved,
             CreatedAt = now.AddDays(-8),
@@ -151,7 +135,7 @@ public static class SeedData
             Title = "VPN 계정 잠금 반복 발생",
             Description = "VPN 계정이 하루에도 여러 번 잠깁니다. 재발급 이후에도 동일 증상.",
             RequesterId = yujin.Id,
-            Type = TicketType.Account,
+            SystemId = Sys("VTS/VKS"), CategoryId = Cat("System Admin Req"),
             Priority = TicketPriority.Normal,
             Status = TicketStatus.Reopened,
             CreatedAt = now.AddDays(-10),
@@ -166,7 +150,7 @@ public static class SeedData
             Title = "사무실 이전에 따른 네트워크 포트 이설",
             Description = "5층 좌석 이동에 따라 네트워크 포트 재배선이 완료되었습니다.",
             RequesterId = haneul.Id,
-            Type = TicketType.Network,
+            SystemId = Sys("기타"), CategoryId = Cat("System Admin Req"),
             Priority = TicketPriority.Normal,
             Status = TicketStatus.Closed,
             CreatedAt = now.AddDays(-15),
@@ -182,7 +166,7 @@ public static class SeedData
             Title = "프린터 정기 점검 후 인쇄 품질 저하",
             Description = "제조사 정기 점검 이후 인쇄물에 줄무늬가 발생합니다.",
             RequesterId = dohyun.Id,
-            Type = TicketType.Hardware,
+            SystemId = Sys("MES"), CategoryId = Cat("Bug/Error"),
             Priority = TicketPriority.Urgent,
             Status = TicketStatus.InProgress,
             PingPongReason = Domain.PingPongReason.VendorCheck,
@@ -197,7 +181,7 @@ public static class SeedData
             Title = "재무 시스템 배치 작업 지연 알림 오탐",
             Description = "야간 배치 완료 후에도 지연 알림 메일이 발송됩니다.",
             RequesterId = yujin.Id,
-            Type = TicketType.Software,
+            SystemId = Sys("SAP"), CategoryId = Cat("Interface Error"),
             Priority = TicketPriority.Normal,
             Status = TicketStatus.InProgress,
             PingPongReason = Domain.PingPongReason.ConditionChange,

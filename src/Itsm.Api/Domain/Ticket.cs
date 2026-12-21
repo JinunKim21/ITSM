@@ -13,7 +13,14 @@ public class Ticket
     public int RequesterId { get; set; }
     public User Requester { get; set; } = null!;
 
-    public TicketType Type { get; set; }
+    /// <summary>요청 대상 시스템(관리자가 목록 관리). 2026-12-21 유형(Type)을 대체.</summary>
+    public int SystemId { get; set; }
+    public TicketSystem System { get; set; } = null!;
+
+    /// <summary>요청 성격 카테고리(관리자가 목록 관리). SLA 정책은 카테고리 × 우선순위.</summary>
+    public int CategoryId { get; set; }
+    public TicketCategory Category { get; set; } = null!;
+
     public TicketPriority Priority { get; set; }
     public TicketStatus Status { get; set; }
 
