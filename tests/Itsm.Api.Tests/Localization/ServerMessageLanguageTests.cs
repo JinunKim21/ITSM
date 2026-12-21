@@ -25,6 +25,9 @@ public class ServerMessageLanguageTests : IDisposable
         {
             b.UseEnvironment("Development");
             b.UseSetting("ConnectionStrings:DefaultConnection", db.ConnectionString);
+            // 개발 PC에서 Entra를 시험하느라 appsettings.Development.json의 DevAuth를 꺼도 테스트는 개발용 인증으로 뜨게.
+            b.UseSetting("DevAuth:Enabled", "true");
+            b.UseSetting("DevAuth:UserEmail", "jinun.kim@vatechewoo.com");
         });
         _client = _factory.CreateClient();
     }
