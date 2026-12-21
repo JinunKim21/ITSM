@@ -37,6 +37,7 @@ itsm/
 │       │   ├── Tickets/         생성·수정·상세 + TicketDetailMapper (상세 DTO 공용 변환)
 │       │   ├── StatusWorkflow/  상태 전이 규칙(StatusTransitions) + 핑퐁 사유
 │       │   ├── Sla/             SlaCalculator(정지시간·초과 판정) + AutoCloseBackgroundService
+│       │   ├── Classification/  티켓 분류(시스템·카테고리) 목록 조회 + 관리자 편집
 │       │   ├── Assignees/  Observers/  Attachments/  Comments/  SavedViews/  Me/  Export(501 스텁)
 │       │   ├── Admin/           관리자 페이지 API(SLA 정책·전역 설정·관리자 지정·변경 이력) + AdminOnly 필터 + 첫 관리자 부트스트랩
 │       ├── Shared/          ← ServiceResult, ApiControllerBase(에러 응답 변환), EnumLabels
@@ -51,7 +52,7 @@ itsm/
 │       │   │   │   ├── board/           (BoardPage/Toolbar/Table/BulkActionBar/AppHeader, boardSlice, mockTickets)
 │       │   │   │   ├── tickets/         (TicketDetailDialog — 각 기능 Section을 조립, /tickets/new면 NewTicketForm 작성 모드)
 │       │   │   │   ├── status-workflow/ (StatusSection, StatusBadge, statusTransitions)
-│       │   │   │   ├── sla/  assignees/  observers/  attachments/  comments/  saved-views/  me/  export/
+│       │   │   │   ├── sla/  assignees/  observers/  attachments/  comments/  saved-views/  me/  export/  classification/
 │       │   │   │   ├── admin/           (/admin 관리자 페이지 — SLA 정책·일반 설정·관리자·변경 이력 탭)
 │       │   │   ├── shared/      ← api/(client, enum types, queryKeys, ticketCache, mockUsers), lib/(enumMeta, format), components/(PriorityDot)
 │       │   │   ├── app/         ← Redux store 조립 (슬라이스는 board 하나, 서버 상태는 TanStack Query)
@@ -152,7 +153,7 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
 - **"누가 했는지"(행위자) 필드** (Phase 3에는 요청 바디로 받았음 → 2026-12-07에 서버의 현재 로그인 사용자로 전환): 상태 변경 행위자, 댓글 작성자, 저장된 뷰 소유자, 티켓 등록자(Creator)는 요청 바디로 받지 않고 컨트롤러가 `ApiControllerBase.GetCurrentUserAsync()`(→ `ICurrentUser`)로 얻어 서비스에 넘긴다. 반면 **요청자(`RequesterId`)와 담당자/참조자는 사람이 직접 골라 지정하는 값**이라 바디로 받는다 — 아래 "현재 로그인 사용자" 참고.
 - **대표 담당자(`IsPrimary`)가 빠지면 자동 승격**: 대표 담당자를 목록에서 빼면 다른 담당자가 대표가 된다(지금은 상세 모달 저장의 `AssigneeSync`: 요청의 `IsPrimary` 표시 → 기존 대표 → 첫 항목 순, 화면에선 남은 첫 담당자를 대표로 올림). 처음엔 `DELETE .../assignees/{userId}`가 `AssignedAt`이 가장 이른 사람을 승격했으나 그 API는 2026-12-14에 삭제. 문서에 명시된 요구사항은 아니지만, 목록 뷰 대표 아바타가 비지 않게 하려는 임의 판단.
 - **SLA 초과(`IsOverdue`) 계산 방식**: `SlaPolicy.ResolutionHours`와 비교할 "경과 시간"은 `(기준시각 - CreatedAt) - CalculatePausedDuration`으로 계산한다. `Closed` 티켓은 더 이상 추적하지 않고(`false`), `Resolved` 티켓은 `ResolvedAt` 기준(제때 해결했는지), 그 외(진행중/재오픈)는 현재 시각 기준으로 판단한다. 문서에 계산식이 명시돼 있지 않아 임의로 정한 것 — SLA 정책이 더 구체화되면 재조정이 필요할 수 있다.
-- **목록 조회 페이징/그룹핑** (2026-12-17 변경): `GET /api/tickets`는 필터링 → 정렬(같은 값은 `Id` 내림차순으로 고정) 다음에, **Group by가 없으면 페이지 번호**(`page`/`pageSize`), **있으면 그룹별 "더 보기"**로 나눈다. 그룹 모드에서는 `Features/Board/BoardGrouping`이 전체 목록을 그룹으로 나눠 그룹마다 앞 `groupSize`건(기본 10)만 주고, 그룹 `count`는 잘리기 전 전체 건수다. "더 보기"로 펼친 그룹은 `groupLimits=Received:30,unassigned:50`(그룹 key:건수, 최대 500)로 그 그룹만 더 받는다 — 한 번의 요청이라 30초 폴링도 1회. 그룹 순서는 상태=처리 흐름 순, 우선순위=긴급 먼저, 유형=enum 순, 담당자=미배정 먼저 후 이름순(대표 담당자 기준), 빈 그룹은 내려주지 않는다. 프론트는 `boardSlice.groupLimits`(조회 조건이 바뀌면 비움)에 펼친 건수를 두고, 한 번에 20건씩 늘린다. **예전(페이지 안에서만 그룹핑)을 바꾼 이유**: 큰 그룹 하나(예: 접수 50건 초과)가 1페이지를 다 차지하면 다른 상태가 첫 화면에 안 보이고, 머리글 건수도 페이지 안 건수라 틀렸다. 필터(`status/priority/type/assigneeId/pingPongOnly/search`)는 SQL에서, `slaState=overdue` 필터·정렬·그룹핑은 인메모리에서 처리한다(이 규모에서는 성능 문제 없음 — 핑퐁/SLA 정지 로직 설계 의도 절 참고).
+- **목록 조회 페이징/그룹핑** (2026-12-17 변경): `GET /api/tickets`는 필터링 → 정렬(같은 값은 `Id` 내림차순으로 고정) 다음에, **Group by가 없으면 페이지 번호**(`page`/`pageSize`), **있으면 그룹별 "더 보기"**로 나눈다. 그룹 모드에서는 `Features/Board/BoardGrouping`이 전체 목록을 그룹으로 나눠 그룹마다 앞 `groupSize`건(기본 10)만 주고, 그룹 `count`는 잘리기 전 전체 건수다. "더 보기"로 펼친 그룹은 `groupLimits=Received:30,unassigned:50`(그룹 key:건수, 최대 500)로 그 그룹만 더 받는다 — 한 번의 요청이라 30초 폴링도 1회. 그룹 순서는 상태=처리 흐름 순, 우선순위=긴급 먼저, 시스템·카테고리=관리자가 정한 순서(key는 id), 담당자=미배정 먼저 후 이름순(대표 담당자 기준), 빈 그룹은 내려주지 않는다. 프론트는 `boardSlice.groupLimits`(조회 조건이 바뀌면 비움)에 펼친 건수를 두고, 한 번에 20건씩 늘린다. **예전(페이지 안에서만 그룹핑)을 바꾼 이유**: 큰 그룹 하나(예: 접수 50건 초과)가 1페이지를 다 차지하면 다른 상태가 첫 화면에 안 보이고, 머리글 건수도 페이지 안 건수라 틀렸다. 필터(`status/priority/systemId/categoryId/assigneeId/pingPongOnly/search`)는 SQL에서, `slaState=overdue` 필터·정렬·그룹핑은 인메모리에서 처리한다(이 규모에서는 성능 문제 없음 — 핑퐁/SLA 정지 로직 설계 의도 절 참고).
 - **`SavedView` 엔티티 추가** (Phase 3): 문서에 스키마가 없어서 최소 형태로 새로 만들었다 — `Id, Name, OwnerUserId(FK), FiltersJson(string), CreatedAt`만 두고, 필터 조합 자체는 파싱/검증하지 않고 JSON 문자열째로 저장/반환한다(프론트의 쿼리 파라미터 구조를 서버가 알 필요 없게). 마이그레이션명 `AddSavedView`.
 - **티켓 번호(`TicketNumber`) 채번 방식**: `HD-`  접두사 뒤 숫자 중 현재 존재하는 최댓값 + 1로 생성한다(`Features/Tickets/TicketService.GenerateTicketNumberAsync`). 동시 생성 경합에 대한 락은 걸지 않았다 — 이 규모(상담원 ~100명)에서 초당 다수의 동시 티켓 생성이 발생할 가능성은 낮다고 보고 범위에서 제외. 실제 운영 트래픽이 커지면 DB 시퀀스나 유니크 제약 위반 시 재시도 로직 추가를 고려해야 한다.
 - **시각은 UTC로 저장, 응답은 `Z` 포함** (2026-12-07): 서버는 `DateTime.UtcNow`로 저장하지만 SQL Server `datetime2`가 `Kind`를 보존하지 않아 응답에 `Z`가 빠졌고, 브라우저가 이를 KST로 해석해 9시간 이르게 표시됐다. `AppDbContext.ConfigureConventions`에서 모든 `DateTime`/`DateTime?`을 읽을 때 `Kind=Utc`로 지정하는 변환기를 걸어 해결했다(스키마 변경 없음). 새 엔티티에도 자동 적용되며, 서버 코드에서는 `DateTime.Now` 대신 항상 `DateTime.UtcNow`를 쓸 것. 표시할 때 시간대 변환은 브라우저가 OS 시간대로 한다(미국 PC면 미국 시간). 표시 **형식**은 `shared/lib/format.ts`가 `Intl` API(`DateTimeFormat`/`RelativeTimeFormat`/`NumberFormat`/`ListFormat`)로 만들며, 로케일은 `shared/lib/locale.ts`의 `getLocale()` = `<html lang>`(지금 `index.html`에 `ko` 고정)을 따른다 — 다국어 메시지를 붙일 때 언어 변경 시 `document.documentElement.lang`만 같이 바꾸면 날짜 형식도 따라간다. 한국어는 24시간제(`hourCycleFor`). "1시간 미만"처럼 Intl로 못 만드는 문구는 i18n 메시지로 옮길 것. 서버가 시각을 문자열로 만드는 곳(알림 메일, 나중의 내보내기·Teams 알림)은 **받는 사람의 `User.TimeZone`**을 쓴다(아래 "사용자 시간대").
@@ -164,7 +165,7 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
 - **`User` 목록 조회 API 없음 → mock 사용자 하드코딩** (Phase 4): 담당자/요청자 선택 UI용으로 `ClientApp/src/shared/api/mockUsers.ts`에 `Data/SeedData.cs`를 참고한 6명을 하드코딩해뒀다. 실제 DB id와 다를 수 있어 표시/후보 목록 용도로만 쓴다 — 진짜 사용자 조회 API가 생기면 교체 필요.
 - **프론트 mock 데이터 스위치**: 게시판은 기본적으로 실제 `GET /api/tickets`를 쓰고(TanStack Query, 30초 폴링), `ClientApp/.env.local`에 `VITE_USE_MOCK_TICKETS=true`를 두면 `features/board/mockTickets.ts`의 mock 데이터로 전환되는 개발자 전용 스위치가 있다(기본 off, `.env.example` 참고).
 - **벌크 액션은 단건 API 반복 호출**: 벌크 상태변경/담당자 지정용 전용 엔드포인트가 없어서, 선택된 티켓마다 기존 단건 API(`PATCH .../status` 등)를 `Promise.allSettled`로 반복 호출하고 성공/실패를 토스트로 부분 안내한다.
-- **"새 티켓" 생성 = 상세 모달의 작성 모드** (2026-12-07, 처음엔 Phase 4의 별도 `CreateTicketDialog`였음): 생성 후 결국 상세 모달에서 담당자를 지정하게 되므로, 상세 모달 레이아웃 그대로 `/tickets/new` 라우트에서 작성 모드(`features/tickets/NewTicketForm.tsx`)로 연다. 제목·요청 내용·요청자/유형/우선순위와 함께 **담당자·참조자까지 지정해 한 번의 POST로 생성**하고, 성공하면 `/tickets/{새id}`로 `replace` 이동해 같은 모달이 상세 보기로 바뀐다. 이를 위해 `CreateTicketRequest.Assignees`(선택)를 추가했다 — 티켓과 같은 `SaveChanges`로 저장, `IsPrimary=true`인 첫 항목(없으면 첫 항목)이 대표 담당자, 담당자와 겹치는 참조자는 담당자로만 저장. 담당자 칩 UI는 `features/assignees/AssigneePicker.tsx`로 공용화(상세 모달의 `AssigneeSection`도 이걸 씀). 요청자·담당자는 폼에서 직접 고르고, 등록자(Creator)는 서버가 현재 로그인 사용자로 기록한다.
+- **"새 티켓" 생성 = 상세 모달의 작성 모드** (2026-12-07, 처음엔 Phase 4의 별도 `CreateTicketDialog`였음): 생성 후 결국 상세 모달에서 담당자를 지정하게 되므로, 상세 모달 레이아웃 그대로 `/tickets/new` 라우트에서 작성 모드(`features/tickets/NewTicketForm.tsx`)로 연다. 제목·요청 내용·요청자/시스템/카테고리/우선순위와 함께 **담당자·참조자까지 지정해 한 번의 POST로 생성**하고, 성공하면 `/tickets/{새id}`로 `replace` 이동해 같은 모달이 상세 보기로 바뀐다. 이를 위해 `CreateTicketRequest.Assignees`(선택)를 추가했다 — 티켓과 같은 `SaveChanges`로 저장, `IsPrimary=true`인 첫 항목(없으면 첫 항목)이 대표 담당자, 담당자와 겹치는 참조자는 담당자로만 저장. 담당자 칩 UI는 `features/assignees/AssigneePicker.tsx`로 공용화(상세 모달의 `AssigneeSection`도 이걸 씀). 요청자·담당자는 폼에서 직접 고르고, 등록자(Creator)는 서버가 현재 로그인 사용자로 기록한다.
 - **상세 활동 내역 표시** (2026-12-08): 최신순(내림차순)으로 보여주고, 댓글 입력창은 활동 내역 위에 둔다. `전체 / 댓글 / 상태 변경` 필터(건수 표시)가 있고, 최근 20건만 그린 뒤 "이전 활동 더 보기"로 20건씩 펼친다(`features/comments/CommentTimeline.tsx`). 상세 DTO는 여전히 타임라인 전체를 내려주고 **화면에서만 잘라낸다**. 서버 페이징은 상세 응답이 실제로 무거워질 때 도입한다. 그때는 상세 정보의 "등록자"가 타임라인 첫 이벤트(`fromStatus == null`)에서 읽히고 있으므로 DTO 필드로 분리해야 한다.
 - **동시 수정 충돌 감지 — 최소안** (2026-12-09 구현, 2026-12-10 축소): 목표는 "내가 보는 동안 다른 사람이 바꿨다"를 알려주는 것까지다. 0.001초 단위 경합을 정교하게 다루거나 바뀐 내용 비교·재적용 UI를 두는 것은 이 규모에 과하다고 판단해 뺐다.
   - **버전**: `Ticket.RowVersion`(SQL Server `rowversion`, `IsRowVersion()`, 마이그레이션 `AddTicketRowVersion`). 행이 UPDATE될 때마다 DB가 값을 올린다. 상세 DTO에만 `version`(base64, 클라이언트는 해석하지 않음)으로 노출한다. 목록 DTO와 ETag 헤더에는 없다.
@@ -195,7 +196,7 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
   - **SMTP**: 다른 사내 시스템이 쓰는 SMTP(포트 25, 평문, 계정 인증)를 함께 쓴다. **호스트·계정·비밀번호는 저장소에 넣지 않는다**(GitHub에도 푸시되므로): 개발은 `dotnet user-secrets`(Itsm.Api의 UserSecretsId), 운영은 환경 변수 `Smtp__Host`, `Smtp__UserName`, `Smtp__Password`, `Smtp__FromAddress`. appsettings에는 빈 자리만 있다. 서버가 인증을 지원한다고 할 때만 로그인한다.
   - **켜기**: `Notifications:Email:Enabled`(기본 false) + `Smtp:Host` + `Smtp:FromAddress`가 모두 있어야 보낸다. `Notifications:BaseUrl`이 있으면 "티켓 열기" 링크를 넣는다(개발 `http://localhost:5173`). 시각은 **받는 사람의 시간대**(`User.TimeZone`, 모르면 `Notifications:TimeZone` 기본 Asia/Seoul)로, `2026-12-15 09:30 (GMT+9)`처럼 오프셋을 붙여 표시(2026-12-15).
   - **개발·테스트 안전장치** `Notifications:Email:RedirectTo`: 값이 있으면 모든 알림을 원래 받는 사람 대신 그 주소로만 보낸다(제목·본문에 원래 받는 사람 표시). 시드 사용자 주소(@company.com)나 실제 직원에게 테스트 메일이 가지 않게 개발에서는 반드시 켤 것.
-  - 메일 내용(`TicketCreatedContent`): 제목 `[ITSM] [긴급] 새 티켓 접수 · HD-1040 · 제목`, 맨 위 "○○님은 이 티켓의 담당자입니다", 표(번호·요청자(부서)·유형·우선순위·담당자·참조자·등록자(요청자와 다를 때)·접수 시각), 요청 내용(1500자까지), "티켓 열기" 버튼. 사용자 입력은 전부 HTML 인코딩, Outlook 호환을 위해 표·인라인 스타일만.
+  - 메일 내용(`TicketCreatedContent`): 제목 `[ITSM] [긴급] 새 티켓 접수 · HD-1040 · 제목`, 맨 위 "○○님은 이 티켓의 담당자입니다", 표(번호·요청자(부서)·시스템·카테고리·우선순위·담당자·참조자·등록자(요청자와 다를 때)·접수 시각), 요청 내용(1500자까지), "티켓 열기" 버튼. 사용자 입력은 전부 HTML 인코딩, Outlook 호환을 위해 표·인라인 스타일만.
   - 같이 정리: 서버 표시명(`Shared/EnumLabels`, 게시판 그룹 머리글에도 쓰임)을 화면(`enumMeta.ts`)과 같은 문구로 맞췄다(확인중·종료·보통·계정·권한 — 전엔 분류중·종료됨·일반·계정). MailKit이 끌고 오는 `System.Security.Cryptography.Pkcs` 9.0.11에 알려진 취약점이 있어 10.0.16을 직접 참조로 고정했다.
   - 테스트 `tests/Itsm.Api.Tests/Notifications/TicketNotificationTests.cs`(가짜 대기열 — 실제 발송 없음).
 - **다국어(한국어·영어) — 1단계: 화면 문구** (2026-12-15): 해외 법인 직원도 요청자로 쓰므로 영어 화면을 추가했다.
@@ -204,7 +205,7 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
   - **언어 결정**: 서버 `User.Locale`(마이그레이션 `AddUserLocale`, `PUT /api/me/locale`) → 이 PC localStorage(`itsm.language`) → 브라우저 언어(ko면 한국어, 그 외 영어). 처음 접속하면 정해진 언어를 서버에 저장(알림 메일 언어용, `useSyncMyLanguage`). 헤더 이름 메뉴에서 바꾸면 서버에도 저장돼 다른 PC에서도 같은 언어. `<html lang>`도 같이 바뀌어 날짜·숫자 형식(`format.ts`)이 따라간다.
   - 번역하지 않는 것: 사람이 입력한 내용(티켓 제목·댓글), 사람 이름·부서, mock 데이터.
   - 모든 API 요청에 `Accept-Language: ko|en`을 붙인다(`client.ts`) — 서버가 이 언어로 오류 메시지를 만든다(2단계).
-  - 게시판 그룹 머리글은 서버 key(상태·우선순위·유형 값, `unassigned`, `all`)를 화면에서 번역한다(`board/labels.ts` `groupLabel`). 담당자 그룹은 서버의 이름 그대로.
+  - 게시판 그룹 머리글은 서버 key(상태·우선순위 값, `unassigned`, `all`)를 화면에서 번역한다(`board/labels.ts` `groupLabel`). 담당자·시스템·카테고리 그룹은 서버의 이름 그대로.
   - **2단계: 서버 문구** (2026-12-16 완료): `Program.cs`의 `UseRequestLocalization`이 `Accept-Language`만 보고 요청 언어를 정한다(없거나 모르는 언어 → 한국어, 요청 밖 백그라운드도 한국어 — `DefaultThreadCurrentUICulture`). 서버 오류 메시지(`{ message }`, 약 60개)는 전부 `Shared/Localization/Messages.cs`에 `T("한국어", "English")` 쌍으로 모았다(한쪽이 빠지면 컴파일 에러 — resx 대신 고른 이유는 `I18N_GUIDE.md`). **새 오류 메시지는 서비스에 문자열을 직접 쓰지 말고 `Messages`에 추가할 것.** 관리자 일반 설정의 이름·설명·단위는 `AppSettingDefinition`의 `LocalizedText(Ko, En)`. 로그·예외 메시지는 대상 아님. **시스템 상태 변경 사유**(2026-12-16): 자동 종료·"SLA 정지 자동 해제" 이벤트는 `TicketStatusEvent.SystemReason`(enum `Domain/SystemReason`, 문자열 저장) + `SystemReasonValue`(자동 종료 일수)를 함께 남기고, 화면(`CommentTimeline`의 `systemReasonText`)이 코드로 번역한다(locales `comments.timeline.systemReason.*`). 한국어 문장 `Reason`도 감사 기록용으로 그대로 저장. 마이그레이션 `AddStatusEventSystemReason`이 기존 이벤트의 문장을 보고 코드를 채운다. **새 시스템 사유를 만들 때는 enum 값 + 프론트 문구를 추가하고 `Reason` 대신 코드로 표시되게 할 것.**
   - **3단계: 알림 메일** (2026-12-16 완료): 메일 언어 = **받는 사람**의 `User.Locale`(티켓을 만든 사람의 언어가 아님). 없거나 모르는 값이면 한국어(한 번도 접속하지 않은 사람 — 접속하면 화면이 언어를 저장한다). 메일 고정 문구는 `TicketCreatedContent`의 `Text`(한국어·영어 쌍, `LocalizedText.For(locale)`), 역할은 `NotificationRole` enum으로 넘겨 메일에서 번역. `EnumLabels`도 `LocalizedText`(게시판 그룹 머리글은 요청 언어 `.Current`). 사람이 쓴 제목·내용·이름은 그대로. 개발용 `RedirectTo` 안내 줄은 한국어 그대로.
 
@@ -240,15 +241,25 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
   - **남은 일**: (1) 실제 앱 등록 후 로그인 왕복 확인(TenantId/ClientId 설정, dev는 `DevAuth:Enabled=false`). (2) **로그아웃 후 화면**: 지금은 로그아웃 → `/` → `/api/me` 401 → 곧바로 다시 Microsoft 로그인 화면이 뜬다. 제안(미구현): 로그아웃 RedirectUri를 `/signed-out`으로, 그 화면은 `/api/me`를 부르지 않고 "로그아웃되었습니다 [다시 로그인]"만 보여 주며, 서버의 SPA 폴백(`MapFallbackToFile`)은 `.AllowAnonymous()`로(지금은 FallbackPolicy 때문에 딥링크가 서버에서 먼저 로그인으로 감 — index.html엔 데이터가 없어 익명 허용해도 무방).
   - 패키지: Microsoft.Identity.Web 4.19.0. 이것이 끌고 오는 `Microsoft.Bcl.Cryptography` 10.0.2 취약점(GHSA-jhxf-6qff-p2jg) 때문에 10.0.16 직접 참조로 고정. 테스트 `tests/Itsm.Api.Tests/Auth/CurrentUserTests.cs`.
 
-- **관리자 페이지 + 관리자 권한** (2026-12-14): `/admin`(프론트 `features/admin/AdminPage.tsx`, 탭: SLA 정책 / 일반 설정 / 관리자 / 변경 이력), 백엔드 `Features/Admin`. 마이그레이션 `AddAdminSettings`.
+- **관리자 페이지 + 관리자 권한** (2026-12-14): `/admin`(프론트 `features/admin/AdminPage.tsx`, 탭: SLA 정책 / 시스템·카테고리 / 일반 설정 / 관리자 / 변경 이력), 백엔드 `Features/Admin`. 마이그레이션 `AddAdminSettings`.
   - **관리자 판단 = `User.IsAdmin`(bool 컬럼)**. 2026-12-11 논의에서는 "설정 파일의 관리자 이메일 목록" 정도로 생각했지만, 화면에서 관리자를 지정/해제하려고 DB 컬럼으로 정했다(사용자 결정). 전역 역할 체계(`User.Role`)는 여전히 없다 — 관리자 여부 하나만 있다. Entra App Role(예: `ITSM.Admin`)도 인정하려면 `AdminOnlyAttribute`에서 클레임을 함께 확인하면 된다.
   - **권한 확인**: `Features/Admin/AdminOnlyAttribute`(액션 필터)가 비로그인 401, 비관리자 403(`{ message }`)을 낸다. `[Authorize(Policy)]`를 쓰지 않은 이유는 개발용 인증이 꺼진 환경에 기본 인증 스킴이 없어 Challenge가 예외를 던지고, 다른 API들의 `{ message }` 응답 형식과 맞추려고. `GET /api/me`의 `isAdmin`은 헤더의 "관리자" 버튼 표시용일 뿐이다.
   - **첫 관리자**: 기동 시 `AdminBootstrap`이 **관리자가 한 명도 없을 때만** `Admin:BootstrapEmails`의 사용자를 관리자로 만든다(모든 환경). 관리자가 있으면 아무것도 안 하므로 화면에서 해제한 사람이 재시작으로 되살아나지 않는다. `appsettings.Development.json`에는 김진운, base `appsettings.json`은 빈 배열 — **운영 배포 시 첫 관리자 이메일을 넣을 것**(그 사용자가 `Users`에 이미 있어야 함. JIT 사용자 생성은 아직 없음).
   - **마지막 관리자는 해제 불가**(409) — 0명이 되면 아무도 관리자 페이지에 못 들어온다. 동시에 서로를 해제하는 경합은 막지 않았다(이 규모에선 무시).
-  - **SLA 정책**: 기존 `SlaPolicy` 테이블을 그대로 편집한다(유형×우선순위 8행). 범위 검사: 시간 1~8760, 최초 응답 ≤ 해결 목표, 자동 종료 1~365일. 낙관적 동시성은 걸지 않았다(나중 저장이 이김, 변경 이력에 둘 다 남음). 저장하면 프론트가 티켓 쿼리를 무효화해 SLA 초과 표시가 바로 바뀐다.
+  - **SLA 정책**: 기존 `SlaPolicy` 테이블을 그대로 편집한다(2026-12-21부터 카테고리×우선순위 — 아래 "티켓 유형 → 시스템 + 카테고리"). 범위 검사: 시간 1~8760, 최초 응답 ≤ 해결 목표, 자동 종료 1~365일. 낙관적 동시성은 걸지 않았다(나중 저장이 이김, 변경 이력에 둘 다 남음). 저장하면 프론트가 티켓 쿼리를 무효화해 SLA 초과 표시가 바로 바뀐다.
   - **일반 설정 저장소**: `AppSetting`(Key PK, Value 문자열, UpdatedAt/UpdatedById). 어떤 키가 있는지·기본값·허용 범위는 코드의 `Features/Admin/AppSettingDefinitions.All`이 정하고, 테이블엔 관리자가 바꾼 값만 들어간다(행 없으면 기본값, 범위를 벗어난 저장값도 기본값으로 읽음). 읽기는 `IAppSettings.GetIntAsync(key)`. 지금 정의는 `AutoClose.IntervalMinutes`(자동 종료 배치 주기, 기본 60분, 5~1440) 하나 — 배치가 매 주기 다시 읽으므로 "현재 대기가 끝난 다음 주기부터" 적용된다. **새 설정 추가 = 정의 한 줄 + 쓰는 곳에서 `GetIntAsync`**, 마이그레이션·프론트 수정 불필요(화면은 서버가 준 목록을 그대로 그림). 지금은 정수만 지원.
   - **변경 이력**: `SettingChangeLog` — 값 하나가 바뀔 때마다 한 행(Category `SlaPolicy`/`AppSetting`/`UserAdmin`, Target, Field, Old/New, 변경자, 시각). 변경과 같은 `SaveChanges`로 저장, 값이 그대로면 남기지 않는다. 서버는 원시 값(`"Hardware/Urgent"`, `"true"`)을 저장하고 한글 표시는 프론트(`ChangeLogPanel`)가 한다.
   - 테스트: `tests/Itsm.Api.Tests/Admin/AdminServiceTests.cs`.
+
+- **티켓 유형 → 시스템 + 카테고리** (2026-12-21): 유형 enum(`TicketType`: Hardware/Account/Software/Network)을 없애고, 관리자가 목록을 관리하는 **시스템**(`TicketSystem`: VTS/VKS, 전결/웹전표/비관시, MANSA, VCSM/VCRM/VSRM, RCSM/RYSC/WCSM, PLM, MES, SAP, 기타)과 **카테고리**(`TicketCategory`: Data/Query, Bug/Error, Additional Function Dev, Update, Upgrade, System Admin Req, Interface Error)로 바꿨다. 티켓은 `SystemId`·`CategoryId`(둘 다 필수 FK, 삭제 제한). 마이그레이션 `AddTicketSystemCategory`.
+  - **사용자 결정**: 카테고리는 **모든 시스템 공통** 목록(시스템별 카테고리 아님). **SLA 정책은 카테고리 × 우선순위**(`SlaPolicy.CategoryId`, 시스템과 무관). 카테고리를 추가하면 보통·긴급 SLA 2행이 기본값(`SlaPolicy.Default`)으로 같은 SaveChanges에 생긴다.
+  - **삭제 없음 → `IsActive`(사용 안 함)**: 티켓이 참조하므로 지우지 않는다. 사용 안 함 항목은 새 티켓·변경 때 고를 수 없고(서버 400), 기존 티켓·필터·SLA 정책 표에는 그대로 보인다. 지금 값 그대로 저장하는 건 허용(사용 안 함이 된 값이어도). 마지막 사용 중 항목은 사용 안 함 불가(409), 이름 중복(대소문자 무시) 409.
+  - 이름은 **번역하지 않는다**(시스템명은 고유명사, 카테고리는 영어 그대로) — 메일·게시판 그룹 머리글·화면 모두 입력한 이름 그대로. `SortOrder`가 선택 목록·게시판 그룹 순서.
+  - 백엔드 `Features/Classification`: `GET /api/classifications`(누구나), `POST/PUT /api/admin/classifications/{systems|categories}[/{id}]`, `PUT .../order`(전체 id 목록, 빠짐·중복이면 400) — 관리자만(`[AdminOnly]`를 액션에). 변경은 `SettingChangeLog`(Category `TicketSystem`/`TicketCategory`, Field `Created`/`Name`/`IsActive`/`SortOrder`, 순서 변경 Target `*`)에 남는다. SLA 변경 이력 Target은 `"{카테고리명}/{우선순위}"`(카테고리명에 `/`가 있어 화면은 마지막 `/`로 나눔), 이전 기록은 `"Hardware/Urgent"` 그대로.
+  - 게시판: 필터 `systemId=1,2`·`categoryId=3`(id 목록), Group by `system`/`category`(key = id, label = 이름). 예전 `type` 파라미터·`groupBy=type`은 없어졌고, 예전 저장된 뷰 JSON의 `type`은 `applySavedView`가 버린다.
+  - 프론트 `features/classification`(`useClassificationsQuery` 5분 캐시, `ClassificationSelect`), 관리자 탭 "시스템·카테고리"(`features/admin/ClassificationPanel.tsx`), 상세 모달 "상세 정보"에서 시스템·카테고리 변경(`useTicketEdits` → "저장").
+  - **기존 데이터 이전**(마이그레이션): 기본 목록을 SQL로 넣고(운영 DB에도 필요해 시드가 아님), 기존 티켓은 시스템 = 기타, 카테고리 = Account → System Admin Req / 그 외 → Bug/Error. SLA는 카테고리마다 우선순위별로 기존 정책의 첫 행 값을 이어받는다. Down도 구현(카테고리 → 유형 근사). 시드(`SeedData`)는 이름으로 찾아 쓴다.
+  - 테스트 `tests/Itsm.Api.Tests/Classification/ClassificationServiceTests.cs`, `BoardGroupingTests`(시스템 그룹 순서).
 
 - **기능별 폴더 재구성** (2026-12-04): 프로세스 이해를 쉽게 하려고 백엔드(레이어별 `Controllers/Services/Contracts`)와 프론트(`api/`, `components/domain/`, `ticket-detail/`)를 기능별 폴더로 바꿨다. 백엔드 `Features/<기능>`과 프론트 `features/<기능>`이 1:1로 같은 이름이다(대응표는 `PROJECT_SUMMARY.md` 12장). 동작·API URL·DB 스키마는 바뀌지 않았다.
   - 백엔드: 862줄 `TicketService`를 Board/Tickets/StatusWorkflow/Sla/Assignees/Observers/Comments 서비스로 분할했다. 컨트롤러는 모두 `Shared/ApiControllerBase`를 상속하고 기존 라우트를 그대로 쓴다. 변경 후 상세를 돌려줘야 하는 서비스는 `ITicketService.GetTicketDetailAsync`를 주입받는다. 엔티티→DTO 변환은 각 DTO의 `From()`과 `Tickets/TicketDetailMapper`. `Domain/`, `Data/`는 공유라 그대로.
@@ -277,6 +288,8 @@ POST   /api/tickets/{id}/comments
 GET    /api/tickets/export?format=xlsx|csv   ← 스텁, 501 반환 (TODO)
 GET    /api/tickets/export/powerbi           ← 스텁, 501 반환 (TODO)
 
+GET    /api/classifications      시스템·카테고리 목록(사용 안 함 포함, 표시 순서대로) — 로그인 사용자 누구나
+
 GET    /api/me                   현재 로그인 사용자 (개발 환경은 DevAuth:UserEmail 사용자)
 PUT    /api/me/timezone          { timeZone } 브라우저 시간대 저장 (IANA, 모르는 값은 400)
 PUT    /api/me/locale            { locale } 화면·알림 언어 저장 ("ko"|"en", 그 외 400)
@@ -296,6 +309,9 @@ PUT    /api/admin/settings/{key}             { value }
 GET    /api/admin/users
 PUT    /api/admin/users/{userId}/admin       { isAdmin } — 마지막 관리자 해제는 409
 GET    /api/admin/change-logs?take=200       최신순
+POST   /api/admin/classifications/{systems|categories}            { name } 추가 (카테고리는 SLA 2행도 생성)
+PUT    /api/admin/classifications/{systems|categories}/{id}       { name, isActive } 이름 변경·사용 안 함
+PUT    /api/admin/classifications/{systems|categories}/order      { ids } 전체 목록 순서
 ```
 
 ## 지금은 하지 않는 것 (범위 제외, TODO 주석만)
