@@ -16,7 +16,7 @@ import { useNavigate } from "react-router-dom"
 import { UserAvatar } from "@/shared/components/UserAvatar"
 import { useChangeLanguage, useMeQuery } from "@/features/me/api"
 import { getLanguage, LANGUAGE_NAMES, SUPPORTED_LANGUAGES, t, type Language } from "@/shared/i18n"
-import { ChevronDownIcon, LogOutIcon, MessageSquareIcon, PlusIcon, SettingsIcon } from "lucide-react"
+import { ChevronDownIcon, LogOutIcon, PlusIcon, SettingsIcon } from "lucide-react"
 
 /** 스텁 엔드포인트(export 등) 호출 결과를 토스트로 안내. 501이면 "아직 구현되지 않았습니다"로 자연스럽게 표시. */
 async function runStub(label: string, fn: () => Promise<unknown>) {
@@ -45,6 +45,7 @@ export function AppHeader() {
       </div>
 
       <div className="flex items-center gap-2.5">
+              {/*        
         <Button
           variant="ghost"
           size="sm"
@@ -53,7 +54,7 @@ export function AppHeader() {
           <MessageSquareIcon className="size-4" />
           {t("header.addToTeams")}
         </Button>
-
+              */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm">
