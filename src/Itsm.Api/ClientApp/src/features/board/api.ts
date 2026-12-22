@@ -13,6 +13,7 @@ export function listTickets(query: TicketListQuery): Promise<TicketListResponse>
     assigneeId: query.assigneeId,
     observerId: query.observerId,
     pingPongOnly: query.pingPongOnly ? true : undefined,
+    includeAllClosed: query.includeAllClosed ? true : undefined,
     slaState: query.slaState,
     search: query.search,
     groupBy: query.groupBy,

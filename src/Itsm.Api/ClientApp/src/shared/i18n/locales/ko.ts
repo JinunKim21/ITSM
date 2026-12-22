@@ -137,6 +137,7 @@ export const ko: LocaleShape<typeof en> = {
       observing: "내 참조",
       pingpong: "핑퐁 지연중",
       overdue: "SLA 초과",
+      closed: "종료",
     },
     saveTitle: "현재 필터를 뷰로 저장",
     saveDescription: "지금 적용된 필터 조합이 탭으로 저장돼요.",

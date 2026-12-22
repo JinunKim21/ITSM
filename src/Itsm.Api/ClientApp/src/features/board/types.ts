@@ -51,6 +51,8 @@ export interface TicketListQuery {
   assigneeId: number | null
   observerId: number | null
   pingPongOnly: boolean
+  /** false면 종료 티켓은 종료된 지 7일 이내만(서버 기본). true면 종료 티켓 전부("종료" 탭). */
+  includeAllClosed: boolean
   slaState: SlaStateOption
   search: string
   groupBy: GroupByOption

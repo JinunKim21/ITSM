@@ -45,6 +45,16 @@ public class BoardService : IBoardService
             ticketsQuery = ticketsQuery.Where(t => t.Observers.Any(o => o.UserId == observerId));
         if (query.PingPongOnly == true)
             ticketsQuery = ticketsQuery.Where(t => t.PingPongReason != null);
+        if (!query.IncludeAllClosed && string.IsNullOrWhiteSpace(query.Search))
+        {
+            // 오래된 종료 티켓은 기본 조회에서 뺀다(전부 보려면 includeAllClosed=true — 게시판 "종료" 탭).
+            // 검색어가 있으면 빼지 않는다 — 예전 티켓을 번호·제목으로 찾을 수 있게. 검색 조건이 SQL에서 먼저 걸러서
+            // 맞는 티켓만 읽으므로 부하는 거의 늘지 않는다.
+            // ClosedAt이 비어 있는 종료 티켓(예전 데이터)은 UpdatedAt으로 판단한다.
+            var closedSince = DateTime.UtcNow.AddDays(-TicketListQuery.RecentClosedDays);
+            ticketsQuery = ticketsQuery.Where(t =>
+                t.Status != TicketStatus.Closed || (t.ClosedAt ?? t.UpdatedAt) >= closedSince);
+        }
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var search = query.Search.Trim();

@@ -17,7 +17,7 @@ import { t } from "@/shared/i18n"
 // "+ 뷰 저장"은 현재 필터 조합(BoardFilters)을 JSON으로 직렬화해서 POST /api/saved-views로 저장한다.
 // 서버는 FiltersJson을 파싱/검증하지 않고 그대로 저장/반환하기만 하므로(SavedViewDtos.cs 주석 참고),
 // 여기서 만든 JSON 형태를 그대로 다시 파싱해서 적용할 수 있는 것도 프론트 책임이다.
-const QUICK_VIEWS: QuickView[] = ["all", "mine", "observing", "pingpong", "overdue"]
+const QUICK_VIEWS: QuickView[] = ["all", "mine", "observing", "pingpong", "overdue", "closed"]
 
 export function SavedViewTabs() {
   const dispatch = useAppDispatch()
@@ -53,6 +53,7 @@ export function SavedViewTabs() {
       assigneeId: board.assigneeId,
       observerId: board.observerId ?? null,
       pingPongOnly: board.pingPongOnly,
+      includeAllClosed: board.includeAllClosed ?? false,
       slaState: board.slaState,
       search: board.search,
     }

@@ -6,7 +6,7 @@ import type { GroupByOption, SlaStateOption, SortByOption, SortDirOption, Ticket
 // Redux는 "게시판 화면의 클라이언트 UI 상태"만 담당한다 — 필터/그룹/정렬/페이지/행 선택/빠른 뷰 탭.
 // 이 상태가 그대로 GET /api/tickets의 쿼리 파라미터로 변환된다(features/board/BoardPage.tsx 참고).
 
-export type QuickView = "all" | "mine" | "observing" | "pingpong" | "overdue"
+export type QuickView = "all" | "mine" | "observing" | "pingpong" | "overdue" | "closed"
 
 export interface BoardFilters {
   status: TicketStatus[]
@@ -18,6 +18,11 @@ export interface BoardFilters {
   /** "내 참조" — 이 사용자가 참조자(TicketObserver)인 티켓만. 저장된 뷰 JSON에는 없을 수 있다(이 필드 추가 전에 저장된 뷰). */
   observerId?: number | null
   pingPongOnly: boolean
+  /**
+   * 종료 티켓 전부 보기. false(기본)면 서버가 종료된 지 7일 이내인 종료 티켓만 준다(오래된 종료 티켓을 매번 읽지 않게).
+   * "종료" 탭만 true. 이 필드 추가(2026-12-22) 전에 저장된 뷰 JSON에는 없다(→ false).
+   */
+  includeAllClosed?: boolean
   slaState: SlaStateOption
   search: string
 }
@@ -49,6 +54,7 @@ const EMPTY_FILTERS: BoardFilters = {
   assigneeId: null,
   observerId: null,
   pingPongOnly: false,
+  includeAllClosed: false,
   slaState: null,
   search: "",
 }
@@ -121,14 +127,18 @@ const boardSlice = createSlice({
     clearSelection(state) {
       state.selectedIds = []
     },
-    /** 상단 뷰 탭(전체/내 담당/내 참조/핑퐁 지연중/SLA 초과) 클릭 — 필터를 프리셋으로 한 번에 갈아끼운다. */
+    /**
+     * 상단 뷰 탭(전체/내 담당/내 참조/핑퐁 지연중/SLA 초과/종료) 클릭 — 필터를 프리셋으로 한 번에 갈아끼운다.
+     * "종료"만 오래된 종료 티켓까지 보여 준다(다른 탭은 종료된 지 7일 이내만 — includeAllClosed 참고).
+     */
     applyQuickView(state, action: PayloadAction<{ view: QuickView; currentUserId: number | null }>) {
       const { view, currentUserId } = action.payload
       state.activeQuickView = view
       state.activeSavedViewId = null
       state.page = 1
       state.groupLimits = {}
-      state.status = []
+      state.status = view === "closed" ? ["Closed"] : []
+      state.includeAllClosed = view === "closed"
       state.systemIds = []
       state.categoryIds = []
       state.assigneeId = view === "mine" ? currentUserId : null
@@ -189,6 +199,7 @@ export const selectBoardQuery = createSelector(
     (s: BoardRootState) => s.board.assigneeId,
     (s: BoardRootState) => s.board.observerId ?? null,
     (s: BoardRootState) => s.board.pingPongOnly,
+    (s: BoardRootState) => s.board.includeAllClosed ?? false,
     (s: BoardRootState) => s.board.slaState,
     (s: BoardRootState) => s.board.search,
     (s: BoardRootState) => s.board.groupBy,
@@ -205,6 +216,7 @@ export const selectBoardQuery = createSelector(
     assigneeId,
     observerId,
     pingPongOnly,
+    includeAllClosed,
     slaState,
     search,
     groupBy,
@@ -220,6 +232,7 @@ export const selectBoardQuery = createSelector(
     assigneeId,
     observerId,
     pingPongOnly,
+    includeAllClosed,
     slaState,
     search,
     groupBy,

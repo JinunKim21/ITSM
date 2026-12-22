@@ -141,6 +141,7 @@ export const en = {
       observing: "Watching",
       pingpong: "Waiting (paused)",
       overdue: "SLA overdue",
+      closed: "Closed",
     },
     saveTitle: "Save current filters as a view",
     saveDescription: "The filters applied now are saved as a tab.",

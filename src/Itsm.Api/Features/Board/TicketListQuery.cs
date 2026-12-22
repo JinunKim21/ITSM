@@ -20,6 +20,15 @@ public class TicketListQuery
     public int? ObserverId { get; set; }
     public bool? PingPongOnly { get; set; }
 
+    /// <summary>
+    /// false(기본)면 종료(Closed) 티켓은 종료된 지 <see cref="RecentClosedDays"/>일 이내인 것만 준다 — 오래된 종료 티켓까지
+    /// 30초마다 전부 읽지 않게. true면 종료 티켓 전부(게시판 "종료" 탭).
+    /// </summary>
+    public bool IncludeAllClosed { get; set; }
+
+    /// <summary>기본 조회에서 종료 티켓을 보여 주는 기간(일).</summary>
+    public const int RecentClosedDays = 7;
+
     /// <summary>현재 "overdue"만 지원. null/그 외 값은 필터링하지 않음.</summary>
     public string? SlaState { get; set; }
 
