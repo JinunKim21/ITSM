@@ -93,6 +93,11 @@ builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 // TODO(모바일·에이전트): Bearer 토큰 입구가 필요해지면 2)에 AddMicrosoftIdentityWebApi를 추가하고,
 //   Authorization 헤더 유무로 스킴을 고르는 정책 스킴을 기본값으로 둔다. ICurrentUser는 클레임만 보므로 그대로 동작한다.
 var devAuthEnabled = builder.Configuration.GetValue<bool>("DevAuth:Enabled");
+// 개발용 인증은 모든 요청을 한 사용자(보통 관리자)로 로그인시키므로 Development 환경에서만 허용한다.
+// 운영에서 환경 변수 실수로 켜지면 조용히 무시하지 않고 기동을 멈춰 바로 드러나게 한다.
+if (devAuthEnabled && !builder.Environment.IsDevelopment())
+    throw new InvalidOperationException(
+        $"DevAuth:Enabled=true는 Development 환경에서만 허용됩니다 (현재 환경: {builder.Environment.EnvironmentName}). 설정을 확인하세요.");
 var entraEnabled = !string.IsNullOrWhiteSpace(builder.Configuration["AzureAd:ClientId"]);
 if (devAuthEnabled)
 {
