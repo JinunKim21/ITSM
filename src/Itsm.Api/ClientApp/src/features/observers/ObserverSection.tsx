@@ -1,5 +1,4 @@
 import { ChangedMark } from "@/features/tickets/detailLayout"
-import { MOCK_USERS } from "@/shared/api/mockUsers"
 import { ObserverPicker, type ObserverPickerItem } from "./ObserverPicker"
 import { t } from "@/shared/i18n"
 
@@ -29,7 +28,7 @@ export function ObserverSection({
       <ObserverPicker
         observers={observers}
         excludeUserIds={assigneeUserIds}
-        onAdd={(userId) => onAdd(userId, MOCK_USERS.find((u) => u.id === userId)?.name ?? String(userId))}
+        onAdd={(user) => onAdd(user.id, user.name)}
         onRemove={onRemove}
       />
     </div>

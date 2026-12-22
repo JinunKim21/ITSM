@@ -23,7 +23,7 @@ import { exportTickets } from "@/features/export/api"
 import { updateTicketStatus } from "@/features/status-workflow/api"
 import { ticketKeys } from "@/shared/api/queryKeys"
 import { ApiError } from "@/shared/api/client"
-import { MOCK_USERS } from "@/shared/api/mockUsers"
+import { UserSearchPopover } from "@/features/users/UserSearchPopover"
 import { STATUS_META } from "@/shared/lib/enumMeta"
 import type { TicketStatus } from "@/shared/api/types"
 import { clearSelection } from "./boardSlice"
@@ -33,9 +33,7 @@ import { t } from "@/shared/i18n"
 const ALL_STATUSES: TicketStatus[] = ["Received", "Triage", "InProgress", "Resolved", "Reopened", "Closed"]
 
 /** 메뉴에서 고른, 아직 실행하지 않은 일괄 작업. 확인 다이얼로그에서 "실행"을 눌러야 서버에 보낸다. */
-type PendingAction = { kind: "status"; status: TicketStatus } | { kind: "assignee"; userId: number }
-
-const userName = (userId: number) => MOCK_USERS.find((u) => u.id === userId)?.name ?? String(userId)
+type PendingAction = { kind: "status"; status: TicketStatus } | { kind: "assignee"; userId: number; name: string }
 
 /**
  * 게시판 일괄 작업. 메뉴에서 고르면 바로 실행하지 않고 확인 다이얼로그를 먼저 띄운다 —
@@ -83,9 +81,9 @@ export function BulkActionBar() {
         )
         await refreshAndReport(t("board.bulk.statusAction", { status: STATUS_META[status].label }), results)
       } else {
-        const { userId } = pending
+        const { userId, name } = pending
         const results = await Promise.allSettled(selectedIds.map((id) => addAssignee(id, { userId, isPrimary: false })))
-        await refreshAndReport(t("board.bulk.assigneeAction", { name: userName(userId) }), results)
+        await refreshAndReport(t("board.bulk.assigneeAction", { name }), results)
       }
     } finally {
       setRunning(false)
@@ -106,7 +104,7 @@ export function BulkActionBar() {
     pending?.kind === "status"
       ? t("board.bulk.confirmStatus", { status: STATUS_META[pending.status].label })
       : pending?.kind === "assignee"
-        ? t("board.bulk.confirmAssignee", { name: userName(pending.userId) })
+        ? t("board.bulk.confirmAssignee", { name: pending.name })
         : ""
 
   return (
@@ -119,20 +117,11 @@ export function BulkActionBar() {
         />
       </span>
       <div className="ml-auto flex flex-wrap gap-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm">
-              {t("board.bulk.assign")}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent>
-            {MOCK_USERS.map((u) => (
-              <DropdownMenuItem key={u.id} onSelect={() => ask({ kind: "assignee", userId: u.id })}>
-                {u.name} · {u.department}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <UserSearchPopover onPick={(u) => ask({ kind: "assignee", userId: u.id, name: u.name })}>
+          <Button variant="outline" size="sm">
+            {t("board.bulk.assign")}
+          </Button>
+        </UserSearchPopover>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

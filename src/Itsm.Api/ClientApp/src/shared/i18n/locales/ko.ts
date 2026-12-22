@@ -244,7 +244,6 @@ export const ko: LocaleShape<typeof en> = {
     primarySuffix: "(대표)",
     remove: "{{name}} 담당자 해제",
     add: "담당자 추가",
-    noCandidates: "추가할 후보가 없어요",
     unassigned: "미배정",
   },
   
@@ -252,7 +251,18 @@ export const ko: LocaleShape<typeof en> = {
     label: "참조자",
     remove: "{{name}} 참조 해제",
     add: "참조자 추가",
-    noCandidates: "추가할 후보가 없어요",
+  },
+
+  users: {
+    searchPlaceholder: "이름으로 검색",
+    typeToSearch: "찾으시는 사원명을 검색하세요",
+    typeToSearchOthers: "이름을 입력해 검색하세요",
+    me: "나",
+    searching: "찾는 중...",
+    noResults: "일치하는 사람이 없어요",
+    searchFailed: "검색하지 못했어요",
+    alreadyAdded: "이미 추가됨",
+    addFailed: "이 사람을 추가하지 못했어요",
   },
   
   comments: {

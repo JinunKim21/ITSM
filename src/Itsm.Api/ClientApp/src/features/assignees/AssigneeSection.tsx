@@ -1,5 +1,4 @@
 import { ChangedMark } from "@/features/tickets/detailLayout"
-import { MOCK_USERS } from "@/shared/api/mockUsers"
 import { AssigneePicker, type AssigneePickerItem } from "./AssigneePicker"
 import { t } from "@/shared/i18n"
 
@@ -26,7 +25,7 @@ export function AssigneeSection({
       </div>
       <AssigneePicker
         assignees={assignees}
-        onAdd={(userId) => onAdd(userId, MOCK_USERS.find((u) => u.id === userId)?.name ?? String(userId))}
+        onAdd={(user) => onAdd(user.id, user.name)}
         onRemove={onRemove}
       />
     </div>

@@ -39,6 +39,12 @@ public static class Messages
     public static string UserNotFound => T("사용자를 찾을 수 없습니다.", "User not found.");
     public static string UserIdNotFound(int id) => T($"UserId {id}에 해당하는 사용자가 없습니다.", $"No user with UserId {id}.");
     public static string UserIdsNotFound(IEnumerable<int> ids) => T($"UserId {Ids(ids)}에 해당하는 사용자가 없습니다.", $"No user with UserId {Ids(ids)}.");
+
+    // ---- 사용자 검색(회사 디렉터리) ----
+    public static string DirectoryNotConfigured => T("회사 디렉터리(Microsoft Graph) 연결이 설정되지 않았습니다.", "The company directory (Microsoft Graph) is not configured.");
+    public static string DirectoryUnavailable => T("회사 디렉터리에서 사용자를 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.", "Couldn't reach the company directory. Please try again shortly.");
+    public static string DirectoryUserNotFound => T("회사 디렉터리에서 사용자를 찾을 수 없습니다(퇴사·사용 중지된 계정일 수 있음).", "User not found in the company directory (the account may be disabled).");
+    public static string InvalidDirectoryId => T("디렉터리 사용자 ID 형식이 올바르지 않습니다.", "Invalid directory user ID.");
     public static string InvalidIfMatch => T(
         "If-Match 헤더 형식이 올바르지 않습니다. 티켓 응답의 version 값을 그대로 보내 주세요.",
         "The If-Match header is malformed. Send the version value from the ticket response as is.");

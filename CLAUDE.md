@@ -52,9 +52,9 @@ itsm/
 │       │   │   │   ├── board/           (BoardPage/Toolbar/Table/BulkActionBar/AppHeader, boardSlice, mockTickets)
 │       │   │   │   ├── tickets/         (TicketDetailDialog — 각 기능 Section을 조립, /tickets/new면 NewTicketForm 작성 모드)
 │       │   │   │   ├── status-workflow/ (StatusSection, StatusBadge, statusTransitions)
-│       │   │   │   ├── sla/  assignees/  observers/  attachments/  comments/  saved-views/  me/  export/  classification/
+│       │   │   │   ├── sla/  assignees/  observers/  attachments/  comments/  saved-views/  me/  export/  classification/  users/(UserSearchPopover — 사람 검색)
 │       │   │   │   ├── admin/           (/admin 관리자 페이지 — SLA 정책·일반 설정·관리자·변경 이력 탭)
-│       │   │   ├── shared/      ← api/(client, enum types, queryKeys, ticketCache, mockUsers), lib/(enumMeta, format), components/(UserAvatar, confirm)
+│       │   │   ├── shared/      ← api/(client, enum types, queryKeys, ticketCache), lib/(enumMeta, format, useDebounced), components/(UserAvatar, confirm)
 │       │   │   ├── app/         ← Redux store 조립 (슬라이스는 board 하나, 서버 상태는 TanStack Query)
 │       │   │   ├── components/ui/     ← shadcn/ui (`npx shadcn add`로 생성, 프로젝트 코드로 취급)
 │       │   │   ├── lib/utils.ts       ← shadcn 전용 (components.json 별칭 기준이라 위치 유지)
@@ -162,7 +162,11 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
 - **`ClientApp/ClientApp.esproj` (VS 편집기 지원 전용, 2026-12-08)**: `Itsm.Api.csproj`가 `ClientApp\**`를 아이템에서 전부 Remove하고 있어서, Visual Studio가 .ts/.tsx를 "기타 파일"로 열고 tsconfig를 못 읽어 전부 빨간 줄(실제 `tsc -b`는 에러 0)이 떴다. JavaScript SDK 프로젝트(`.esproj`)를 `itsm.slnx`에 추가해 해결. `ShouldRunNpmInstall`/`ShouldRunBuildScript`=false라 빌드 때 npm이 돌지 않고, 배포 파이프라인(csproj publish 타겟)도 그대로다. **VS를 "폴더 보기"로 열면 `.esproj`를 읽지 않아 빨간 줄이 다시 뜰 수 있다**(2026-12-14) — 솔루션(`itsm.slnx`)으로 한 번 열었다가 폴더 보기로 돌아가면 해결됐다. 이때도 실제 `tsc -b`는 에러 0이라 코드 문제가 아니다.
 - **TanStack Table v9 채택** (Phase 4, 2026-08-31): 설치 시점 최신 버전이 v9라 scaffold 문서의 v8 예시(`useReactTable`/`getCoreRowModel()`)와 API가 다름 — `tableFeatures()` 레지스트리 방식으로 구현하고 `rowSelectionFeature`만 등록했다. 정렬/필터/그룹핑은 TanStack 기능을 쓰지 않고 서버 결과를 그대로 렌더링만 한다(서버가 이미 필터/정렬/그룹핑을 하므로 — 위 "목록 조회 페이징/그룹핑 순서" 결정과 일관되게 테이블은 컬럼 렌더링+행선택만 담당).
 - **Tailwind v4 CSS-first 설정** (Phase 4): `tailwind.config.ts` 파일 자체가 없다 — v4는 `src/index.css`의 `@theme inline` 블록에서 토큰을 정의한다. `docs/design-tokens.md`의 예시가 v3(`tailwind.config.ts`) 문법이라 그대로 옮기지 않고 v4 문법으로 이식했으니, 새 상태/우선순위 토큰을 추가할 때는 `index.css`를 고쳐야 한다.
-- **`User` 목록 조회 API 없음 → mock 사용자 하드코딩** (Phase 4): 담당자/요청자 선택 UI용으로 `ClientApp/src/shared/api/mockUsers.ts`에 `Data/SeedData.cs`를 참고한 6명을 하드코딩해뒀다. 실제 DB id와 다를 수 있어 표시/후보 목록 용도로만 쓴다 — 진짜 사용자 조회 API가 생기면 교체 필요.
+- **사람 고르기 = 회사 디렉터리(Graph) 이름 검색** (2026-12-21, 처음엔 Phase 4의 mock 사용자 6명 하드코딩): 요청자(새 티켓)·담당자·참조자·게시판 일괄 담당자 지정은 공용 `features/users/UserSearchPopover.tsx`로 이름을 검색해 고른다. 새 티켓의 요청자는 검색어를 치기 전에 **나**를 먼저 보여 준다(`suggestions` prop — 열고 Enter면 나, 대리 접수면 이름 검색). 공개 댓글 @멘션도 같은 검색을 쓴다(`CommentComposer` — "@"만 치면 이 티켓 담당자, 글자를 치면 디렉터리 검색, 디렉터리 사람을 고르면 그때 ITSM 사용자로 등록). 내부 메모 멘션은 여전히 그 티켓 담당자만. 보낼 때 본문에 `@이름`이 남아 있는 사람만 멘션으로 보낸다(이름 바로 뒤가 글자·숫자면 다른 이름의 앞부분으로 보고 제외). 예전 `shared/api/mockUsers.ts`는 삭제.
+  - 백엔드 `Features/Users`: `GET /api/users/search?q=` → `GraphUserDirectory`가 Graph `$search="displayName:q"`(사용 중·Member 계정만, 최대 20명, `ConsistencyLevel: eventual`). **이름 단어의 앞부분 일치**라 "김진"은 찾지만 "진운"은 못 찾는다. 결과에 이미 ITSM에 있는 사람(oid 또는 이메일 일치)은 `userId`가 붙는다.
+  - **고른 사람만 DB에 만든다**: `userId`가 없는 사람을 고르면 화면이 `POST /api/users/directory/{oid}`를 부르고, 서버가 oid로 Graph를 **다시 읽어**(화면 값을 믿지 않음) oid 일치 → 같은 이메일의 oid 없는 사용자에 연결 → 새로 생성 순으로 `User`를 돌려준다. 이때 이름·부서는 디렉터리 값으로 덮어쓴다(이메일은 로그인 매칭용이라 그대로). 이메일은 `mail`, 없으면 UPN. 그 사람이 나중에 로그인하면 `CurrentUser`가 같은 oid로 찾는다.
+  - Graph 호출은 `GraphAppClient`(앱 권한, 클라이언트 자격 증명 — 사진과 공용)로, 애플리케이션 권한 **`User.Read.All`** + 관리자 동의 필요. 설정(`AzureAd:TenantId/ClientId/ClientSecret`)이 없거나 Graph가 실패하면 검색은 **DB 사용자 이름·이메일 부분 일치**로 대신하고, 디렉터리 등록은 503.
+  - 테스트 `tests/Itsm.Api.Tests/Users/UserDirectoryServiceTests.cs`(가짜 디렉터리).
 - **프론트 mock 데이터 스위치**: 게시판은 기본적으로 실제 `GET /api/tickets`를 쓰고(TanStack Query, 30초 폴링), `ClientApp/.env.local`에 `VITE_USE_MOCK_TICKETS=true`를 두면 `features/board/mockTickets.ts`의 mock 데이터로 전환되는 개발자 전용 스위치가 있다(기본 off, `.env.example` 참고).
 - **벌크 액션은 단건 API 반복 호출**: 벌크 상태변경/담당자 지정용 전용 엔드포인트가 없어서, 선택된 티켓마다 기존 단건 API(`PATCH .../status` 등)를 `Promise.allSettled`로 반복 호출하고 성공/실패를 토스트로 부분 안내한다.
 - **"새 티켓" 생성 = 상세 모달의 작성 모드** (2026-12-07, 처음엔 Phase 4의 별도 `CreateTicketDialog`였음): 생성 후 결국 상세 모달에서 담당자를 지정하게 되므로, 상세 모달 레이아웃 그대로 `/tickets/new` 라우트에서 작성 모드(`features/tickets/NewTicketForm.tsx`)로 연다. 제목·요청 내용·요청자/시스템/카테고리와 함께 **담당자·참조자까지 지정해 한 번의 POST로 생성**하고, 성공하면 `/tickets/{새id}`로 `replace` 이동해 같은 모달이 상세 보기로 바뀐다. 이를 위해 `CreateTicketRequest.Assignees`(선택)를 추가했다 — 티켓과 같은 `SaveChanges`로 저장, `IsPrimary=true`인 첫 항목(없으면 첫 항목)이 대표 담당자, 담당자와 겹치는 참조자는 담당자로만 저장. 담당자 칩 UI는 `features/assignees/AssigneePicker.tsx`로 공용화(상세 모달의 `AssigneeSection`도 이걸 씀). 요청자·담당자는 폼에서 직접 고르고, 등록자(Creator)는 서버가 현재 로그인 사용자로 기록한다.
@@ -306,6 +310,8 @@ GET    /api/classifications      시스템·카테고리 목록(사용 안 함 �
 
 GET    /api/me                   현재 로그인 사용자 (개발 환경은 DevAuth:UserEmail 사용자)
 GET    /api/users/{id}/photo     프로필 사진(Graph, 96x96) — 없으면 404 → 화면은 이름 첫 글자
+GET    /api/users/search?q=      사람 이름 검색(회사 디렉터리, 없으면 DB) — 이미 ITSM 사용자면 userId 포함
+POST   /api/users/directory/{oid}  고른 디렉터리 사용자를 ITSM 사용자로(없으면 생성, 이름·부서 갱신) → { id, name, email, department }
 PUT    /api/me/timezone          { timeZone } 브라우저 시간대 저장 (IANA, 모르는 값은 400)
 PUT    /api/me/locale            { locale } 화면·알림 언어 저장 ("ko"|"en", 그 외 400)
 GET    /api/auth/login?returnUrl=  Entra 로그인 시작 (익명 허용, 로그인 후 returnUrl로)

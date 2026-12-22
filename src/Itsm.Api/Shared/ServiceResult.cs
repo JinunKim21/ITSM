@@ -19,5 +19,7 @@ public enum ServiceErrorType
     BadRequest,
     NotFound,
     Conflict,
-    Forbidden
+    Forbidden,
+    /// <summary>바깥 서비스(Graph 등)를 지금 쓸 수 없다 — 503.</summary>
+    Unavailable
 }

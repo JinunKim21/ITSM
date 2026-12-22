@@ -249,7 +249,6 @@ export const en = {
     primarySuffix: "(primary)",
     remove: "Remove {{name}} as assignee",
     add: "Add assignee",
-    noCandidates: "No one left to add",
     unassigned: "Unassigned",
   },
   
@@ -257,7 +256,18 @@ export const en = {
     label: "Watchers",
     remove: "Stop {{name}} watching",
     add: "Add watcher",
-    noCandidates: "No one left to add",
+  },
+
+  users: {
+    searchPlaceholder: "Search by name",
+    typeToSearch: "Type a name to search the company directory",
+    typeToSearchOthers: "Not you? Type a name to search",
+    me: "Me",
+    searching: "Searching...",
+    noResults: "No matching people",
+    searchFailed: "Search failed",
+    alreadyAdded: "Already added",
+    addFailed: "Couldn't add this person",
   },
   
   comments: {

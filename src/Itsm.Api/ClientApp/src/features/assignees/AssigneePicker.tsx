@@ -1,12 +1,7 @@
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { UserAvatar } from "@/shared/components/UserAvatar"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { MOCK_USERS } from "@/shared/api/mockUsers"
+import { UserSearchPopover } from "@/features/users/UserSearchPopover"
+import type { PickedUser } from "@/features/users/types"
 import { PlusIcon, StarIcon, XIcon } from "lucide-react"
 import { t } from "@/shared/i18n"
 
@@ -26,11 +21,9 @@ export function AssigneePicker({
   onRemove,
 }: {
   assignees: AssigneePickerItem[]
-  onAdd: (userId: number) => void
+  onAdd: (user: PickedUser) => void
   onRemove: (userId: number) => void
 }) {
-  const candidates = MOCK_USERS.filter((u) => !assignees.some((a) => a.userId === u.id))
-
   return (
     <div className="flex flex-wrap items-center gap-2">
       {assignees.map((a) => (
@@ -59,28 +52,15 @@ export function AssigneePicker({
         </div>
       ))}
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className="flex size-6 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary"
-            aria-label={t("assignees.add")}
-          >
-            <PlusIcon className="size-3.5" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
-          {candidates.length === 0 ? (
-            <div className="px-2 py-1.5 text-xs text-muted-foreground">{t("assignees.noCandidates")}</div>
-          ) : (
-            candidates.map((u) => (
-              <DropdownMenuItem key={u.id} onSelect={() => onAdd(u.id)}>
-                {u.name} · {u.department}
-              </DropdownMenuItem>
-            ))
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <UserSearchPopover excludeUserIds={assignees.map((a) => a.userId)} onPick={onAdd}>
+        <button
+          type="button"
+          className="flex size-6 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary"
+          aria-label={t("assignees.add")}
+        >
+          <PlusIcon className="size-3.5" />
+        </button>
+      </UserSearchPopover>
     </div>
   )
 }

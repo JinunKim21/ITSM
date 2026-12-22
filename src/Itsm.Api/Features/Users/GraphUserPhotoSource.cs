@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using Microsoft.Identity.Client;
 
 namespace Itsm.Api.Features.Users;
@@ -30,61 +29,37 @@ public interface IUserPhotoSource
 }
 
 /// <summary>
-/// Microsoft Graph에서 사용자 프로필 사진을 가져온다. 로그인한 사람의 토큰이 아니라 <b>앱 자신의 권한</b>(클라이언트 자격 증명)으로 묻는다 —
+/// Microsoft Graph에서 사용자 프로필 사진을 가져온다. 로그인한 사람의 토큰이 아니라 앱 자신의 권한(<see cref="GraphAppClient"/>)으로 묻는다 —
 /// 다른 사람(한 번도 로그인하지 않은 요청자 포함) 사진도 보여야 하고, 개발용 인증(DevAuth)으로 띄워도 동작하게.
-///
-/// 필요: AzureAd:TenantId / ClientId / ClientSecret (로그인과 같은 앱 등록) +
-/// 앱 등록의 Graph <b>애플리케이션</b> 권한 <c>ProfilePhoto.Read.All</c>(또는 <c>User.Read.All</c>) + 관리자 동의.
-/// 셋 중 하나라도 없으면 IsConfigured=false → 화면은 지금처럼 이름 첫 글자.
+/// 필요 권한: Graph <b>애플리케이션</b> 권한 <c>ProfilePhoto.Read.All</c>(또는 <c>User.Read.All</c>) + 관리자 동의.
+/// 설정이 없으면 IsConfigured=false → 화면은 지금처럼 이름 첫 글자.
 /// </summary>
 public sealed class GraphUserPhotoSource : IUserPhotoSource
 {
-    private const string GraphBase = "https://graph.microsoft.com/v1.0";
-    private static readonly string[] Scopes = ["https://graph.microsoft.com/.default"];
-
     // 아바타는 최대 32px라 96x96이면 충분하다(원본은 수백 KB일 수 있음). 원본이 작아 96x96이 없으면 기본 사진으로.
     private static readonly string[] PhotoPaths = ["photos/96x96/$value", "photo/$value"];
 
-    private readonly IHttpClientFactory _httpFactory;
+    private readonly GraphAppClient _graph;
     private readonly ILogger<GraphUserPhotoSource> _logger;
-    // 싱글톤으로 두어 MSAL이 앱 토큰(약 1시간)을 재사용하게 한다.
-    private readonly IConfidentialClientApplication? _app;
 
-    public GraphUserPhotoSource(IConfiguration configuration, IHttpClientFactory httpFactory, ILogger<GraphUserPhotoSource> logger)
+    public GraphUserPhotoSource(GraphAppClient graph, ILogger<GraphUserPhotoSource> logger)
     {
-        _httpFactory = httpFactory;
+        _graph = graph;
         _logger = logger;
-
-        var azureAd = configuration.GetSection("AzureAd");
-        var tenantId = azureAd["TenantId"];
-        var clientId = azureAd["ClientId"];
-        var clientSecret = azureAd["ClientSecret"];
-        if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
-            return;
-
-        var instance = (azureAd["Instance"] ?? "https://login.microsoftonline.com/").TrimEnd('/');
-        _app = ConfidentialClientApplicationBuilder.Create(clientId)
-            .WithClientSecret(clientSecret)
-            .WithAuthority($"{instance}/{tenantId}")
-            .Build();
     }
 
-    public bool IsConfigured => _app != null;
+    public bool IsConfigured => _graph.IsConfigured;
 
     public async Task<PhotoLookupResult> GetAsync(string userKey, CancellationToken ct)
     {
-        if (_app == null) return new(PhotoLookupStatus.NotFound);
+        if (!_graph.IsConfigured) return new(PhotoLookupStatus.NotFound);
 
         try
         {
-            var token = await _app.AcquireTokenForClient(Scopes).ExecuteAsync(ct);
-            var http = _httpFactory.CreateClient(nameof(GraphUserPhotoSource));
-
             foreach (var path in PhotoPaths)
             {
-                using var request = new HttpRequestMessage(HttpMethod.Get, $"{GraphBase}/users/{Uri.EscapeDataString(userKey)}/{path}");
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
-                using var response = await http.SendAsync(request, ct);
+                using var request = new HttpRequestMessage(HttpMethod.Get, $"{GraphAppClient.GraphBase}/users/{Uri.EscapeDataString(userKey)}/{path}");
+                using var response = await _graph.SendAsync(request, ct);
 
                 if (response.StatusCode == HttpStatusCode.NotFound)
                     continue; // 이 크기가 없거나, 사진·사용자가 없음

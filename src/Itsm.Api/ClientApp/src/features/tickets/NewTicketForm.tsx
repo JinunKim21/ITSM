@@ -5,20 +5,18 @@ import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useCreateTicketMutation } from "./api"
 import { DetailColumns, SectionLabel } from "./detailLayout"
 import { ApiError } from "@/shared/api/client"
-import { MOCK_USERS } from "@/shared/api/mockUsers"
+import { UserSearchPopover } from "@/features/users/UserSearchPopover"
+import { useMeQuery } from "@/features/me/api"
+import type { PickedUser } from "@/features/users/types"
 import { useClassificationsQuery } from "@/features/classification/api"
 import { ClassificationSelect } from "@/features/classification/ClassificationSelect"
 import { AssigneePicker, type AssigneePickerItem } from "@/features/assignees/AssigneePicker"
 import { ObserverPicker, type ObserverPickerItem } from "@/features/observers/ObserverPicker"
 import { t } from "@/shared/i18n"
-
-function userName(userId: number) {
-  return MOCK_USERS.find((u) => u.id === userId)?.name
-}
+import { ChevronDownIcon } from "lucide-react"
 
 function FieldRow({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
   return (
@@ -41,24 +39,23 @@ function FieldRow({ label, htmlFor, children }: { label: string; htmlFor: string
 export function NewTicketForm() {
   const navigate = useNavigate()
   const createTicket = useCreateTicketMutation()
-  const [requesterId, setRequesterId] = useState("")
+  const [requester, setRequester] = useState<PickedUser | null>(null)
+  // 요청자는 대개 본인 — 검색 전에 나를 먼저 보여 준다(대리 접수면 이름을 검색).
+  const me = useMeQuery().data
 
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
   const classifications = useClassificationsQuery().data
   const [systemId, setSystemId] = useState<number | null>(null)
   const [categoryId, setCategoryId] = useState<number | null>(null)
-  const [assigneeIds, setAssigneeIds] = useState<number[]>([])
+  const [assigneeUsers, setAssigneeUsers] = useState<PickedUser[]>([])
   const [observers, setObservers] = useState<ObserverPickerItem[]>([])
 
-  const assignees: AssigneePickerItem[] = assigneeIds.map((userId, i) => ({
-    userId,
-    name: userName(userId) ?? `#${userId}`,
-    isPrimary: i === 0,
-  }))
+  const assigneeIds = assigneeUsers.map((u) => u.id)
+  const assignees: AssigneePickerItem[] = assigneeUsers.map((u, i) => ({ userId: u.id, name: u.name, isPrimary: i === 0 }))
 
   const isValid =
-    title.trim().length > 0 && description.trim().length > 0 && requesterId !== "" && systemId !== null && categoryId !== null
+    title.trim().length > 0 && description.trim().length > 0 && requester !== null && systemId !== null && categoryId !== null
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -68,7 +65,7 @@ export function NewTicketForm() {
       {
         title: title.trim(),
         description: description.trim(),
-        requesterId: Number(requesterId),
+        requesterId: requester!.id,
         systemId: systemId!,
         categoryId: categoryId!,
         assignees: assigneeIds.map((userId, i) => ({ userId, isPrimary: i === 0 })),
@@ -130,18 +127,21 @@ export function NewTicketForm() {
             <SectionLabel>{t("ticket.sections.details")}</SectionLabel>
             <div className="divide-y divide-border rounded-lg border border-border bg-background px-3">
               <FieldRow label={t("ticket.meta.requester")} htmlFor="new-ticket-requester">
-                <Select value={requesterId} onValueChange={setRequesterId}>
-                  <SelectTrigger id="new-ticket-requester" size="sm" className="w-full">
-                    <SelectValue placeholder={t("ticket.new.select")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {MOCK_USERS.map((u) => (
-                      <SelectItem key={u.id} value={String(u.id)}>
-                        {u.name} · {u.department}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <UserSearchPopover
+                  onPick={setRequester}
+                  suggestions={me ? [{ id: me.id, name: me.name, department: me.department, note: t("users.me") }] : []}
+                >
+                  <button
+                    id="new-ticket-requester"
+                    type="button"
+                    className="flex h-7 w-full items-center justify-between gap-1.5 rounded-[min(var(--radius-md),10px)] border border-input bg-transparent pr-2 pl-2.5 text-left text-sm whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 dark:hover:bg-input/50"
+                  >
+                    <span className={requester ? "truncate" : "truncate text-muted-foreground"}>
+                      {requester ? requester.name : t("ticket.new.select")}
+                    </span>
+                    <ChevronDownIcon className="size-4 shrink-0 opacity-50" />
+                  </button>
+                </UserSearchPopover>
               </FieldRow>
               <FieldRow label={t("ticket.meta.system")} htmlFor="new-ticket-system">
                 <ClassificationSelect
@@ -168,12 +168,12 @@ export function NewTicketForm() {
               </SectionLabel>
               <AssigneePicker
                 assignees={assignees}
-                onAdd={(userId) => {
-                  setAssigneeIds((ids) => [...ids, userId])
+                onAdd={(user) => {
+                  setAssigneeUsers((users) => [...users, user])
                   // 담당자이면서 참조자일 수는 없다 — 참조자였다면 담당자로 옮긴다(서버 규칙과 동일).
-                  setObservers((obs) => obs.filter((o) => o.userId !== userId))
+                  setObservers((obs) => obs.filter((o) => o.userId !== user.id))
                 }}
-                onRemove={(userId) => setAssigneeIds((ids) => ids.filter((id) => id !== userId))}
+                onRemove={(userId) => setAssigneeUsers((users) => users.filter((u) => u.id !== userId))}
               />
             </div>
 
@@ -184,10 +184,7 @@ export function NewTicketForm() {
               <ObserverPicker
                 observers={observers}
                 excludeUserIds={assigneeIds}
-                onAdd={(userId) => {
-                  const name = userName(userId)
-                  if (name) setObservers((obs) => [...obs, { userId, name }])
-                }}
+                onAdd={(user) => setObservers((obs) => [...obs, { userId: user.id, name: user.name }])}
                 onRemove={(userId) => setObservers((obs) => obs.filter((o) => o.userId !== userId))}
               />
             </div>
