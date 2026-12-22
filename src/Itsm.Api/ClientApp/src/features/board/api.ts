@@ -5,8 +5,12 @@ import type { TicketListQuery, TicketListResponse } from "./types"
 
 // 게시판 목록 — 백엔드 Features/Board/BoardController.cs와 짝.
 
-export function listTickets(query: TicketListQuery): Promise<TicketListResponse> {
-  const qs = buildQueryString({
+/**
+ * 목록 조건(필터·검색·정렬)만 쿼리 파라미터로 — 페이지·그룹 제외. 게시판 목록과 내보내기(features/export)가 같이 쓴다
+ * (서버 Features/Board/TicketListQueryParams와 짝).
+ */
+export function ticketFilterParams(query: TicketListQuery) {
+  return {
     status: query.status.join(","),
     systemId: query.systemIds.join(","),
     categoryId: query.categoryIds.join(","),
@@ -16,9 +20,15 @@ export function listTickets(query: TicketListQuery): Promise<TicketListResponse>
     includeAllClosed: query.includeAllClosed ? true : undefined,
     slaState: query.slaState,
     search: query.search,
-    groupBy: query.groupBy,
     sortBy: query.sortBy,
     sortDir: query.sortDir,
+  }
+}
+
+export function listTickets(query: TicketListQuery): Promise<TicketListResponse> {
+  const qs = buildQueryString({
+    ...ticketFilterParams(query),
+    groupBy: query.groupBy,
     ...(query.groupBy === "none"
       ? { page: query.page, pageSize: query.pageSize }
       : { groupSize: query.groupSize, groupLimits: serializeGroupLimits(query.groupLimits) }),

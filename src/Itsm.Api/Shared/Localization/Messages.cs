@@ -131,11 +131,8 @@ public static class Messages
         "마지막 관리자는 해제할 수 없습니다. 다른 사람을 먼저 관리자로 지정하세요.",
         "You can't remove the last administrator. Make someone else an administrator first.");
 
-    // ---- 내보내기 (미구현) ----
-    public static string ExportNotImplemented(string format) => T(
-        $"'{format}' 내보내기는 아직 구현되지 않았습니다. (TODO: Excel/CSV 생성 로직)",
-        $"'{format}' export is not implemented yet.");
-    public static string PowerBiNotImplemented => T(
-        "Power BI 연동은 아직 구현되지 않았습니다. (TODO: OData 피드/REST push API)",
-        "Power BI integration is not implemented yet.");
+    // ---- 내보내기 ----
+    public static string InvalidExportFormat(string format) => T(
+        $"'{format}'(으)로는 내보낼 수 없습니다. xlsx 또는 csv만 됩니다.",
+        $"Can't export as '{format}'. Use xlsx or csv.");
 }

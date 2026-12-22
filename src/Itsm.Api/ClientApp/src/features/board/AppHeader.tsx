@@ -1,4 +1,3 @@
-import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -10,26 +9,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { exportTickets, exportTicketsPowerBi } from "@/features/export/api"
-import { ApiError, logout } from "@/shared/api/client"
+import { useAppSelector } from "@/app/hooks"
+import { exportTickets } from "@/features/export/api"
+import { runExport } from "@/features/export/runExport"
+import { logout } from "@/shared/api/client"
 import { useNavigate } from "react-router-dom"
 import { UserAvatar } from "@/shared/components/UserAvatar"
 import { useChangeLanguage, useMeQuery } from "@/features/me/api"
 import { getLanguage, LANGUAGE_NAMES, SUPPORTED_LANGUAGES, t, type Language } from "@/shared/i18n"
 import { ChevronDownIcon, LogOutIcon, PlusIcon, SettingsIcon } from "lucide-react"
-
-/** 스텁 엔드포인트(export 등) 호출 결과를 토스트로 안내. 501이면 "아직 구현되지 않았습니다"로 자연스럽게 표시. */
-async function runStub(label: string, fn: () => Promise<unknown>) {
-  try {
-    await fn()
-    toast.success(t("header.stubDone", { label }))
-  } catch (err) {
-    toast.info(err instanceof ApiError ? err.message : t("header.stubFailed", { label }))
-  }
-}
+import { selectBoardQuery } from "./boardSlice"
 
 export function AppHeader() {
   const navigate = useNavigate()
+  // 내보내기는 게시판에서 지금 보이는 조건 그대로(페이지·"더 보기" 제한 없이 전부)
+  const boardQuery = useAppSelector(selectBoardQuery)
   const me = useMeQuery().data
   const changeLanguage = useChangeLanguage()
   return (
@@ -63,14 +57,12 @@ export function AppHeader() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => void runStub(t("header.exportExcel"), () => exportTickets("xlsx"))}>
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t("header.exportHint")}</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => void runExport(() => exportTickets("xlsx", boardQuery))}>
               Excel (.xlsx)
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void runStub(t("header.exportCsv"), () => exportTickets("csv"))}>
+            <DropdownMenuItem onSelect={() => void runExport(() => exportTickets("csv", boardQuery))}>
               CSV
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void runStub(t("header.powerBi"), exportTicketsPowerBi)}>
-              {t("header.powerBi")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

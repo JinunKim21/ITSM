@@ -11,7 +11,16 @@ namespace Itsm.Api.Features.Board;
 public interface IBoardService
 {
     Task<TicketListResponse> GetTicketListAsync(TicketListQuery query, CancellationToken ct = default);
+
+    /// <summary>
+    /// 필터 → 정렬까지만 한 전체 목록(페이징·그룹 없음). 게시판 목록과 내보내기(Features/Export)가 같은 조건·순서를 쓰도록 공용.
+    /// 티켓 엔티티(요청자·시스템·카테고리·담당자 포함, 추적 안 함)를 함께 돌려줘서 목록 DTO에 없는 값도 쓸 수 있다.
+    /// </summary>
+    Task<List<BoardRow>> GetRowsAsync(TicketListQuery query, CancellationToken ct = default);
 }
+
+/// <summary>목록 한 줄 — 티켓 엔티티와 그 목록 DTO(SLA 초과 계산 포함).</summary>
+public sealed record BoardRow(Ticket Ticket, TicketListItemDto Item);
 
 public class BoardService : IBoardService
 {
@@ -26,13 +35,40 @@ public class BoardService : IBoardService
 
     public async Task<TicketListResponse> GetTicketListAsync(TicketListQuery query, CancellationToken ct = default)
     {
+        var items = (await GetRowsAsync(query, ct)).Select(r => r.Item).ToList();
+        var totalCount = items.Count;
+
+        // Group by가 있으면 페이지 번호 대신 그룹마다 앞에서부터 GroupSize건(펼친 그룹은 GroupLimits 건수)을 준다.
+        // 그룹 건수는 전체 기준 — 큰 그룹 하나가 1페이지를 다 차지해 다른 그룹이 안 보이는 일을 막는다(BoardGrouping 참고).
+        if (BoardGrouping.IsGrouped(query.GroupBy))
+        {
+            var groups = BoardGrouping.Build(items, query.GroupBy, query.GroupSize, query.GroupLimits);
+            return new TicketListResponse { Groups = groups, TotalCount = totalCount };
+        }
+
+        var page = query.Page < 1 ? 1 : query.Page;
+        var pageSize = query.PageSize < 1 ? 50 : Math.Min(query.PageSize, 500);
+        var paged = items.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
+        return new TicketListResponse
+        {
+            Groups = [new TicketGroupDto { Key = "all", Label = "전체", Count = paged.Count, Items = paged }],
+            TotalCount = totalCount
+        };
+    }
+
+    public async Task<List<BoardRow>> GetRowsAsync(TicketListQuery query, CancellationToken ct = default)
+    {
         var ticketsQuery = _db.Tickets
+            .AsNoTracking()
             .Include(t => t.Requester)
             .Include(t => t.System)
             .Include(t => t.Category)
             .Include(t => t.Assignees).ThenInclude(a => a.User)
             .AsQueryable();
 
+        if (query.Ids is { Count: > 0 })
+            ticketsQuery = ticketsQuery.Where(t => query.Ids.Contains(t.Id));
         if (query.Status is { Count: > 0 })
             ticketsQuery = ticketsQuery.Where(t => query.Status.Contains(t.Status));
         if (query.SystemIds is { Count: > 0 })
@@ -69,34 +105,14 @@ public class BoardService : IBoardService
         var pausedByTicket = await _sla.GetPausedDurationsAsync(tickets.Select(t => t.Id).ToList(), now, ct);
         var slaPolicies = await _sla.GetPolicyLookupAsync(ct);
 
-        var items = tickets
-            .Select(t => MapToListItem(t, pausedByTicket.GetValueOrDefault(t.Id), slaPolicies))
+        var rows = tickets
+            .Select(t => new BoardRow(t, MapToListItem(t, pausedByTicket.GetValueOrDefault(t.Id), slaPolicies)))
             .ToList();
 
         if (string.Equals(query.SlaState, "overdue", StringComparison.OrdinalIgnoreCase))
-            items = items.Where(i => i.IsOverdue).ToList();
+            rows = rows.Where(r => r.Item.IsOverdue).ToList();
 
-        items = SortItems(items, query.SortBy, query.SortDir);
-
-        var totalCount = items.Count;
-
-        // Group by가 있으면 페이지 번호 대신 그룹마다 앞에서부터 GroupSize건(펼친 그룹은 GroupLimits 건수)을 준다.
-        // 그룹 건수는 전체 기준 — 큰 그룹 하나가 1페이지를 다 차지해 다른 그룹이 안 보이는 일을 막는다(BoardGrouping 참고).
-        if (BoardGrouping.IsGrouped(query.GroupBy))
-        {
-            var groups = BoardGrouping.Build(items, query.GroupBy, query.GroupSize, query.GroupLimits);
-            return new TicketListResponse { Groups = groups, TotalCount = totalCount };
-        }
-
-        var page = query.Page < 1 ? 1 : query.Page;
-        var pageSize = query.PageSize < 1 ? 50 : Math.Min(query.PageSize, 500);
-        var paged = items.Skip((page - 1) * pageSize).Take(pageSize).ToList();
-
-        return new TicketListResponse
-        {
-            Groups = [new TicketGroupDto { Key = "all", Label = "전체", Count = paged.Count, Items = paged }],
-            TotalCount = totalCount
-        };
+        return SortRows(rows, query.SortBy, query.SortDir);
     }
 
     private static TicketListItemDto MapToListItem(Ticket t, TimeSpan pausedDuration, Dictionary<int, SlaPolicy> slaPolicies)
@@ -128,19 +144,20 @@ public class BoardService : IBoardService
         };
     }
 
-    private static List<TicketListItemDto> SortItems(List<TicketListItemDto> items, string sortBy, string sortDir)
+
+    private static List<BoardRow> SortRows(List<BoardRow> rows, string sortBy, string sortDir)
     {
         var desc = !string.Equals(sortDir, "asc", StringComparison.OrdinalIgnoreCase);
 
-        IOrderedEnumerable<TicketListItemDto> ordered = sortBy?.ToLowerInvariant() switch
+        IOrderedEnumerable<BoardRow> ordered = sortBy?.ToLowerInvariant() switch
         {
-            "createdat" => desc ? items.OrderByDescending(i => i.CreatedAt) : items.OrderBy(i => i.CreatedAt),
-            "status" => desc ? items.OrderByDescending(i => i.Status) : items.OrderBy(i => i.Status),
-            "ticketnumber" => desc ? items.OrderByDescending(i => i.TicketNumber) : items.OrderBy(i => i.TicketNumber),
-            _ => desc ? items.OrderByDescending(i => i.UpdatedAt) : items.OrderBy(i => i.UpdatedAt),
+            "createdat" => desc ? rows.OrderByDescending(r => r.Item.CreatedAt) : rows.OrderBy(r => r.Item.CreatedAt),
+            "status" => desc ? rows.OrderByDescending(r => r.Item.Status) : rows.OrderBy(r => r.Item.Status),
+            "ticketnumber" => desc ? rows.OrderByDescending(r => r.Item.TicketNumber) : rows.OrderBy(r => r.Item.TicketNumber),
+            _ => desc ? rows.OrderByDescending(r => r.Item.UpdatedAt) : rows.OrderBy(r => r.Item.UpdatedAt),
         };
 
         // 같은 값끼리는 Id(최신 먼저)로 고정 — 폴링·"더 보기" 사이에 행 순서가 바뀌거나 중복·누락되지 않게.
-        return ordered.ThenByDescending(i => i.Id).ToList();
+        return ordered.ThenByDescending(r => r.Item.Id).ToList();
     }
 }

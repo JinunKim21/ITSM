@@ -38,7 +38,7 @@ itsm/
 │       │   ├── StatusWorkflow/  상태 전이 규칙(StatusTransitions) + 핑퐁 사유
 │       │   ├── Sla/             SlaCalculator(정지시간·초과 판정) + AutoCloseBackgroundService
 │       │   ├── Classification/  티켓 분류(시스템·카테고리) 목록 조회 + 관리자 편집
-│       │   ├── Assignees/  Observers/  Attachments/  Comments/  SavedViews/  Me/  Export(501 스텁)
+│       │   ├── Assignees/  Observers/  Attachments/  Comments/  SavedViews/  Me/  Export(Excel/CSV)
 │       │   ├── Admin/           관리자 페이지 API(SLA 정책·전역 설정·관리자 지정·변경 이력) + AdminOnly 필터 + 첫 관리자 부트스트랩
 │       ├── Shared/          ← ServiceResult, ApiControllerBase(에러 응답 변환), EnumLabels
 │       ├── Hubs/           ← SignalR (Phase 1: 폴더만, 구현은 TODO)
@@ -155,6 +155,14 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
 - **SLA 초과(`IsOverdue`) 계산 방식**: `SlaPolicy.ResolutionHours`와 비교할 "경과 시간"은 `(기준시각 - CreatedAt) - CalculatePausedDuration`으로 계산한다. `Closed` 티켓은 더 이상 추적하지 않고(`false`), `Resolved` 티켓은 `ResolvedAt` 기준(제때 해결했는지), 그 외(진행중/재오픈)는 현재 시각 기준으로 판단한다. 문서에 계산식이 명시돼 있지 않아 임의로 정한 것 — SLA 정책이 더 구체화되면 재조정이 필요할 수 있다.
 - **목록 조회 페이징/그룹핑** (2026-12-17 변경): `GET /api/tickets`는 필터링 → 정렬(같은 값은 `Id` 내림차순으로 고정) 다음에, **Group by가 없으면 페이지 번호**(`page`/`pageSize`), **있으면 그룹별 "더 보기"**로 나눈다. 그룹 모드에서는 `Features/Board/BoardGrouping`이 전체 목록을 그룹으로 나눠 그룹마다 앞 `groupSize`건(기본 10)만 주고, 그룹 `count`는 잘리기 전 전체 건수다. "더 보기"로 펼친 그룹은 `groupLimits=Received:30,unassigned:50`(그룹 key:건수, 최대 500)로 그 그룹만 더 받는다 — 한 번의 요청이라 30초 폴링도 1회. 그룹 순서는 상태=처리 흐름 순, 시스템·카테고리=관리자가 정한 순서(key는 id), 담당자=미배정 먼저 후 이름순(대표 담당자 기준), 빈 그룹은 내려주지 않는다. 프론트는 `boardSlice.groupLimits`(조회 조건이 바뀌면 비움)에 펼친 건수를 두고, 한 번에 20건씩 늘린다. **예전(페이지 안에서만 그룹핑)을 바꾼 이유**: 큰 그룹 하나(예: 접수 50건 초과)가 1페이지를 다 차지하면 다른 상태가 첫 화면에 안 보이고, 머리글 건수도 페이지 안 건수라 틀렸다. 필터(`status/systemId/categoryId/assigneeId/pingPongOnly/search`)는 SQL에서, `slaState=overdue` 필터·정렬·그룹핑은 인메모리에서 처리한다(이 규모에서는 성능 문제 없음 — 핑퐁/SLA 정지 로직 설계 의도 절 참고).
 - **게시판 기본 조회에서 오래된 종료 티켓 제외** (2026-12-22, 사용자 결정): 목록 조회가 필터에 맞는 티켓을 전부 읽은 뒤 메모리에서 정렬·그룹핑하는 구조라, 종료 티켓이 쌓일수록 30초 폴링마다 부하가 커진다. 그래서 `GET /api/tickets`는 기본으로 **종료(Closed) 티켓 중 `ClosedAt`(없으면 `UpdatedAt`)이 7일 이내인 것만** SQL에서 거르고(`TicketListQuery.RecentClosedDays`), `includeAllClosed=true`이거나 **검색어(`search`)가 있을 때**는 전부 준다(검색은 SQL에서 먼저 걸러 맞는 티켓만 읽으므로 부하가 거의 없고, 예전 티켓을 번호·제목으로 찾을 수 있어야 해서 — 사용자 결정). 화면은 빠른 뷰 **"종료"** 탭(`status=Closed` + `includeAllClosed`)에서만 true — 나머지 탭·상태 필터·저장된 뷰는 검색어가 없으면 7일 제한(저장된 뷰 JSON의 `includeAllClosed`, 없으면 false). 검색 대상은 제목·티켓 번호(부분 일치)뿐이고 본문은 검색하지 않는다. 7일은 지금 코드 상수 — 바꾸고 싶어지면 `AppSettingDefinitions`에 설정 한 줄로 옮기면 된다. 테스트 `tests/Itsm.Api.Tests/Board/RecentClosedFilterTests.cs`.
+- **Excel/CSV 내보내기** (2026-12-22, 범위·컬럼은 사용자 결정): 백엔드 `Features/Export`, 프론트 `features/export`.
+  - **대상 = 게시판에서 지금 보이는 조건 그대로**, 페이지·그룹 "더 보기" 제한 없이 전부(종료 7일 규칙도 같음). 이를 위해 `BoardService`를 "필터→정렬"(`GetRowsAsync`, 티켓 엔티티 + 목록 DTO를 `BoardRow`로 반환 — 내보내기는 목록 DTO에 없는 부서·담당자 전원·종료 시각도 씀)과 "페이징·그룹핑"(`GetTicketListAsync`)으로 나눴고, 쿼리스트링 파싱은 `Board/TicketListQueryParams`(`[FromQuery]` 복합 바인딩)로 옮겨 두 컨트롤러가 함께 쓴다. 프론트도 `board/api.ts`의 `ticketFilterParams()`를 공유. **게시판에 새 필터를 추가하면 내보내기에도 자동으로 적용된다.** 파싱 오류 응답이 문자열 → `{ message }`로 바뀌었다.
+  - 선택한 티켓 내보내기(일괄 작업 바, Excel만)는 `ids=1,2,3` — 필터는 무시하고 정렬만 따르며 종료 7일 규칙도 적용하지 않는다(`TicketListQuery.Ids`).
+  - 컬럼(`TicketExportTable.Build`): 번호·제목·상태·지연 사유·시스템·카테고리·요청자·요청자 부서·대표 담당자·담당자 전원(대표 먼저)·생성/수정/해결/종료 시각·SLA 초과. 본문 제외. 머리글·상태·지연 사유는 요청 언어(`Accept-Language`, `EnumLabels.Status/PingPong`). 시각은 **내보내는 사람의 `User.TimeZone`**(없으면 `Notifications:TimeZone`)으로 바꾸고 머리글에 `(GMT+9)`. 컬럼을 바꾸면 이 메서드와 `docs/systemRule.md` 12장만 고치면 된다.
+  - 형식(`ExportWriters.cs`): xlsx는 ClosedXML(MIT — EPPlus는 상용 라이선스라 제외), 머리글 고정·자동 필터·시각은 날짜 셀. csv는 UTF-8 BOM + RFC 4180 + 수식 주입 방지(`=`,`+`,`-`,`@`,탭,CR로 시작하면 `'` 접두). 파일 이름 `ITSM-tickets-yyyyMMdd-HHmm.xlsx`(내보내는 사람 시간대).
+  - 권한: 로그인 사용자 누구나(게시판 조회와 같은 범위). 행 수 제한 없음 — 메모리에서 파일 전체를 만들므로 수만 건 이상이 되면 스트리밍·상한을 고려.
+  - 프론트는 `shared/api/client.ts`의 `apiDownload()`(fetch → blob → 다운로드, 401·오류는 apiFetch와 같게)로 받는다. 주소로 바로 이동하지 않는 이유: 오류 시 JSON 화면이 열리고 `Accept-Language`를 못 붙여서. 진행 토스트는 `features/export/runExport.ts`.
+  - 테스트 `tests/Itsm.Api.Tests/Export/TicketExportTests.cs`.
 - **`SavedView` 엔티티 추가** (Phase 3): 문서에 스키마가 없어서 최소 형태로 새로 만들었다 — `Id, Name, OwnerUserId(FK), FiltersJson(string), CreatedAt`만 두고, 필터 조합 자체는 파싱/검증하지 않고 JSON 문자열째로 저장/반환한다(프론트의 쿼리 파라미터 구조를 서버가 알 필요 없게). 마이그레이션명 `AddSavedView`.
 - **티켓 번호(`TicketNumber`) 채번 방식**: `HD-`  접두사 뒤 숫자 중 현재 존재하는 최댓값 + 1로 생성한다(`Features/Tickets/TicketService.GenerateTicketNumberAsync`). 동시 생성 경합에 대한 락은 걸지 않았다 — 이 규모(상담원 ~100명)에서 초당 다수의 동시 티켓 생성이 발생할 가능성은 낮다고 보고 범위에서 제외. 실제 운영 트래픽이 커지면 DB 시퀀스나 유니크 제약 위반 시 재시도 로직 추가를 고려해야 한다.
 - **시각은 UTC로 저장, 응답은 `Z` 포함** (2026-12-07): 서버는 `DateTime.UtcNow`로 저장하지만 SQL Server `datetime2`가 `Kind`를 보존하지 않아 응답에 `Z`가 빠졌고, 브라우저가 이를 KST로 해석해 9시간 이르게 표시됐다. `AppDbContext.ConfigureConventions`에서 모든 `DateTime`/`DateTime?`을 읽을 때 `Kind=Utc`로 지정하는 변환기를 걸어 해결했다(스키마 변경 없음). 새 엔티티에도 자동 적용되며, 서버 코드에서는 `DateTime.Now` 대신 항상 `DateTime.UtcNow`를 쓸 것. 표시할 때 시간대 변환은 브라우저가 OS 시간대로 한다(미국 PC면 미국 시간). 표시 **형식**은 `shared/lib/format.ts`가 `Intl` API(`DateTimeFormat`/`RelativeTimeFormat`/`NumberFormat`/`ListFormat`)로 만들며, 로케일은 `shared/lib/locale.ts`의 `getLocale()` = `<html lang>`(지금 `index.html`에 `ko` 고정)을 따른다 — 다국어 메시지를 붙일 때 언어 변경 시 `document.documentElement.lang`만 같이 바꾸면 날짜 형식도 따라간다. 한국어는 24시간제(`hourCycleFor`). "1시간 미만"처럼 Intl로 못 만드는 문구는 i18n 메시지로 옮길 것. 서버가 시각을 문자열로 만드는 곳(알림 메일, 나중의 내보내기·Teams 알림)은 **받는 사람의 `User.TimeZone`**을 쓴다(아래 "사용자 시간대").
@@ -304,8 +312,9 @@ DELETE /api/tickets/{id}/attachments/{attachmentId}           올린 사람·담
 GET    /api/tickets/{id}/comments
 POST   /api/tickets/{id}/comments
 
-GET    /api/tickets/export?format=xlsx|csv   ← 스텁, 501 반환 (TODO)
-GET    /api/tickets/export/powerbi           ← 스텁, 501 반환 (TODO)
+GET    /api/tickets/export?format=xlsx|csv&(GET /api/tickets와 같은 필터·검색·정렬)   조건에 맞는 전부를 파일로 (페이지·그룹 없음)
+       ...&ids=1,2,3                                                                   선택한 티켓만 (필터 무시, 정렬만 따름)
+# Power BI 엔드포인트(/export/powerbi)는 2026-12-22에 삭제 — 직접 연동은 하지 않는다
 
 GET    /api/classifications      시스템·카테고리 목록(사용 안 함 포함, 표시 순서대로) — 로그인 사용자 누구나
 
@@ -341,7 +350,7 @@ PUT    /api/admin/classifications/{systems|categories}/order      { ids } 전체
 - 모바일 앱·에이전트용 Bearer 토큰 입구 (브라우저 쿠키 SSO는 2026-12-15 구현 — 위 "Entra ID SSO". 붙일 때: 앱 등록의 API 노출 `access_as_user` + `AddMicrosoftIdentityWebApi` + Authorization 헤더 유무로 스킴을 고르는 정책 스킴)
 - SignalR 실시간 업데이트 (`Hubs/` 폴더만 존재, 구현은 비워둠). **2026-12-14 보류 결정(사용자)**: 부하 문제가 아니라 아직 필요가 없어서 — 게시판 30초 폴링 + 저장 시 동시 수정 감지로 충분하다고 봄. 다시 검토할 때: 상담원이 "새 티켓이 늦게 보인다/같은 티켓을 동시에 잡는다"고 할 때, 화면 내 알림(벨)이 필요할 때. 그 전에 폴링 간격 단축·상세 모달 주기 재조회 같은 싼 방법을 먼저 고려.
 - **Teams 알림 — 하지 않는다** (2026-12-22, 사용자 결정): 알림은 메일로 충분. 활동 피드(벨) 알림을 검토했으나 ITSM Teams 앱(매니페스트 zip)을 관리 센터에 올리고 Graph 앱 권한을 받아야 해서 접었다. 다시 하게 되면 활동 피드 방식이 가장 가볍다(봇·Azure 리소스 불필요, `GraphAppClient` 재사용, 받는 사람은 `TicketNotificationService.Recipients` 재사용). 채널 알림·일정(캘린더) 연동도 하지 않는다.
-- Power BI 실제 연동 (엔드포인트 시그니처만, 내부 로직은 TODO). (지난 기록 — 2026-12-14 Teams 검토 때 정리한 필요 권한 메모: 로그인 `User.Read`(위임), 메일 `Mail.Send`(애플리케이션 — 발신 전용 공유 사서함 하나로 제한 정책 필수) 또는 사내 SMTP 릴레이, Teams 활동 피드 알림 `TeamsActivity.Send`(애플리케이션) + 받는 사람에게 ITSM Teams 앱 설치(관리자 정책 배포 또는 `TeamsAppInstallation.ReadWriteSelfForUser.All`), 로그인한 적 없는 사람의 Entra ID를 이메일로 찾으려면 `User.Read.All`(애플리케이션).)
+- **Power BI 직접 연동 — 하지 않는다** (2026-12-22, 사용자 결정): 내보낸 Excel/CSV를 Power BI로 가져와 쓴다. 스텁 엔드포인트와 화면 메뉴는 삭제했다. 다시 하게 되면(자동 새로 고침이 필요해지면) 선택지는 (1) 보고용 SQL 뷰 + 읽기 전용 DB 계정으로 Power BI가 DB에 직접 연결(게이트웨이 필요), (2) API 피드 — 브라우저 쿠키는 Power BI에서 못 쓰므로 Entra Bearer 입구(아래 첫 항목)가 먼저 있어야 함. (지난 기록 — 2026-12-14 Teams 검토 때 정리한 필요 권한 메모: 로그인 `User.Read`(위임), 메일 `Mail.Send`(애플리케이션 — 발신 전용 공유 사서함 하나로 제한 정책 필수) 또는 사내 SMTP 릴레이, Teams 활동 피드 알림 `TeamsActivity.Send`(애플리케이션) + 받는 사람에게 ITSM Teams 앱 설치(관리자 정책 배포 또는 `TeamsAppInstallation.ReadWriteSelfForUser.All`), 로그인한 적 없는 사람의 Entra ID를 이메일로 찾으려면 `User.Read.All`(애플리케이션).)
 - Azure Blob Storage 연동 (첨부파일은 지금 서버 로컬 폴더에 저장 — `IAttachmentStorage` 구현만 추가하면 됨)
 - SSR, 별도 Node.js 런타임/서버 — 이 프로젝트는 처음부터 끝까지 "Vite 정적 빌드 + 단일 Kestrel 서버" 구조로 간다
 

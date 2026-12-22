@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="MailKit" Version="5.1.0" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.10" />
     <!-- Microsoft.Identity.Web이 끌고 오는 Microsoft.Bcl.Cryptography 10.0.2에 알려진 취약점(GHSA-jhxf-6qff-p2jg)이 있어 패치된 10.x로 고정 -->

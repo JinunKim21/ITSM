@@ -8,6 +8,9 @@ namespace Itsm.Api.Features.Board;
 /// </summary>
 public class TicketListQuery
 {
+    /// <summary>이 티켓들만(내보내기의 "선택한 티켓"). 게시판 화면은 쓰지 않는다.</summary>
+    public List<int>? Ids { get; set; }
+
     public List<TicketStatus>? Status { get; set; }
     /// <summary>시스템 id 목록(쿼리스트링 systemId=1,2). 이 중 하나인 티켓만.</summary>
     public List<int>? SystemIds { get; set; }

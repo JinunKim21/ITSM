@@ -18,4 +18,12 @@ public static class EnumLabels
         [TicketStatus.Reopened] = new("재오픈", "Reopened"),
         [TicketStatus.Closed] = new("종료", "Closed"),
     };
+
+    public static readonly IReadOnlyDictionary<PingPongReason, LocalizedText> PingPong = new Dictionary<PingPongReason, LocalizedText>
+    {
+        [PingPongReason.UserReply] = new("사용자 답변 대기", "Waiting for user reply"),
+        [PingPongReason.VendorCheck] = new("협력사/타팀 확인 대기", "Waiting on vendor / other team"),
+        [PingPongReason.ConditionChange] = new("조건·상황 변경 확인중", "Checking changed conditions"),
+        [PingPongReason.Question] = new("추가 질문 발생", "Follow-up question"),
+    };
 }

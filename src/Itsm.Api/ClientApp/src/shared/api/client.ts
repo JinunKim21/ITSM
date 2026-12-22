@@ -101,6 +101,49 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   return (await parseBody(res)) as T
 }
 
+/**
+ * 파일 내려받기(GET) — 서버가 준 파일을 브라우저 다운로드로 저장한다. 오류·401은 apiFetch와 같게 처리한다
+ * (주소로 바로 이동하면 오류 시 JSON 화면이 열리고 Accept-Language도 못 붙여서 fetch로 받는다).
+ * 파일 이름은 서버의 Content-Disposition을 따르고, 없으면 fallbackName.
+ */
+export async function apiDownload(path: string, fallbackName: string): Promise<void> {
+  const res = await fetch(path, { headers: { "Accept-Language": getLanguage() } })
+
+  if (res.status === 401 && redirectToLogin()) {
+    return new Promise<void>(() => {})
+  }
+  if (!res.ok) {
+    const parsed = await parseBody(res)
+    throw new ApiError(res.status, extractMessage(parsed, t("common.requestFailed", { status: res.status })), parsed)
+  }
+
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = fileNameFromDisposition(res.headers.get("Content-Disposition")) ?? fallbackName
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  // 클릭 직후 바로 해제하면 일부 브라우저에서 다운로드가 취소될 수 있어 잠시 뒤에
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+/** attachment; filename=a.xlsx; filename*=UTF-8''a.xlsx → a.xlsx (filename* 우선) */
+function fileNameFromDisposition(header: string | null): string | null {
+  if (!header) return null
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(header)
+  if (star) {
+    try {
+      return decodeURIComponent(star[1].trim())
+    } catch {
+      /* 아래 filename으로 */
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(header)
+  return plain ? plain[1].trim() : null
+}
+
 export function buildQueryString(params: Record<string, string | number | boolean | null | undefined>): string {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {

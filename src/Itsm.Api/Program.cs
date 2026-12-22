@@ -6,6 +6,7 @@ using Itsm.Api.Features.Assignees;
 using Itsm.Api.Features.Attachments;
 using Itsm.Api.Features.Board;
 using Itsm.Api.Features.Comments;
+using Itsm.Api.Features.Export;
 using Itsm.Api.Features.Notifications;
 using Itsm.Api.Features.SavedViews;
 using Itsm.Api.Features.Sla;
@@ -43,6 +44,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<ISlaCalculator, SlaCalculator>();
 builder.Services.AddScoped<ITicketService, TicketService>();
 builder.Services.AddScoped<IBoardService, BoardService>();
+builder.Services.AddScoped<ITicketExportService, TicketExportService>();
 builder.Services.AddScoped<IStatusWorkflowService, StatusWorkflowService>();
 builder.Services.AddScoped<IAssigneeService, AssigneeService>();
 builder.Services.AddScoped<ICommentService, CommentService>();

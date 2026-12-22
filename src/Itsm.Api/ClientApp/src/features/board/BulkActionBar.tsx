@@ -19,14 +19,14 @@ import {
 } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { addAssignee } from "@/features/assignees/api"
-import { exportTickets } from "@/features/export/api"
+import { exportSelectedTickets } from "@/features/export/api"
+import { runExport } from "@/features/export/runExport"
 import { updateTicketStatus } from "@/features/status-workflow/api"
 import { ticketKeys } from "@/shared/api/queryKeys"
-import { ApiError } from "@/shared/api/client"
 import { UserSearchPopover } from "@/features/users/UserSearchPopover"
 import { STATUS_META } from "@/shared/lib/enumMeta"
 import type { TicketStatus } from "@/shared/api/types"
-import { clearSelection } from "./boardSlice"
+import { clearSelection, selectBoardQuery } from "./boardSlice"
 import { Trans } from "react-i18next"
 import { t } from "@/shared/i18n"
 
@@ -43,6 +43,7 @@ type PendingAction = { kind: "status"; status: TicketStatus } | { kind: "assigne
 export function BulkActionBar() {
   const dispatch = useAppDispatch()
   const selectedIds = useAppSelector((s) => s.board.selectedIds)
+  const boardQuery = useAppSelector(selectBoardQuery)
   const queryClient = useQueryClient()
   const [pending, setPending] = useState<PendingAction | null>(null)
   const [reason, setReason] = useState("")
@@ -91,14 +92,8 @@ export function BulkActionBar() {
     }
   }
 
-  const handleExport = async () => {
-    try {
-      await exportTickets("xlsx")
-      toast.success(t("board.bulk.exportStarted"))
-    } catch (err) {
-      toast.info(err instanceof ApiError ? err.message : t("board.bulk.exportFailed"))
-    }
-  }
+  // 선택한 티켓만 Excel로(순서는 지금 정렬 기준)
+  const handleExport = () => runExport(() => exportSelectedTickets("xlsx", selectedIds, boardQuery))
 
   const title =
     pending?.kind === "status"
