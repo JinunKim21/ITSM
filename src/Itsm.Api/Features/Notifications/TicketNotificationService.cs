@@ -8,7 +8,7 @@ namespace Itsm.Api.Features.Notifications;
 
 /// <summary>
 /// 티켓 알림. 지금은 "티켓 생성" 메일만 있다 — 받는 사람: 등록자·요청자·담당자·참조자 전원(같은 사람은 한 통).
-/// Teams 개인 알림은 Entra ID 연동 이후 같은 지점(받는 사람 계산)을 재사용해 붙인다(CLAUDE.md "Teams 방향 결정").
+/// 알림 수단은 메일뿐이다 — Teams 알림은 하지 않기로 했다(CLAUDE.md "Teams 알림 — 하지 않는다").
 /// 알림 실패가 업무(티켓 저장)를 막지 않도록 여기서는 예외를 밖으로 던지지 않는다.
 /// </summary>
 public interface ITicketNotificationService

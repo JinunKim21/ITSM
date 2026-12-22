@@ -195,7 +195,7 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
   - 프론트 `apiFetch`는 `FormData` 바디를 그대로 보낸다(Content-Type은 브라우저가 정함). 상세 조회는 컬렉션 Include가 많아져 `AsSplitQuery()`로 바꿨다.
   - 테스트 `tests/Itsm.Api.Tests/Attachments/AttachmentServiceTests.cs`(임시 폴더 저장소).
 
-- **알림 메일 — 티켓 생성** (2026-12-14): 티켓이 만들어지면 **등록자·요청자·담당자·참조자 전원**에게 메일(같은 사람은 역할을 합쳐 한 통, 이메일 없는 사람 제외). 백엔드 `Features/Notifications`. Teams 개인 알림은 Entra ID 이후 같은 받는 사람 계산(`TicketNotificationService.Recipients`)을 재사용한다.
+- **알림 메일 — 티켓 생성** (2026-12-14): 티켓이 만들어지면 **등록자·요청자·담당자·참조자 전원**에게 메일(같은 사람은 역할을 합쳐 한 통, 이메일 없는 사람 제외). 백엔드 `Features/Notifications`. 알림 수단은 메일뿐이다(Teams 알림은 하지 않기로 함, 2026-12-22).
   - **발송 방식**: `TicketsController.CreateTicket`이 저장 성공 뒤 `ITicketNotificationService.TicketCreatedAsync`로 메일을 **대기열(`EmailQueue`)에 넣기만** 하고 응답한다. `EmailDispatchService`(백그라운드)가 MailKit으로 SMTP 발송, 실패하면 30초·2분 뒤 다시 넣어 두 번 더 시도하고 그래도 안 되면 로그만 남긴다. SMTP가 죽어 있어도 티켓 생성은 실패·지연되지 않는다. 서버 재시작 시 못 보낸 메일은 사라진다(이 규모에선 허용 — 필요해지면 DB 발송함 테이블로).
   - **SMTP**: 다른 사내 시스템이 쓰는 SMTP(포트 25, 평문, 계정 인증)를 함께 쓴다. **호스트·계정·비밀번호는 저장소에 넣지 않는다**(GitHub에도 푸시되므로): 개발은 `dotnet user-secrets`(Itsm.Api의 UserSecretsId), 운영은 환경 변수 `Smtp__Host`, `Smtp__UserName`, `Smtp__Password`, `Smtp__FromAddress`. appsettings에는 빈 자리만 있다. 서버가 인증을 지원한다고 할 때만 로그인한다.
   - **켜기**: `Notifications:Email:Enabled`(기본 false) + `Smtp:Host` + `Smtp:FromAddress`가 모두 있어야 보낸다. `Notifications:BaseUrl`이 있으면 "티켓 열기" 링크를 넣는다(개발 `http://localhost:5173`). 시각은 **받는 사람의 시간대**(`User.TimeZone`, 모르면 `Notifications:TimeZone` 기본 Asia/Seoul)로, `2026-12-15 09:30 (GMT+9)`처럼 오프셋을 붙여 표시(2026-12-15).
@@ -339,7 +339,8 @@ PUT    /api/admin/classifications/{systems|categories}/order      { ids } 전체
 
 - 모바일 앱·에이전트용 Bearer 토큰 입구 (브라우저 쿠키 SSO는 2026-12-15 구현 — 위 "Entra ID SSO". 붙일 때: 앱 등록의 API 노출 `access_as_user` + `AddMicrosoftIdentityWebApi` + Authorization 헤더 유무로 스킴을 고르는 정책 스킴)
 - SignalR 실시간 업데이트 (`Hubs/` 폴더만 존재, 구현은 비워둠). **2026-12-14 보류 결정(사용자)**: 부하 문제가 아니라 아직 필요가 없어서 — 게시판 30초 폴링 + 저장 시 동시 수정 감지로 충분하다고 봄. 다시 검토할 때: 상담원이 "새 티켓이 늦게 보인다/같은 티켓을 동시에 잡는다"고 할 때, 화면 내 알림(벨)이 필요할 때. 그 전에 폴링 간격 단축·상세 모달 주기 재조회 같은 싼 방법을 먼저 고려.
-- Teams/Power BI 실제 연동 (엔드포인트 시그니처만, 내부 로직은 TODO). **Teams 방향 결정 (2026-12-14, 사용자)**: 채널 알림(워크플로 웹후크)은 **하지 않는다**. **개인 알림(봇 1:1 메시지)과 Teams 일정(캘린더) 연동은 Entra ID 연동 이후에** 같은 Entra 앱 등록으로 진행한다 — 둘 다 Entra 앱 등록·권한 승인(Graph/Bot)과 사용자별 Entra ID(`User.EntraObjectId`, 로그인 때 채워짐)가 필요해서. **알림 범위(사용자 결정)**: 티켓 생성 시 등록자·담당자·요청자·참조자 전원에게 Teams 알림 + 메일. 일정(캘린더) 갱신은 당분간 하지 않는다. 필요 권한 메모: 로그인 `User.Read`(위임), 메일 `Mail.Send`(애플리케이션 — 발신 전용 공유 사서함 하나로 제한 정책 필수) 또는 사내 SMTP 릴레이, Teams 활동 피드 알림 `TeamsActivity.Send`(애플리케이션) + 받는 사람에게 ITSM Teams 앱 설치(관리자 정책 배포 또는 `TeamsAppInstallation.ReadWriteSelfForUser.All`), 로그인한 적 없는 사람의 Entra ID를 이메일로 찾으려면 `User.Read.All`(애플리케이션).
+- **Teams 알림 — 하지 않는다** (2026-12-22, 사용자 결정): 알림은 메일로 충분. 활동 피드(벨) 알림을 검토했으나 ITSM Teams 앱(매니페스트 zip)을 관리 센터에 올리고 Graph 앱 권한을 받아야 해서 접었다. 다시 하게 되면 활동 피드 방식이 가장 가볍다(봇·Azure 리소스 불필요, `GraphAppClient` 재사용, 받는 사람은 `TicketNotificationService.Recipients` 재사용). 채널 알림·일정(캘린더) 연동도 하지 않는다.
+- Power BI 실제 연동 (엔드포인트 시그니처만, 내부 로직은 TODO). (지난 기록 — 2026-12-14 Teams 검토 때 정리한 필요 권한 메모: 로그인 `User.Read`(위임), 메일 `Mail.Send`(애플리케이션 — 발신 전용 공유 사서함 하나로 제한 정책 필수) 또는 사내 SMTP 릴레이, Teams 활동 피드 알림 `TeamsActivity.Send`(애플리케이션) + 받는 사람에게 ITSM Teams 앱 설치(관리자 정책 배포 또는 `TeamsAppInstallation.ReadWriteSelfForUser.All`), 로그인한 적 없는 사람의 Entra ID를 이메일로 찾으려면 `User.Read.All`(애플리케이션).)
 - Azure Blob Storage 연동 (첨부파일은 지금 서버 로컬 폴더에 저장 — `IAttachmentStorage` 구현만 추가하면 됨)
 - SSR, 별도 Node.js 런타임/서버 — 이 프로젝트는 처음부터 끝까지 "Vite 정적 빌드 + 단일 Kestrel 서버" 구조로 간다
 
