@@ -77,7 +77,11 @@ export function TicketDetailDialog() {
   const close = () => goTo("/")
 
   const handleSave = () => {
-    if (!ticket || edits.blocker) return
+    if (!ticket) return
+    if (edits.blocker) {
+      toast.error(edits.blocker)
+      return
+    }
     save.mutate(
       { body: edits.buildRequest(), version: ticket.version },
       {
@@ -266,7 +270,7 @@ export function TicketDetailDialog() {
                 <Button variant="outline" size="sm" onClick={edits.reset} disabled={save.isPending}>
                   {t("common.cancel")}
                 </Button>
-                <Button size="sm" onClick={handleSave} disabled={!!edits.blocker || save.isPending}>
+                <Button size="sm" onClick={handleSave} disabled={save.isPending}>
                   {save.isPending ? t("ticket.saving") : t("common.save")}
                 </Button>
               </div>

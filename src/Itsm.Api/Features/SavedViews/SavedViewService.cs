@@ -29,6 +29,10 @@ public class SavedViewService : ISavedViewService
             return ServiceResult<SavedViewDto>.Fail(Messages.ViewNameRequired);
         if (string.IsNullOrWhiteSpace(request.FiltersJson))
             return ServiceResult<SavedViewDto>.Fail(Messages.ViewFiltersRequired);
+        if (request.Name.Trim().Length > InputLimits.SavedViewName)
+            return ServiceResult<SavedViewDto>.Fail(Messages.ViewNameTooLong(InputLimits.SavedViewName));
+        if (request.FiltersJson.Length > InputLimits.SavedViewFilters)
+            return ServiceResult<SavedViewDto>.Fail(Messages.ViewFiltersTooLong(InputLimits.SavedViewFilters));
 
         var view = new SavedView
         {

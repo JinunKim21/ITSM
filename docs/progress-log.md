@@ -480,3 +480,10 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - 프론트: 첨부 링크 섹션(링크 + 표시 이름 입력, 새 탭 열기), 문구 ko/en, `apiFetch`의 FormData 지원·`formatFileSize` 삭제.
 - 검증: 테스트 113/113, `tsc -b`·oxlint 오류 없음. 개발 DB 복사본에서 마이그레이션 Up(3행 백업) → Down(3행 복원) → Up 확인. 개발 DB(ItsmDb)는 API 재시작 시 적용. 브라우저 화면 확인은 안 함.
 - 추가(같은 날, 사용자 요청): 새 티켓 작성 화면에서도 첨부 링크를 넣는다(`CreateTicketRequest.Attachments`, `AttachmentLinkForm`/`AttachmentLinkPicker`). 테스트 1건 추가.
+
+## 2026-12-24 — 입력값 검사와 안내 토스트 (완료)
+
+- 문제: 긴 제목(301자)·재오픈 사유(1,001자)·저장된 뷰 이름(201자), 담당자 목록의 null, 5MB 요청 내용이 500. 지연 사유 99는 그대로 저장돼 SLA가 멈춤.
+- 서버: `Shared/InputLimits.cs` 기준으로 저장 전에 검사해 400 `{ message }`. enum 숫자 거부, 바디를 읽지 못한 400도 `{ message }`로 통일.
+- 프론트: 새 티켓·댓글·재오픈 사유(상세·일괄)에서 보내기 전에 토스트, 90%부터 글자 수 표시.
+- 검증: 수정 전 코드에서 새 테스트 11건이 실패함을 확인한 뒤 수정, 테스트 127/127. `tsc -b`·oxlint 오류 없음. 브라우저 화면 확인은 안 함.

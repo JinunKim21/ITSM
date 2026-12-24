@@ -58,7 +58,18 @@ public static class Messages
         "groupLimits는 '그룹키:건수,그룹키:건수' 형식이어야 합니다(건수는 1 이상).",
         "groupLimits must look like 'groupKey:count,groupKey:count' (count of 1 or more).");
 
+    public static string InvalidRequest(IEnumerable<string> fields)
+    {
+        var names = string.Join(", ", fields);
+        return names.Length == 0
+            ? T("요청 형식이 올바르지 않습니다.", "The request is malformed.")
+            : T($"요청 형식이 올바르지 않습니다: {names}", $"The request is malformed: {names}");
+    }
+    public static string EmptyListItem => T("담당자·참조자·첨부 링크 목록에 빈 값이 있습니다.", "The assignee, observer or link list contains an empty item.");
+
     // ---- 티켓 ----
+    public static string TitleTooLong(int max) => T($"제목은 {max:N0}자까지 입력할 수 있습니다.", $"The title can be up to {max:N0} characters.");
+    public static string DescriptionTooLong(int max) => T($"요청 내용은 {max:N0}자까지 입력할 수 있습니다.", $"The request details can be up to {max:N0} characters.");
     public static string TitleRequired => T("Title은 필수입니다.", "Title is required.");
     public static string DescriptionRequired => T("Description은 필수입니다.", "Description is required.");
     public static string TitleEmpty => T("Title은 비워둘 수 없습니다.", "Title can't be empty.");
@@ -73,6 +84,7 @@ public static class Messages
     public static string DuplicateTicketNotFound(int id) => T($"DuplicateOfTicketId {id}에 해당하는 티켓이 없습니다.", $"No ticket with DuplicateOfTicketId {id}.");
 
     // ---- 상태 전이 ----
+    public static string StatusReasonTooLong(int max) => T($"사유는 {max:N0}자까지 입력할 수 있습니다.", $"The reason can be up to {max:N0} characters.");
     public static string TransitionNotAllowed(object from, object to) => T($"{from} -> {to} 전이는 허용되지 않습니다.", $"Transition {from} -> {to} is not allowed.");
     public static string ReopenReasonRequired => T("Reopened로 전이하려면 Reason이 필수입니다.", "A Reason is required to reopen a ticket.");
     public static string PingPongOnlyInProgress => T("PingPongReason은 InProgress 상태에서만 설정할 수 있습니다.", "PingPongReason can only be set while the ticket is InProgress.");
@@ -81,6 +93,7 @@ public static class Messages
         "Nothing to change (Status is the same and no PingPongReason change was requested).");
 
     // ---- 댓글 ----
+    public static string CommentTooLong(int max) => T($"댓글은 {max:N0}자까지 입력할 수 있습니다.", $"A comment can be up to {max:N0} characters.");
     public static string CommentBodyRequired => T("Body는 비워둘 수 없습니다.", "Body can't be empty.");
     public static string MentionedUserNotFound => T("MentionedUserIds에 존재하지 않는 사용자가 포함되어 있습니다.", "MentionedUserIds contains a user that doesn't exist.");
     public static string InternalNoteAssigneesOnly => T("내부 메모는 이 티켓의 담당자만 작성할 수 있습니다.", "Only this ticket's assignees can write internal notes.");
@@ -98,6 +111,8 @@ public static class Messages
         "Only the person who added it, this ticket's assignees, or an administrator can delete an attached link.");
 
     // ---- 저장된 뷰 ----
+    public static string ViewNameTooLong(int max) => T($"뷰 이름은 {max:N0}자까지 입력할 수 있습니다.", $"A view name can be up to {max:N0} characters.");
+    public static string ViewFiltersTooLong(int max) => T($"FiltersJson은 {max:N0}자까지 저장할 수 있습니다.", $"FiltersJson can be up to {max:N0} characters.");
     public static string ViewNameRequired => T("Name은 필수입니다.", "Name is required.");
     public static string ViewFiltersRequired => T("FiltersJson은 필수입니다.", "FiltersJson is required.");
     public static string SavedViewNotFound => T("저장된 뷰를 찾을 수 없습니다.", "Saved view not found.");

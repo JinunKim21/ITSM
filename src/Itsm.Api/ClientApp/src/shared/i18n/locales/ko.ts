@@ -18,6 +18,7 @@ export const ko: LocaleShape<typeof en> = {
     changed: "변경됨",
     notInUse: "사용 안 함",
     requestFailed: "요청이 실패했습니다 (HTTP {{status}})",
+    tooLong: "{{label}}은(는) {{max}}자까지 입력할 수 있어요 (지금 {{length}}자).",
     lessThanHour: "1시간 미만",
   },
 
@@ -221,6 +222,7 @@ export const ko: LocaleShape<typeof en> = {
 
   status: {
     label: "상태",
+    reopenReasonLabel: "재오픈 사유",
     reopenReasonPlaceholder: "재오픈 사유 (필수) — 예: 동일 증상 재발 확인됨",
     noPingPong: "지연 사유 없음 (정상 처리중)",
     slaPausedTitle: "SLA 타이머 일시정지 중",
@@ -267,6 +269,7 @@ export const ko: LocaleShape<typeof en> = {
   },
   
   comments: {
+    bodyLabel: "댓글",
     macros: {
       greeting: "안녕하세요, 확인 후 회신드리겠습니다.",
       moreInfo: "추가 정보가 필요합니다. 스크린샷을 첨부해주시겠어요?",

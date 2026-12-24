@@ -17,6 +17,8 @@ import { AssigneePicker, type AssigneePickerItem } from "@/features/assignees/As
 import { ObserverPicker, type ObserverPickerItem } from "@/features/observers/ObserverPicker"
 import { AttachmentLinkPicker } from "@/features/attachments/AttachmentLinkPicker"
 import type { AddAttachmentRequest } from "@/features/attachments/types"
+import { LengthCounter } from "@/shared/components/LengthCounter"
+import { INPUT_LIMITS, tooLongMessage } from "@/shared/lib/inputLimits"
 import { t } from "@/shared/i18n"
 import { ChevronDownIcon } from "lucide-react"
 
@@ -65,6 +67,13 @@ export function NewTicketForm() {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (!isValid) return
+    const tooLong =
+      tooLongMessage(t("ticket.new.titleLabel"), title, INPUT_LIMITS.title) ??
+      tooLongMessage(t("ticket.sections.request"), description, INPUT_LIMITS.description)
+    if (tooLong) {
+      toast.error(tooLong)
+      return
+    }
     // 입력만 하고 "추가"를 누르지 않은 링크가 말없이 빠지지 않게
     if (hasLinkDraft) {
       toast.error(t("attachments.draftPending"))
@@ -110,6 +119,7 @@ export function NewTicketForm() {
           className="mt-2 h-auto border-none px-0 font-display text-xl font-bold shadow-none focus-visible:ring-0 md:text-xl"
           autoFocus
         />
+        <LengthCounter value={title} max={INPUT_LIMITS.title} />
         <DialogDescription className="mt-1 text-xs text-foreground/70">
           {t("ticket.new.hint")}
         </DialogDescription>
@@ -126,6 +136,7 @@ export function NewTicketForm() {
               placeholder={t("ticket.new.descriptionPlaceholder")}
               className="min-h-48 rounded-lg bg-secondary px-4 py-3.5 text-[13.5px] leading-relaxed"
             />
+            <LengthCounter value={description} max={INPUT_LIMITS.description} />
 
             <div className="mt-6">
               <SectionLabel>

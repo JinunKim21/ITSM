@@ -11,6 +11,8 @@ import type { PickedUser, UserSearchItemDto } from "@/features/users/types"
 import { useDebounced } from "@/shared/lib/useDebounced"
 import type { AssigneeDto } from "@/features/assignees/types"
 import { cn } from "@/lib/utils"
+import { LengthCounter } from "@/shared/components/LengthCounter"
+import { INPUT_LIMITS, tooLongMessage } from "@/shared/lib/inputLimits"
 import { t } from "@/shared/i18n"
 
 /** 자주 쓰는 답변(누르면 입력창에 넣는다). 문구는 화면 언어를 따른다. */
@@ -169,6 +171,11 @@ export function CommentComposer({
   const handleSubmit = () => {
     const body = text.trim()
     if (!body) return
+    const tooLong = tooLongMessage(t("comments.bodyLabel"), body, INPUT_LIMITS.comment)
+    if (tooLong) {
+      toast.error(tooLong)
+      return
+    }
     createComment.mutate(
       {
         body,
@@ -256,6 +263,8 @@ export function CommentComposer({
           </div>
         )}
       </div>
+
+      <LengthCounter value={text} max={INPUT_LIMITS.comment} />
 
       <div className="mt-2.5 flex flex-wrap gap-1.5">
         {MACROS.map((m) => (

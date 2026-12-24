@@ -73,6 +73,12 @@ public class TicketService : ITicketService
             return ServiceResult<TicketDetailDto>.Fail(Messages.TitleRequired);
         if (string.IsNullOrWhiteSpace(request.Description))
             return ServiceResult<TicketDetailDto>.Fail(Messages.DescriptionRequired);
+        if (request.Title.Trim().Length > InputLimits.Title)
+            return ServiceResult<TicketDetailDto>.Fail(Messages.TitleTooLong(InputLimits.Title));
+        if (request.Description.Length > InputLimits.Description)
+            return ServiceResult<TicketDetailDto>.Fail(Messages.DescriptionTooLong(InputLimits.Description));
+        if (HasEmptyItem(request.Assignees) || HasEmptyItem(request.Observers) || HasEmptyItem(request.Attachments))
+            return ServiceResult<TicketDetailDto>.Fail(Messages.EmptyListItem);
 
         var requester = await _db.Users.FindAsync([request.RequesterId], ct);
         if (requester == null)
@@ -172,6 +178,13 @@ public class TicketService : ITicketService
             return ServiceResult<TicketDetailDto>.Fail(Messages.TitleEmpty);
         if (request.Description != null && string.IsNullOrWhiteSpace(request.Description))
             return ServiceResult<TicketDetailDto>.Fail(Messages.DescriptionEmpty);
+        if (request.Title != null && request.Title.Trim().Length > InputLimits.Title)
+            return ServiceResult<TicketDetailDto>.Fail(Messages.TitleTooLong(InputLimits.Title));
+        // 제한이 생기기 전의 긴 내용을 그대로 다시 보내는 것은 변경이 아니므로 막지 않는다.
+        if (request.Description != null && request.Description != ticket.Description && request.Description.Length > InputLimits.Description)
+            return ServiceResult<TicketDetailDto>.Fail(Messages.DescriptionTooLong(InputLimits.Description));
+        if (HasEmptyItem(request.Assignees) || HasEmptyItem(request.Observers))
+            return ServiceResult<TicketDetailDto>.Fail(Messages.EmptyListItem);
 
         if (request.DuplicateOfTicketId is { } dupId)
         {
@@ -244,6 +257,9 @@ public class TicketService : ITicketService
         var detail = await GetTicketDetailAsync(ticketId, ct);
         return ServiceResult<TicketDetailDto>.Success(detail!);
     }
+
+    /// <summary>JSON 배열에 null이 섞여 왔는지([null]) — 형식상 null이 아니어도 역직렬화는 막지 않는다.</summary>
+    private static bool HasEmptyItem<T>(List<T>? items) where T : class => items?.Any(x => x is null) == true;
 
     /// <summary>"HD-" 뒤 숫자 중 최댓값 + 1. 동시 생성 경합 락은 없음(CLAUDE.md 결정 기록 참고).</summary>
     private async Task<string> GenerateTicketNumberAsync(CancellationToken ct)

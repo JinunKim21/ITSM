@@ -9,6 +9,8 @@ import { formatPausedDuration } from "@/shared/lib/format"
 import type { PingPongReason, TicketStatus } from "@/shared/api/types"
 import type { TicketDetailDto } from "@/features/tickets/types"
 import { PauseIcon } from "lucide-react"
+import { LengthCounter } from "@/shared/components/LengthCounter"
+import { INPUT_LIMITS } from "@/shared/lib/inputLimits"
 import { t } from "@/shared/i18n"
 import { Trans } from "react-i18next"
 
@@ -49,13 +51,16 @@ export function StatusSection({ ticket, edits }: { ticket: TicketDetailDto; edit
         </Select>
 
         {edits.changed.status && edits.status === "Reopened" && (
-          <Textarea
-            value={edits.statusReason}
-            onChange={(e) => edits.setStatusReason(e.target.value)}
-            placeholder={t("status.reopenReasonPlaceholder")}
-            rows={2}
-            className="text-xs"
-          />
+          <div>
+            <Textarea
+              value={edits.statusReason}
+              onChange={(e) => edits.setStatusReason(e.target.value)}
+              placeholder={t("status.reopenReasonPlaceholder")}
+              rows={2}
+              className="text-xs"
+            />
+            <LengthCounter value={edits.statusReason} max={INPUT_LIMITS.statusReason} />
+          </div>
         )}
 
         <Select

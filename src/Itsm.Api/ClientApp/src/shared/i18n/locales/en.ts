@@ -16,6 +16,7 @@ export const en = {
     changed: "Changed",
     notInUse: "not in use",
     requestFailed: "Request failed (HTTP {{status}})",
+    tooLong: "{{label}} can be up to {{max}} characters (now {{length}}).",
     lessThanHour: "less than 1 hour",
   },
 
@@ -225,6 +226,7 @@ export const en = {
 
   status: {
     label: "Status",
+    reopenReasonLabel: "Reason for reopening",
     reopenReasonPlaceholder: "Reason for reopening (required) — e.g. the same problem came back",
     noPingPong: "No waiting reason (in progress normally)",
     slaPausedTitle: "SLA timer paused",
@@ -272,6 +274,7 @@ export const en = {
   },
   
   comments: {
+    bodyLabel: "Comment",
     macros: {
       greeting: "Hello, we'll look into it and get back to you.",
       moreInfo: "We need more information. Could you attach a screenshot?",

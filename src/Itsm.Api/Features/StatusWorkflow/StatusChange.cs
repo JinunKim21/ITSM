@@ -1,6 +1,7 @@
 using Itsm.Api.Shared.Localization;
 using Itsm.Api.Data;
 using Itsm.Api.Domain;
+using Itsm.Api.Shared;
 
 namespace Itsm.Api.Features.StatusWorkflow;
 
@@ -33,6 +34,11 @@ public static class StatusChange
         var isRealTransition = toStatus != fromStatus;
 
         // 먼저 전부 검사하고, 통과한 뒤에만 바꾼다 — 중간에 실패해서 일부만 바뀐 엔티티가 남지 않게.
+        if (reason?.Length > InputLimits.StatusReason)
+            return Messages.StatusReasonTooLong(InputLimits.StatusReason);
+        // 정의에 없는 사유가 저장되면 화면에 표시할 수 없는 채로 SLA만 멈춘다.
+        if (updatePingPongReason && pingPongReason is { } p && !Enum.IsDefined(p))
+            return Messages.InvalidEnumValue(p.ToString(), nameof(PingPongReason));
         if (isRealTransition)
         {
             if (!StatusTransitions.IsAllowed(fromStatus, toStatus))

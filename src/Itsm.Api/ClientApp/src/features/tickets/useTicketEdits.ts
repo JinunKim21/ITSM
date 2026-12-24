@@ -4,6 +4,7 @@ import type { ObserverPickerItem } from "@/features/observers/ObserverPicker"
 import { PING_PONG_META, STATUS_META } from "@/shared/lib/enumMeta"
 import type { PingPongReason, TicketStatus } from "@/shared/api/types"
 import type { TicketDetailDto, UpdateTicketRequest } from "./types"
+import { INPUT_LIMITS, tooLongMessage } from "@/shared/lib/inputLimits"
 import { t } from "@/shared/i18n"
 import { useClassificationsQuery } from "@/features/classification/api"
 
@@ -68,8 +69,13 @@ export function useTicketEdits(ticket: TicketDetailDto | undefined) {
   const categoryChanged = !!ticket && categoryId !== ticket.categoryId
   const isDirty = statusChanged || pingPongChanged || assigneesChanged || observersChanged || systemChanged || categoryChanged
 
-  /** 저장할 수 없는 이유(예: 재오픈 사유 없음). 없으면 null. */
-  const blocker = statusChanged && status === "Reopened" && !statusReason.trim() ? t("ticket.edits.reopenReasonRequired") : null
+  /** 저장할 수 없는 이유(재오픈 사유가 없거나 너무 김). 없으면 null. */
+  const blocker =
+    statusChanged && status === "Reopened"
+      ? statusReason.trim()
+        ? tooLongMessage(t("status.reopenReasonLabel"), statusReason, INPUT_LIMITS.statusReason)
+        : t("ticket.edits.reopenReasonRequired")
+      : null
 
   /** 저장 전에 보여줄 변경 요약. */
   const summary: string[] = []

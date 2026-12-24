@@ -53,6 +53,8 @@ public class CommentService : ICommentService
 
         if (string.IsNullOrWhiteSpace(request.Body))
             return ServiceResult<CommentDto>.Fail(Messages.CommentBodyRequired);
+        if (request.Body.Length > InputLimits.Comment)
+            return ServiceResult<CommentDto>.Fail(Messages.CommentTooLong(InputLimits.Comment));
 
         var mentionIds = request.MentionedUserIds?.Distinct().ToList() ?? [];
         if (mentionIds.Count > 0)

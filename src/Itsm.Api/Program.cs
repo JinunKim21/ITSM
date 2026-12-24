@@ -14,8 +14,10 @@ using Itsm.Api.Features.StatusWorkflow;
 using Itsm.Api.Features.Tickets;
 using Itsm.Api.Shared;
 using Itsm.Api.Shared.Auth;
+using Itsm.Api.Shared.Localization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,7 +34,19 @@ builder.Services.AddControllers(options =>
         options.Filters.Add<Itsm.Api.Shared.ConcurrencyConflictFilter>())
     // enum을 숫자가 아닌 문자열("InProgress" 등)로 주고받기 위함 — 쿼리스트링 파싱(BoardController)과
     // 요청/응답 바디 직렬화 방식을 일치시킨다.
-    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(
+        // 숫자(99 등)는 받지 않는다 — 정의에 없는 값도 그대로 enum이 되어 저장되기 때문.
+        new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false)))
+    // 요청 바디를 읽지 못한 400(모르는 enum 값, 잘못된 JSON, 필수 필드 없음)도 다른 오류와 같은 { message } 형식으로 —
+    // 화면은 message를 토스트로 띄운다.
+    .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = context =>
+    {
+        var keys = context.ModelState.Where(e => e.Value?.Errors.Count > 0).Select(e => e.Key).ToList();
+        // JSON 오류면 "$.필드"와 함께 액션 파라미터 이름("request")도 들어 있어 "$." 쪽만 보여 준다.
+        var jsonFields = keys.Where(k => k.StartsWith("$.")).Select(k => k[2..]).ToList();
+        var fields = keys.Any(k => k.StartsWith('$')) ? jsonFields : keys.Where(k => k.Length > 0);
+        return new BadRequestObjectResult(new { message = Messages.InvalidRequest(fields) });
+    });
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();

@@ -28,6 +28,8 @@ import { STATUS_META } from "@/shared/lib/enumMeta"
 import type { TicketStatus } from "@/shared/api/types"
 import { clearSelection, selectBoardQuery } from "./boardSlice"
 import { Trans } from "react-i18next"
+import { LengthCounter } from "@/shared/components/LengthCounter"
+import { INPUT_LIMITS, tooLongMessage } from "@/shared/lib/inputLimits"
 import { t } from "@/shared/i18n"
 
 const ALL_STATUSES: TicketStatus[] = ["Received", "Triage", "InProgress", "Resolved", "Reopened", "Closed"]
@@ -71,6 +73,11 @@ export function BulkActionBar() {
 
   const run = async () => {
     if (!pending || (needsReason && !reason.trim())) return
+    const tooLong = needsReason ? tooLongMessage(t("status.reopenReasonLabel"), reason, INPUT_LIMITS.statusReason) : null
+    if (tooLong) {
+      toast.error(tooLong)
+      return
+    }
     setRunning(true)
     try {
       if (pending.kind === "status") {
@@ -156,13 +163,16 @@ export function BulkActionBar() {
             </DialogDescription>
           </DialogHeader>
           {needsReason && (
-            <Textarea
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder={t("board.bulk.reopenReasonPlaceholder")}
-              rows={3}
-              autoFocus
-            />
+            <div>
+              <Textarea
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder={t("board.bulk.reopenReasonPlaceholder")}
+                rows={3}
+                autoFocus
+              />
+              <LengthCounter value={reason} max={INPUT_LIMITS.statusReason} />
+            </div>
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setPending(null)} disabled={running}>
