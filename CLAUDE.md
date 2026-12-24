@@ -195,14 +195,16 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
   - 규칙은 한곳에: 상태 전이·핑퐁은 `StatusWorkflow/StatusChange.Apply`(PATCH /status와 공용), 담당자 목록 맞추기는 `Assignees/AssigneeSync`(대표: IsPrimary 표시 → 기존 대표 유지 → 첫 항목, 유니크 인덱스 때문에 제거·강등을 먼저 저장), 참조자는 `Observers/ObserverSync`(담당자인 사람은 참조자에서 뺌 — 참조자를 건드리지 않은 요청에서도 정리). 테스트 `tests/Itsm.Api.Tests/Tickets/TicketSaveTests.cs`.
   - 알림(메일·Teams)은 아직 없다. 붙일 때는 이 저장이 성공한 뒤 변경 묶음 하나로 보낼 것.
 - **브라우저 기본 창(`window.confirm/alert/prompt`) 쓰지 않기** (2026-12-14): "localhost:5173 내용:" 문구가 붙고 앱 디자인과 달라서, `shared/components/confirm`의 `useConfirm()`/`usePrompt()`(Promise 반환, shadcn AlertDialog, `main.tsx`의 `ConfirmProvider`가 그림)를 쓴다. `components/ui/alert-dialog.tsx`는 `npx shadcn add`가 button.tsx 덮어쓰기와 엉뚱한 `cn` 패키지 설치를 요구해서 직접 옮겨 적었다. 예외: 새로고침·탭 닫기 경고(`beforeunload`)는 브라우저가 자기 창만 허용해서 그대로다.
-- **첨부파일 업로드** (2026-12-14): 상세 모달 본문의 "첨부파일" 섹션(`features/attachments/AttachmentSection.tsx`)에서 파일을 고르거나 끌어다 놓으면 **바로** 올라간다(하단 "저장"과 별개 — 댓글 "등록"처럼, 사용자 결정). 백엔드 `Features/Attachments`, 마이그레이션 `AddAttachmentStorage`(쓰이지 않던 `BlobUrl` → `StorageKey`로 이름 변경 + `ContentType` 추가).
-  - **저장 위치**: 서버 로컬 폴더 `Attachments:RootPath`(기본 `App_Data/attachments`, ContentRoot 기준, gitignore). 파일은 원래 이름이 아니라 서버가 만든 키 `{ticketId}/{guid}`(확장자 없음)로 저장하고 원래 이름은 DB에만 둔다. 저장소는 `IAttachmentStorage`로 분리 — **Azure Blob으로 바꿀 때는 구현 하나 추가 + `Program.cs` 등록만 교체**. 서버가 여러 대가 되면 로컬 폴더로는 안 되므로 그때 바꿔야 한다. 운영 배포 시 이 폴더의 백업도 챙길 것(DB 백업에 포함되지 않음).
-  - **규칙**(`AttachmentRules`): 파일 하나 최대 크기는 관리자 설정 `Attachments.MaxFileSizeMB`(기본 20, 1~100), 한 번에 10개, 빈 파일 거부, 실행 파일·스크립트(.exe .bat .ps1 .js .msi 등) 거부(필요하면 zip으로). 하나라도 어긋나면 아무것도 올리지 않는다. MIME 형식은 확장자로 서버가 정한다. 내려받기는 항상 `Content-Disposition: attachment` + `nosniff`(올린 HTML/SVG가 사이트 안에서 열려 스크립트가 도는 것 방지) — 이미지 미리보기를 붙이려면 이미지 형식만 inline으로 주는 별도 처리가 필요.
-  - **권한**: 올리기·내려받기는 로그인 사용자 누구나(내려받기는 로그인 확인도 안 함 — 티켓 조회와 같은 수준). 삭제는 올린 사람·그 티켓 담당자·관리자(`AttachmentDto.CanDelete`로 화면에 알려주고 서버도 다시 검사, 아니면 403).
-  - **티켓 버전을 바꾸지 않는다**: 첨부는 `Ticket.UpdatedAt`/`RowVersion`을 건드리지 않아서, 누가 파일을 올려도 다른 사람의 저장 전 편집이 "다른 사용자가 먼저 수정" 충돌로 버려지지 않는다(댓글과 같은 방식). 활동 내역(타임라인)에도 아직 남기지 않는다.
-  - 삭제는 DB 행을 먼저 지우고 파일은 그다음 지운다(파일 삭제 실패는 로그만 — 고아 파일 정리 배치는 아직 없음). 업로드는 파일을 먼저 쓰고 DB 저장이 실패하면 써 둔 파일을 지운다.
-  - 프론트 `apiFetch`는 `FormData` 바디를 그대로 보낸다(Content-Type은 브라우저가 정함). 상세 조회는 컬렉션 Include가 많아져 `AsSplitQuery()`로 바꿨다.
-  - 테스트 `tests/Itsm.Api.Tests/Attachments/AttachmentServiceTests.cs`(임시 폴더 저장소).
+- **첨부 = 링크만 (파일을 저장하지 않음)** (2026-12-23, 사용자 결정 — 회사에서 파일을 대부분 SharePoint에 둠): 2026-12-14에 만든 파일 업로드(서버 로컬 폴더 저장, 크기·형식 제한, 내려받기 API, 관리자 설정 `Attachments.MaxFileSizeMB`)를 없애고, 상세 모달 본문의 "첨부 링크" 섹션(`features/attachments/AttachmentSection.tsx`)에서 주소 + 표시 이름(선택)을 받는다. 추가하면 **바로** 저장된다(하단 "저장"과 별개). 백엔드 `Features/Attachments`, 마이그레이션 `AttachmentLinks`.
+  - **새 티켓 작성 때도** 넣을 수 있다(`CreateTicketRequest.Attachments`, 티켓과 같은 `SaveChanges`, 추가한 사람 = 등록자). 링크가 하나라도 틀리면 티켓을 만들지 않는다. 입력칸은 `AttachmentLinkForm`으로 상세와 공용, 작성 화면은 `AttachmentLinkPicker`. 입력만 하고 "링크 추가"를 안 누른 링크가 있으면 만들기를 막고 알려 준다.
+  - **규칙**(`AttachmentRules`): http/https 절대 주소만(`javascript:`·`file:`·`사용자@호스트` 형태 거부), 2000자까지. SharePoint가 대부분이지만 전부는 아니라서 **도메인은 제한하지 않고**, 화면에 사이트 주소를 함께 보여 준다. 새 탭으로 열고 `noopener noreferrer`.
+  - **표시 이름을 비우면** 주소에서 찾는다: `Doc.aspx?file=`, `AllItems.aspx?id=`, `.../이름.xlsx`. SharePoint "링크 복사" 주소(`/:x:/s/...`)에는 파일 이름이 없어 사이트 주소가 이름이 된다(Graph로 이름을 조회하지는 않음).
+  - **열람 권한은 SharePoint가 정한다** — ITSM은 링크가 열리는지, 상대에게 권한이 있는지 확인하지 않는다(화면에 안내 문구만).
+  - **권한**: 추가는 로그인 사용자 누구나. 삭제는 추가한 사람·그 티켓 담당자·관리자(`AttachmentDto.CanDelete`, 서버도 다시 검사, 아니면 403). 삭제해도 원본 파일은 그대로다.
+  - **티켓 버전을 바꾸지 않는다**: `Ticket.UpdatedAt`/`RowVersion`을 건드리지 않아서 다른 사람의 저장 전 편집이 충돌로 버려지지 않는다(댓글과 같은 방식). 활동 내역에도 남기지 않는다.
+  - **예전에 올린 파일**: 마이그레이션이 기존 행을 `TicketAttachments_FileBackup` 테이블로 옮긴다(행이 있을 때만 생김, Down이 되살림). 파일 내용은 `App_Data/attachments`에 그대로 있지만 화면에서는 볼 수 없다. 필요 없어지면 둘 다 직접 지울 것.
+  - 상세 조회는 컬렉션 Include가 많아 `AsSplitQuery()`를 쓴다.
+  - 테스트 `tests/Itsm.Api.Tests/Attachments/AttachmentServiceTests.cs`.
 
 - **알림 메일 — 티켓 생성** (2026-12-14): 티켓이 만들어지면 **등록자·요청자·담당자·참조자 전원**에게 메일(같은 사람은 역할을 합쳐 한 통, 이메일 없는 사람 제외). 백엔드 `Features/Notifications`. 알림 수단은 메일뿐이다(Teams 알림은 하지 않기로 함, 2026-12-22).
   - **발송 방식**: `TicketsController.CreateTicket`이 저장 성공 뒤 `ITicketNotificationService.TicketCreatedAsync`로 메일을 **대기열(`EmailQueue`)에 넣기만** 하고 응답한다. `EmailDispatchService`(백그라운드)가 MailKit으로 SMTP 발송, 실패하면 30초·2분 뒤 다시 넣어 두 번 더 시도하고 그래도 안 되면 로그만 남긴다. SMTP가 죽어 있어도 티켓 생성은 실패·지연되지 않는다. 서버 재시작 시 못 보낸 메일은 사라진다(이 규모에선 허용 — 필요해지면 DB 발송함 테이블로).
@@ -299,15 +301,14 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
 ```
 GET    /api/tickets              (종료 티켓은 7일 이내만, includeAllClosed=true 또는 search가 있으면 전부) 필터/정렬 + (groupBy=none) page/pageSize 페이징 | (그룹) 그룹별 앞 groupSize건 + groupLimits로 펼친 그룹. 응답 groups(count=그룹 전체 건수) + totalCount
 GET    /api/tickets/{id}         댓글+상태이력 병합 타임라인 포함
-POST   /api/tickets              요청자·담당자(Assignees)·참조자(Observers) 지정, 등록자 = 현재 로그인 사용자
+POST   /api/tickets              요청자·담당자(Assignees)·참조자(Observers)·첨부 링크(Attachments) 지정, 등록자 = 현재 로그인 사용자
 PATCH  /api/tickets/{id}           상세 모달 "저장": 일반 필드·상태·핑퐁 사유·담당자·참조자(전체 목록)를 한 트랜잭션으로. If-Match 선택 — 다르면 409 VersionConflict
 PATCH  /api/tickets/{id}/status    상태 전이 + PingPongReason 변경 (게시판 일괄 상태 변경이 씀), If-Match 동일
 POST   /api/tickets/{id}/assignees      담당자 한 명 추가 (게시판 일괄 지정 전용 — 상세 모달은 PATCH /api/tickets/{id}로 저장)
 # 담당자 해제·참조자 추가/해제 개별 API는 2026-12-14에 삭제 — 상세 모달 "저장"(PATCH /api/tickets/{id})이 대신한다
 
-POST   /api/tickets/{id}/attachments                          첨부 올리기 (multipart, 필드 "files", 여러 개) → 상세 DTO
-GET    /api/tickets/{id}/attachments/{attachmentId}/download  내려받기 (항상 attachment)
-DELETE /api/tickets/{id}/attachments/{attachmentId}           올린 사람·담당자·관리자만 (아니면 403)
+POST   /api/tickets/{id}/attachments                          첨부 링크 추가 { url, name? } → 상세 DTO
+DELETE /api/tickets/{id}/attachments/{attachmentId}           추가한 사람·담당자·관리자만 (아니면 403)
 
 GET    /api/tickets/{id}/comments
 POST   /api/tickets/{id}/comments
@@ -351,7 +352,7 @@ PUT    /api/admin/classifications/{systems|categories}/order      { ids } 전체
 - SignalR 실시간 업데이트 (`Hubs/` 폴더만 존재, 구현은 비워둠). **2026-12-14 보류 결정(사용자)**: 부하 문제가 아니라 아직 필요가 없어서 — 게시판 30초 폴링 + 저장 시 동시 수정 감지로 충분하다고 봄. 다시 검토할 때: 상담원이 "새 티켓이 늦게 보인다/같은 티켓을 동시에 잡는다"고 할 때, 화면 내 알림(벨)이 필요할 때. 그 전에 폴링 간격 단축·상세 모달 주기 재조회 같은 싼 방법을 먼저 고려.
 - **Teams 알림 — 하지 않는다** (2026-12-22, 사용자 결정): 알림은 메일로 충분. 활동 피드(벨) 알림을 검토했으나 ITSM Teams 앱(매니페스트 zip)을 관리 센터에 올리고 Graph 앱 권한을 받아야 해서 접었다. 다시 하게 되면 활동 피드 방식이 가장 가볍다(봇·Azure 리소스 불필요, `GraphAppClient` 재사용, 받는 사람은 `TicketNotificationService.Recipients` 재사용). 채널 알림·일정(캘린더) 연동도 하지 않는다.
 - **Power BI 직접 연동 — 하지 않는다** (2026-12-22, 사용자 결정): 내보낸 Excel/CSV를 Power BI로 가져와 쓴다. 스텁 엔드포인트와 화면 메뉴는 삭제했다. 다시 하게 되면(자동 새로 고침이 필요해지면) 선택지는 (1) 보고용 SQL 뷰 + 읽기 전용 DB 계정으로 Power BI가 DB에 직접 연결(게이트웨이 필요), (2) API 피드 — 브라우저 쿠키는 Power BI에서 못 쓰므로 Entra Bearer 입구(아래 첫 항목)가 먼저 있어야 함. (지난 기록 — 2026-12-14 Teams 검토 때 정리한 필요 권한 메모: 로그인 `User.Read`(위임), 메일 `Mail.Send`(애플리케이션 — 발신 전용 공유 사서함 하나로 제한 정책 필수) 또는 사내 SMTP 릴레이, Teams 활동 피드 알림 `TeamsActivity.Send`(애플리케이션) + 받는 사람에게 ITSM Teams 앱 설치(관리자 정책 배포 또는 `TeamsAppInstallation.ReadWriteSelfForUser.All`), 로그인한 적 없는 사람의 Entra ID를 이메일로 찾으려면 `User.Read.All`(애플리케이션).)
-- Azure Blob Storage 연동 (첨부파일은 지금 서버 로컬 폴더에 저장 — `IAttachmentStorage` 구현만 추가하면 됨)
+- 파일 업로드·저장(Azure Blob 포함) — 첨부는 링크만 받는다(2026-12-23, 사용자 결정)
 - SSR, 별도 Node.js 런타임/서버 — 이 프로젝트는 처음부터 끝까지 "Vite 정적 빌드 + 단일 Kestrel 서버" 구조로 간다
 
 ## 앞으로 필요한 것 (메모, 미구현)

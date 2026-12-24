@@ -77,21 +77,3 @@ export function avatarColor(name: string): string {
   for (const ch of name) hash += ch.charCodeAt(0)
   return AVATAR_COLORS[hash % AVATAR_COLORS.length]
 }
-
-/** 파일 크기 "512 byte / 12.3 kB / 4.5 MB"(단위 표기는 Intl). */
-export function formatFileSize(bytes: number): string {
-  const locale = getLocale()
-  const units = ["byte", "kilobyte", "megabyte", "gigabyte"] as const
-  let value = bytes
-  let i = 0
-  while (value >= 1024 && i < units.length - 1) {
-    value /= 1024
-    i++
-  }
-  return new Intl.NumberFormat(locale, {
-    style: "unit",
-    unit: units[i],
-    unitDisplay: "short",
-    maximumFractionDigits: i === 0 ? 0 : 1,
-  }).format(value)
-}

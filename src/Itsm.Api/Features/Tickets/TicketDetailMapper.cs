@@ -83,7 +83,7 @@ public static class TicketDetailMapper
                 .Select(ObserverDto.From)
                 .ToList(),
             Attachments = ticket.Attachments
-                .OrderBy(a => a.UploadedAt).ThenBy(a => a.Id)
+                .OrderBy(a => a.AddedAt).ThenBy(a => a.Id)
                 .Select(a => AttachmentDto.From(a, AttachmentRules.CanDelete(a, ticket.Assignees, viewer)))
                 .ToList(),
             IsSlaPaused = ticket.PingPongReason != null,

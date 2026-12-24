@@ -70,18 +70,16 @@ export interface ApiFetchOptions extends Omit<RequestInit, "body"> {
 
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
   const { body, headers, ...rest } = options
-  // FormData(파일 업로드)는 그대로 보낸다 — Content-Type(multipart boundary 포함)은 브라우저가 정한다.
-  const isForm = body instanceof FormData
 
   const res = await fetch(path, {
     ...rest,
     headers: {
       // 서버가 오류 메시지 등을 화면 언어로 돌려주도록(다국어)
       "Accept-Language": getLanguage(),
-      ...(body !== undefined && !isForm ? { "Content-Type": "application/json" } : {}),
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       ...headers,
     },
-    body: isForm ? body : body !== undefined ? JSON.stringify(body) : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
   })
 
   if (res.status === 401 && redirectToLogin()) {

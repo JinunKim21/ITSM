@@ -74,11 +74,6 @@ builder.Services.AddSingleton<Itsm.Api.Features.Users.IUserDirectory, Itsm.Api.F
 builder.Services.AddScoped<Itsm.Api.Features.Users.IUserDirectoryService, Itsm.Api.Features.Users.UserDirectoryService>();
 builder.Services.AddScoped<Itsm.Api.Features.Users.IUserPhotoService, Itsm.Api.Features.Users.UserPhotoService>();
 
-// 첨부파일 내용 저장소: 지금은 서버 로컬 폴더(Attachments:RootPath, 상대 경로면 ContentRoot 기준).
-// TODO(Azure Blob): IAttachmentStorage의 Blob 구현을 만들고 이 등록만 바꾸면 된다.
-builder.Services.AddSingleton<IAttachmentStorage>(_ => new LocalAttachmentStorage(
-    Path.Combine(builder.Environment.ContentRootPath, builder.Configuration["Attachments:RootPath"] ?? "App_Data/attachments")));
-
 // Resolved -> Closed 자동 종료 배치 (Phase 3). 실제 배포 시 Hangfire/Quartz.NET 도입 고려 — CLAUDE.md 참고.
 builder.Services.AddHostedService<AutoCloseBackgroundService>();
 

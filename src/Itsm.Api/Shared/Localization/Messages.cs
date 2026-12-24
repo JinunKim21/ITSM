@@ -87,18 +87,15 @@ public static class Messages
     public static string InternalNoteMentionAssigneesOnly => T("내부 메모에서는 이 티켓의 담당자만 멘션할 수 있습니다.", "Internal notes can only mention this ticket's assignees.");
     public static string AuthorNotFound(int id) => T($"작성자 UserId {id}에 해당하는 사용자가 없습니다.", $"No author with UserId {id}.");
 
-    // ---- 첨부파일 ----
-    public static string AttachmentNotFound => T("첨부파일을 찾을 수 없습니다.", "Attachment not found.");
-    public static string NoFilesToUpload => T("올릴 파일이 없습니다.", "There are no files to upload.");
-    public static string TooManyFiles(int max) => T($"한 번에 {max}개까지 올릴 수 있습니다.", $"You can upload up to {max} files at a time.");
-    public static string EmptyFile(string name) => T($"빈 파일은 올릴 수 없습니다: {name}", $"Empty files can't be uploaded: {name}");
-    public static string FileTooLarge(int maxMb, string name) => T($"파일 하나는 {maxMb}MB까지 올릴 수 있습니다: {name}", $"Each file can be up to {maxMb} MB: {name}");
-    public static string BlockedFileType(string name) => T(
-        $"실행 파일·스크립트는 올릴 수 없습니다(필요하면 zip으로 묶어 주세요): {name}",
-        $"Executables and scripts can't be uploaded (put them in a zip if needed): {name}");
+    // ---- 첨부 링크 ----
+    public static string AttachmentNotFound => T("첨부 링크를 찾을 수 없습니다.", "Attached link not found.");
+    public static string InvalidAttachmentUrl => T(
+        "http:// 또는 https://로 시작하는 올바른 링크를 넣어 주세요.",
+        "Enter a valid link that starts with http:// or https://.");
+    public static string AttachmentUrlTooLong(int max) => T($"링크는 {max}자까지 넣을 수 있습니다.", $"A link can be up to {max} characters.");
     public static string AttachmentDeleteForbidden => T(
-        "첨부파일은 올린 사람, 이 티켓의 담당자, 관리자만 삭제할 수 있습니다.",
-        "Only the uploader, this ticket's assignees, or an administrator can delete an attachment.");
+        "첨부 링크는 추가한 사람, 이 티켓의 담당자, 관리자만 삭제할 수 있습니다.",
+        "Only the person who added it, this ticket's assignees, or an administrator can delete an attached link.");
 
     // ---- 저장된 뷰 ----
     public static string ViewNameRequired => T("Name은 필수입니다.", "Name is required.");

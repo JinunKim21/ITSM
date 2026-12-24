@@ -65,7 +65,7 @@ itsm/
 | `TicketComment` | Author, Body, `IsInternal`(공개/내부 메모 구분) |
 | `CommentMention` | 댓글 @멘션 대상 (복합키 CommentId+MentionedUserId) |
 | `TicketStatusEvent` | From/ToStatus, PingPongReason, `IsSlaPauseEvent`, ChangedBy, Reason |
-| `TicketAttachment` | 첨부 메타데이터(BlobUrl만 저장, 실업로드 미구현) |
+| `TicketAttachment` | 첨부 링크(Name, Url, AddedBy). 파일은 저장하지 않음 |
 | `SlaPolicy` | Type×Priority별 FirstResponseHours, ResolutionHours, AutoCloseDaysAfterResolved |
 | `SavedView` | Name, OwnerUserId, `FiltersJson`(파싱 없이 문자열 저장) |
 
@@ -212,7 +212,6 @@ cd src/Itsm.Api/ClientApp && npm run dev                      # http://localhost
 - SignalR 실시간 업데이트 (`Hubs/` 폴더만 있음)
 - Teams 알림, Power BI 연동 (참조자도 알림 대상에 포함할 것)
 - Excel/CSV 내보내기 (현재 501 스텁)
-- Azure Blob Storage 첨부 업로드
 - 사용자 목록 조회 API (프론트는 mock 사용 중)
 - 참조자 필터 UI (`observerId` 파라미터는 API에만 있음)
 - 관리자 페이지 + SLA 정책 수정 화면/API (소급 적용 여부 결정 필요)

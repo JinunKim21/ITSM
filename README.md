@@ -11,7 +11,7 @@
 - 공개 댓글과 내부 메모(그 티켓 담당자끼리만 보임) 구분, @멘션
 - 상태 흐름 `Received → Triage → InProgress → Resolved → Closed / Reopened`, Resolved 이후 자동 종료(D-3)
 - SLA: 카테고리별 해결 목표 시간. 지연 사유(예: 사용자 답변 대기)가 걸리면 SLA 시간이 멈춤
-- 첨부파일, 알림 메일(티켓 생성 시), Excel/CSV 내보내기
+- 첨부 링크(SharePoint 등), 알림 메일(티켓 생성 시), Excel/CSV 내보내기
 - 한국어·영어 화면과 메일. 메일 시각은 받는 사람의 시간대로 표시
 - 관리자 페이지: SLA 정책, 시스템·카테고리, 일반 설정, 관리자 지정, 변경 이력
 
@@ -129,7 +129,6 @@ dotnet publish src/Itsm.Api -c Release -o <출력 폴더>
   - `ConnectionStrings`를 운영 DB로 바꾼다. 기본 `appsettings.json`에는 LocalDB 값이 들어 있다.
   - `Admin:BootstrapEmails`에 첫 관리자 이메일을 넣는다.
   - `AzureAd`·`Smtp` 비밀 값은 환경 변수로 넣는다.
-  - 첨부파일 폴더(`Attachments:RootPath`)를 백업 대상에 넣는다. DB 백업에는 포함되지 않는다.
 
 ## 문서
 
@@ -145,4 +144,4 @@ dotnet publish src/Itsm.Api -c Release -o <출력 폴더>
 
 ## 지금 범위에 없는 것
 
-SignalR 실시간 갱신, Azure Blob(첨부는 지금 서버 로컬 폴더에 저장), 모바일·외부 앱용 Bearer 토큰 인증. Teams 알림과 Power BI 직접 연동은 하지 않기로 했다(알림은 메일, Power BI는 내보낸 파일을 가져와서 씀).
+파일 업로드(첨부는 링크만), SignalR 실시간 갱신, 모바일·외부 앱용 Bearer 토큰 인증. Teams 알림과 Power BI 직접 연동은 하지 않기로 했다(알림은 메일, Power BI는 내보낸 파일을 가져와서 씀).

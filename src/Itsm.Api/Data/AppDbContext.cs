@@ -202,9 +202,8 @@ public class AppDbContext : DbContext
         // ---- TicketAttachment ----
         modelBuilder.Entity<TicketAttachment>(entity =>
         {
-            entity.Property(a => a.FileName).IsRequired().HasMaxLength(300);
-            entity.Property(a => a.StorageKey).IsRequired().HasMaxLength(500);
-            entity.Property(a => a.ContentType).IsRequired().HasMaxLength(200);
+            entity.Property(a => a.Name).IsRequired().HasMaxLength(300);
+            entity.Property(a => a.Url).IsRequired().HasMaxLength(2000);
 
             entity.HasIndex(a => a.TicketId);
 
@@ -213,9 +212,9 @@ public class AppDbContext : DbContext
                 .HasForeignKey(a => a.TicketId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasOne(a => a.UploadedBy)
+            entity.HasOne(a => a.AddedBy)
                 .WithMany()
-                .HasForeignKey(a => a.UploadedById)
+                .HasForeignKey(a => a.AddedById)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

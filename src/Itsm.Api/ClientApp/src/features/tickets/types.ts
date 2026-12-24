@@ -1,6 +1,6 @@
 import type { AddAssigneeRequest, AssigneeDto } from "@/features/assignees/types"
 import type { AddObserverRequest, ObserverDto } from "@/features/observers/types"
-import type { AttachmentDto } from "@/features/attachments/types"
+import type { AddAttachmentRequest, AttachmentDto } from "@/features/attachments/types"
 import type { PingPongReason, TicketStatus } from "@/shared/api/types"
 
 // 백엔드 Features/Tickets/TicketDtos.cs, TicketTimelineEntryDto.cs와 짝.
@@ -60,7 +60,7 @@ export interface TicketDetailDto {
   version: string
   assignees: AssigneeDto[]
   observers: ObserverDto[]
-  /** 첨부파일(올린 순). canDelete는 현재 사용자 기준 */
+  /** 첨부 링크(추가한 순). canDelete는 현재 사용자 기준 */
   attachments: AttachmentDto[]
   isSlaPaused: boolean
   isOverdue: boolean
@@ -83,6 +83,8 @@ export interface CreateTicketRequest {
   assignees?: AddAssigneeRequest[]
   /** assignees에도 있는 사용자는 서버가 담당자로만 저장 */
   observers?: AddObserverRequest[]
+  /** 첨부 링크. 하나라도 올바르지 않으면 티켓을 만들지 않는다 */
+  attachments?: AddAttachmentRequest[]
 }
 
 /**

@@ -472,3 +472,11 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - 백엔드: `TicketPriority` enum, `Ticket.Priority`, `SlaPolicy.Priority`/`FirstResponseHours` 삭제. 마이그레이션 `RemovePriority`(긴급 행 삭제 → 컬럼 삭제 → `IX_SlaPolicies_CategoryId` 유니크, Down은 긴급 행 재생성). SLA 조회 키 `(CategoryId, Priority)` → `CategoryId`. 게시판 필터·정렬·그룹, 상세·생성 DTO, 관리자 SLA API, 메일 `[긴급]`·우선순위 줄, `EnumLabels.Priority`, 관련 오류 메시지 2개 삭제.
 - 프론트: 게시판 컬럼·필터·Group by/Sort 옵션, 새 티켓 필수 항목, 상세 머리말·상세 정보, 관리자 SLA 표(카테고리·해결 목표·자동 종료), `PriorityDot`, `PRIORITY_META`, locales 삭제. 예전 저장된 뷰의 `priority`는 버리고, 예전 SLA 변경 이력은 `legacyPriority` 문구로 표시.
 - 검증: 테스트 84/84(범위 검사 케이스 4→3, 우선순위 그룹 → 예전 groupBy는 그룹 없음 확인으로 교체, 메일 제목·본문). `tsc -b`, oxlint, vite build 통과. 마이그레이션은 임시 DB에서 Up(14→7행, 바꿔 둔 보통 값 50h 유지) → Down(보통 7 + 긴급 7, 최초 응답 8/2) → Up 확인. 새 빌드를 임시 DB로 5099에 띄워 확인: 목록에 priority 없음, `groupBy=priority&priority=Urgent&sortBy=priority` → 200·그룹 없음, SLA 7행(72h/3d), priority를 보낸 생성 요청도 201. 개발 DB(ItsmDb)는 아직 이전 상태 — API 재시작 시 마이그레이션 적용. 브라우저 화면 확인은 안 함.
+
+## 2026-12-23 — 첨부를 파일 업로드에서 링크로 변경 (완료)
+
+- 사용자 결정: 파일을 직접 저장하지 않고 링크로 받는다(회사에서 대부분 SharePoint 사용). 도메인은 제한하지 않음(임의 판단).
+- 백엔드: `TicketAttachment` = Name·Url·AddedBy·AddedAt. `POST .../attachments`가 `{ url, name? }`, 내려받기 API·`IAttachmentStorage`·`Attachments:RootPath`·관리자 설정 `Attachments.MaxFileSizeMB` 삭제. 마이그레이션 `AttachmentLinks`가 기존 행을 `TicketAttachments_FileBackup`으로 옮김(파일은 `App_Data/attachments`에 그대로).
+- 프론트: 첨부 링크 섹션(링크 + 표시 이름 입력, 새 탭 열기), 문구 ko/en, `apiFetch`의 FormData 지원·`formatFileSize` 삭제.
+- 검증: 테스트 113/113, `tsc -b`·oxlint 오류 없음. 개발 DB 복사본에서 마이그레이션 Up(3행 백업) → Down(3행 복원) → Up 확인. 개발 DB(ItsmDb)는 API 재시작 시 적용. 브라우저 화면 확인은 안 함.
+- 추가(같은 날, 사용자 요청): 새 티켓 작성 화면에서도 첨부 링크를 넣는다(`CreateTicketRequest.Attachments`, `AttachmentLinkForm`/`AttachmentLinkPicker`). 테스트 1건 추가.

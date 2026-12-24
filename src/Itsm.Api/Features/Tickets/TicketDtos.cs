@@ -41,7 +41,7 @@ public class TicketDetailDto
     /// <summary>담당자가 아닌 참조자. 목록 DTO에는 노출하지 않는다.</summary>
     public List<ObserverDto> Observers { get; set; } = new();
 
-    /// <summary>첨부파일(올린 순). 각 항목의 CanDelete는 현재 사용자 기준.</summary>
+    /// <summary>첨부 링크(추가한 순). 각 항목의 CanDelete는 현재 사용자 기준.</summary>
     public List<Itsm.Api.Features.Attachments.AttachmentDto> Attachments { get; set; } = new();
 
     public bool IsSlaPaused { get; set; }
@@ -88,6 +88,9 @@ public class CreateTicketRequest
     /// Assignees에도 있는 사용자는 담당자로만 저장한다(담당자이면서 참조자일 수 없음).
     /// </summary>
     public List<AddObserverRequest>? Observers { get; set; }
+
+    /// <summary>생성과 동시에 넣을 첨부 링크. 생략 가능. 하나라도 올바르지 않으면 티켓을 만들지 않는다. 추가한 사람 = 등록자.</summary>
+    public List<Itsm.Api.Features.Attachments.AddAttachmentRequest>? Attachments { get; set; }
 }
 
 /// <summary>

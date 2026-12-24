@@ -15,6 +15,8 @@ import { useClassificationsQuery } from "@/features/classification/api"
 import { ClassificationSelect } from "@/features/classification/ClassificationSelect"
 import { AssigneePicker, type AssigneePickerItem } from "@/features/assignees/AssigneePicker"
 import { ObserverPicker, type ObserverPickerItem } from "@/features/observers/ObserverPicker"
+import { AttachmentLinkPicker } from "@/features/attachments/AttachmentLinkPicker"
+import type { AddAttachmentRequest } from "@/features/attachments/types"
 import { t } from "@/shared/i18n"
 import { ChevronDownIcon } from "lucide-react"
 
@@ -31,7 +33,7 @@ function FieldRow({ label, htmlFor, children }: { label: string; htmlFor: string
 
 /**
  * 상세 모달의 "새 티켓" 모드(/tickets/new). 상세 화면과 같은 2단 레이아웃에서 제목·요청 내용과
- * 함께 담당자·참조자까지 지정하고 한 번의 POST로 만든다. 성공하면 /tickets/{새id}로 이동해
+ * 함께 첨부 링크·담당자·참조자까지 지정하고 한 번의 POST로 만든다. 성공하면 /tickets/{새id}로 이동해
  * 같은 모달이 그대로 상세 보기로 바뀐다.
  * 담당자는 추가한 순서대로 저장되고 첫 번째가 대표 담당자다(대표가 빠지면 다음 사람이 대표 — 서버 규칙과 동일).
  * 요청자는 직접 고른다(등록한 사람과 다를 수 있음 — 대리 접수). 등록한 사람은 서버가 현재 로그인 사용자로 기록한다.
@@ -51,6 +53,9 @@ export function NewTicketForm() {
   const [assigneeUsers, setAssigneeUsers] = useState<PickedUser[]>([])
   const [observers, setObservers] = useState<ObserverPickerItem[]>([])
 
+  const [links, setLinks] = useState<AddAttachmentRequest[]>([])
+  const [hasLinkDraft, setHasLinkDraft] = useState(false)
+
   const assigneeIds = assigneeUsers.map((u) => u.id)
   const assignees: AssigneePickerItem[] = assigneeUsers.map((u, i) => ({ userId: u.id, name: u.name, isPrimary: i === 0 }))
 
@@ -60,6 +65,11 @@ export function NewTicketForm() {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (!isValid) return
+    // 입력만 하고 "추가"를 누르지 않은 링크가 말없이 빠지지 않게
+    if (hasLinkDraft) {
+      toast.error(t("attachments.draftPending"))
+      return
+    }
 
     createTicket.mutate(
       {
@@ -70,6 +80,7 @@ export function NewTicketForm() {
         categoryId: categoryId!,
         assignees: assigneeIds.map((userId, i) => ({ userId, isPrimary: i === 0 })),
         observers: observers.map(({ userId }) => ({ userId })),
+        attachments: links,
       },
       {
         onSuccess: (detail) => {
@@ -115,6 +126,13 @@ export function NewTicketForm() {
               placeholder={t("ticket.new.descriptionPlaceholder")}
               className="min-h-48 rounded-lg bg-secondary px-4 py-3.5 text-[13.5px] leading-relaxed"
             />
+
+            <div className="mt-6">
+              <SectionLabel>
+                {t("attachments.label")} <span className="font-normal normal-case">{t("ticket.new.optional")}</span>
+              </SectionLabel>
+              <AttachmentLinkPicker links={links} onChange={setLinks} onDraftChange={setHasLinkDraft} />
+            </div>
 
             <div className="mt-6">
               <SectionLabel>{t("ticket.sections.activity")}</SectionLabel>

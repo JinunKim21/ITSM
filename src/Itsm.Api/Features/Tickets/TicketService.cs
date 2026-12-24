@@ -1,6 +1,7 @@
 using Itsm.Api.Shared.Localization;
 using Itsm.Api.Data;
 using Itsm.Api.Domain;
+using Itsm.Api.Features.Attachments;
 using Itsm.Api.Features.Assignees;
 using Itsm.Api.Features.Observers;
 using Itsm.Api.Features.Sla;
@@ -50,7 +51,7 @@ public class TicketService : ITicketService
             .Include(t => t.Comments).ThenInclude(c => c.Author)
             .Include(t => t.Comments).ThenInclude(c => c.Mentions)
             .Include(t => t.StatusEvents).ThenInclude(e => e.ChangedBy)
-            .Include(t => t.Attachments).ThenInclude(a => a.UploadedBy)
+            .Include(t => t.Attachments).ThenInclude(a => a.AddedBy)
             .AsSplitQuery()
             .FirstOrDefaultAsync(t => t.Id == ticketId, ct);
 
@@ -104,11 +105,19 @@ public class TicketService : ITicketService
                     Messages.MembersNotFound(missing), ServiceErrorType.NotFound);
         }
 
+        var now = DateTime.UtcNow;
+        var attachments = new List<TicketAttachment>();
+        foreach (var a in request.Attachments ?? [])
+        {
+            var attachment = AttachmentRules.Create(a, createdByUserId, now, out var error);
+            if (attachment == null) return ServiceResult<TicketDetailDto>.Fail(error!);
+            attachments.Add(attachment);
+        }
+
         // 대표 담당자는 정확히 한 명(IX_TicketAssignee_OnePrimaryPerTicket): IsPrimary로 표시된 첫 항목, 없으면 첫 항목.
         var primaryUserId = assigneeRequests.FirstOrDefault(a => a.IsPrimary)?.UserId
             ?? assigneeRequests.FirstOrDefault()?.UserId;
 
-        var now = DateTime.UtcNow;
         var ticket = new Ticket
         {
             TicketNumber = await GenerateTicketNumberAsync(ct),
@@ -126,6 +135,8 @@ public class TicketService : ITicketService
             ticket.Assignees.Add(new TicketAssignee { UserId = a.UserId, AssignedAt = now, IsPrimary = a.UserId == primaryUserId });
         foreach (var o in observerRequests)
             ticket.Observers.Add(new TicketObserver { UserId = o.UserId, AddedAt = now });
+        foreach (var a in attachments)
+            ticket.Attachments.Add(a);
 
         _db.Tickets.Add(ticket);
         await _db.SaveChangesAsync(ct); // ticket.Id 확보 (FK로 필요)
