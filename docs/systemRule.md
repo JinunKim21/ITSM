@@ -43,7 +43,7 @@
 
 ## 2. 티켓
 
-- **티켓 번호**: `HD-` + 일련번호(현재 최댓값 + 1). **[임시]** 동시에 여러 건이 생성될 때의 충돌 방지는 없습니다.
+- **티켓 번호**: `HD-` + 일련번호(현재 최댓값 + 1). 동시에 여러 건이 등록되면 한 건씩 차례로 번호를 받습니다.
 - **필수 항목**: 제목(최대 300자), 요청 내용(최대 20,000자), 요청자, 시스템, 카테고리.
 - **시스템** **[설정]**: VTS/VKS / 전결/웹전표/비관시 / MANSA / VCSM/VCRM/VSRM / RCSM/RYSC/WCSM / PLM / MES / SAP / 기타 (초기 목록)
 - **카테고리** **[설정]**: Data/Query / Bug/Error / Additional Function Dev / Update / Upgrade / System Admin Req / Interface Error (초기 목록, 모든 시스템 공통)

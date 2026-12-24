@@ -124,6 +124,10 @@ public class TicketService : ITicketService
         var primaryUserId = assigneeRequests.FirstOrDefault(a => a.IsPrimary)?.UserId
             ?? assigneeRequests.FirstOrDefault()?.UserId;
 
+        // 번호 확인 → 저장 사이에 다른 등록이 끼어들지 못하게 잠근다. 잠금은 트랜잭션이 끝날 때 풀린다.
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await LockTicketNumberingAsync(ct);
+
         var ticket = new Ticket
         {
             TicketNumber = await GenerateTicketNumberAsync(ct),
@@ -156,6 +160,7 @@ public class TicketService : ITicketService
             CreatedAt = now
         });
         await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
 
         var detail = await GetTicketDetailAsync(ticket.Id, ct);
         return ServiceResult<TicketDetailDto>.Success(detail!);
@@ -261,7 +266,18 @@ public class TicketService : ITicketService
     /// <summary>JSON 배열에 null이 섞여 왔는지([null]) — 형식상 null이 아니어도 역직렬화는 막지 않는다.</summary>
     private static bool HasEmptyItem<T>(List<T>? items) where T : class => items?.Any(x => x is null) == true;
 
-    /// <summary>"HD-" 뒤 숫자 중 최댓값 + 1. 동시 생성 경합 락은 없음(CLAUDE.md 결정 기록 참고).</summary>
+    /// <summary>
+    /// 티켓 등록끼리만 줄을 세우는 SQL Server 앱 잠금(테이블은 잠그지 않아 조회·수정과는 줄을 서지 않음).
+    /// DB가 잡는 잠금이라 서버가 여러 대여도 동작한다. 10초 안에 못 얻으면 예외.
+    /// </summary>
+    private Task LockTicketNumberingAsync(CancellationToken ct) =>
+        _db.Database.ExecuteSqlRawAsync("""
+            DECLARE @result int;
+            EXEC @result = sp_getapplock @Resource = 'TicketNumber', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
+            IF @result < 0 THROW 50000, 'Could not acquire the ticket numbering lock.', 1;
+            """, ct);
+
+    /// <summary>"HD-" 뒤 숫자 중 최댓값 + 1. 반드시 <see cref="LockTicketNumberingAsync"/> 다음에, 같은 트랜잭션에서 부를 것.</summary>
     private async Task<string> GenerateTicketNumberAsync(CancellationToken ct)
     {
         var numbers = await _db.Tickets.Select(t => t.TicketNumber).ToListAsync(ct);
