@@ -363,3 +363,5 @@ MigrationBackup/
 FodyWeavers.xsd
 # 첨부파일 로컬 저장소 (Attachments:RootPath 기본값)
 App_Data/
+# Claude Code 작업용 worktree (저장소의 별도 복사본)
+.claude/worktrees/
