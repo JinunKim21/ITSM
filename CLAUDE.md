@@ -263,7 +263,7 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
 
 - **관리자 페이지 + 관리자 권한** (2026-12-14): `/admin`(프론트 `features/admin/AdminPage.tsx`, 탭: SLA 정책 / 시스템·카테고리 / 일반 설정 / 관리자 / 변경 이력), 백엔드 `Features/Admin`. 마이그레이션 `AddAdminSettings`.
   - **관리자 판단 = `User.IsAdmin`(bool 컬럼)**. 2026-12-11 논의에서는 "설정 파일의 관리자 이메일 목록" 정도로 생각했지만, 화면에서 관리자를 지정/해제하려고 DB 컬럼으로 정했다(사용자 결정). 전역 역할 체계(`User.Role`)는 여전히 없다 — 관리자 여부 하나만 있다. Entra App Role(예: `ITSM.Admin`)도 인정하려면 `AdminOnlyAttribute`에서 클레임을 함께 확인하면 된다.
-  - **권한 확인**: `Features/Admin/AdminOnlyAttribute`(액션 필터)가 비로그인 401, 비관리자 403(`{ message }`)을 낸다. `[Authorize(Policy)]`를 쓰지 않은 이유는 개발용 인증이 꺼진 환경에 기본 인증 스킴이 없어 Challenge가 예외를 던지고, 다른 API들의 `{ message }` 응답 형식과 맞추려고. `GET /api/me`의 `isAdmin`은 헤더의 "관리자" 버튼 표시용일 뿐이다.
+  - **권한 확인**: `Features/Admin/AdminOnlyAttribute`(액션 필터)가 비로그인 401, 비관리자 403(`{ message }`)을 낸다. `[Authorize(Policy)]`를 쓰지 않은 이유는 개발용 인증이 꺼진 환경에 기본 인증 스킴이 없어 Challenge가 예외를 던지고, 다른 API들의 `{ message }` 응답 형식과 맞추려고. `GET /api/me`의 `isAdmin`은 헤더 프로필 메뉴의 "관리자" 항목 표시용일 뿐이다.
   - **첫 관리자**: 기동 시 `AdminBootstrap`이 **관리자가 한 명도 없을 때만** `Admin:BootstrapEmails`의 사용자를 관리자로 만든다(모든 환경). 관리자가 있으면 아무것도 안 하므로 화면에서 해제한 사람이 재시작으로 되살아나지 않는다. `appsettings.Development.json`에는 김진운, base `appsettings.json`은 빈 배열 — **운영 배포 시 첫 관리자 이메일을 넣을 것**(그 사용자가 `Users`에 이미 있어야 함. JIT 사용자 생성은 아직 없음).
   - **마지막 관리자는 해제 불가**(409) — 0명이 되면 아무도 관리자 페이지에 못 들어온다. 동시에 서로를 해제하는 경합은 막지 않았다(이 규모에선 무시).
   - **SLA 정책**: 기존 `SlaPolicy` 테이블을 그대로 편집한다(2026-12-21부터 카테고리당 1행 — 아래 "우선순위 제거"). 범위 검사: 해결 목표 1~8760시간, 자동 종료 1~365일. 낙관적 동시성은 걸지 않았다(나중 저장이 이김, 변경 이력에 둘 다 남음). 저장하면 프론트가 티켓 쿼리를 무효화해 SLA 초과 표시가 바로 바뀐다.

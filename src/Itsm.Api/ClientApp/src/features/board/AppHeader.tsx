@@ -67,13 +67,6 @@ export function AppHeader() {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {me?.isAdmin && (
-          <Button variant="ghost" size="sm" onClick={() => navigate("/admin")}>
-            <SettingsIcon className="size-4" />
-            {t("header.admin")}
-          </Button>
-        )}
-
         <Button size="sm" onClick={() => navigate("/tickets/new")}>
           <PlusIcon className="size-4" />
           {t("header.newTicket")}
@@ -89,8 +82,8 @@ export function AppHeader() {
                   <ChevronDownIcon className="size-3.5 text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <div className="px-2 py-1.5 text-xs text-muted-foreground">{me.email}</div>
+              <DropdownMenuContent align="end" className="w-auto min-w-56 max-w-[calc(100vw-1rem)]">
+                <div className="px-2 py-1.5 text-xs break-all text-muted-foreground">{me.email}</div>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t("header.language")}</DropdownMenuLabel>
                 <DropdownMenuRadioGroup value={getLanguage()} onValueChange={(v) => changeLanguage(v as Language)}>
@@ -101,6 +94,12 @@ export function AppHeader() {
                   ))}
                 </DropdownMenuRadioGroup>
                 <DropdownMenuSeparator />
+                {me.isAdmin && (
+                  <DropdownMenuItem onSelect={() => navigate("/admin")}>
+                    <SettingsIcon className="size-4" />
+                    {t("header.admin")}
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onSelect={logout}>
                   <LogOutIcon className="size-4" />
                   {t("header.logout")}
