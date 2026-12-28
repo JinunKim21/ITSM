@@ -39,7 +39,8 @@ public class TicketsController : ApiControllerBase
             return ToErrorResult(result.ErrorType, result.Error!);
 
         // 알림 메일은 대기열에 넣기만 한다(발송은 백그라운드). 실패해도 티켓 생성은 성공으로 응답.
-        await _notifications.TicketCreatedAsync(result.Value!.Id, me.Id, ct);
+        // 티켓은 이미 저장됐으므로 사용자가 창을 닫아도(ct 취소) 메일은 만든다.
+        await _notifications.TicketCreatedAsync(result.Value!.Id, me.Id, CancellationToken.None);
 
         return CreatedAtAction(nameof(GetTicket), new { id = result.Value!.Id }, result.Value);
     }

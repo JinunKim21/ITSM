@@ -160,9 +160,12 @@ public class TicketService : ITicketService
             CreatedAt = now
         });
         await _db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
 
-        var detail = await GetTicketDetailAsync(ticket.Id, ct);
+        // 여기부터는 사용자가 창을 닫아도(요청 취소) 끝까지 한다 — 티켓은 저장됐는데 중간에 멈춰
+        // 호출자가 생성 알림 메일을 만들지 못하는 일이 없게.
+        await tx.CommitAsync(CancellationToken.None);
+
+        var detail = await GetTicketDetailAsync(ticket.Id, CancellationToken.None);
         return ServiceResult<TicketDetailDto>.Success(detail!);
     }
 
