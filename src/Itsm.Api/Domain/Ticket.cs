@@ -42,7 +42,7 @@ public class Ticket
     /// </summary>
     public byte[] RowVersion { get; set; } = null!;
 
-    /// <summary>이 티켓이 다른 티켓의 중복으로 판정된 경우 원본 티켓 참조.</summary>
+    /// <summary>이 티켓이 다른 티켓의 중복으로 판정된 경우 원본 티켓 참조. 지금은 지정하는 기능이 없다(CLAUDE.md "중복 티켓 지정").</summary>
     public int? DuplicateOfTicketId { get; set; }
     public Ticket? DuplicateOfTicket { get; set; }
 

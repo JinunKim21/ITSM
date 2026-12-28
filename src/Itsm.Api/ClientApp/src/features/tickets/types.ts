@@ -97,7 +97,6 @@ export interface UpdateTicketRequest {
   /** 지금 값과 다르면 사용 중인 항목이어야 한다. */
   systemId?: number
   categoryId?: number
-  duplicateOfTicketId?: number
   /** 목표 상태. 현재와 같으면 전이 없음. */
   status?: TicketStatus
   /** Reopened로 바꿀 때 필수. */

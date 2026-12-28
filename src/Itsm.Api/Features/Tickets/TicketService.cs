@@ -195,14 +195,6 @@ public class TicketService : ITicketService
         if (HasEmptyItem(request.Assignees) || HasEmptyItem(request.Observers))
             return ServiceResult<TicketDetailDto>.Fail(Messages.EmptyListItem);
 
-        if (request.DuplicateOfTicketId is { } dupId)
-        {
-            if (dupId == ticketId)
-                return ServiceResult<TicketDetailDto>.Fail(Messages.SelfDuplicate);
-            if (!await _db.Tickets.AnyAsync(t => t.Id == dupId, ct))
-                return ServiceResult<TicketDetailDto>.Fail(Messages.DuplicateTicketNotFound(dupId), ServiceErrorType.NotFound);
-        }
-
         // 지금 값과 다른 시스템·카테고리로 바꿀 때만 사용 중인지 검사한다(사용 안 함이 된 지금 값은 그대로 둘 수 있음).
         if (request.SystemId is { } newSystemId && newSystemId != ticket.SystemId
             && !await _db.TicketSystems.AnyAsync(s => s.Id == newSystemId && s.IsActive, ct))
@@ -238,7 +230,6 @@ public class TicketService : ITicketService
         if (request.Description != null && request.Description != ticket.Description) { ticket.Description = request.Description; changed = true; }
         if (request.SystemId is { } systemId && systemId != ticket.SystemId) { ticket.SystemId = systemId; changed = true; }
         if (request.CategoryId is { } categoryId && categoryId != ticket.CategoryId) { ticket.CategoryId = categoryId; changed = true; }
-        if (request.DuplicateOfTicketId is { } dup && dup != ticket.DuplicateOfTicketId) { ticket.DuplicateOfTicketId = dup; changed = true; }
 
         // 담당자 동기화는 대표 담당자 유니크 인덱스 때문에 중간 저장이 있을 수 있어 트랜잭션으로 묶는다.
         // 마지막 저장에서 동시 수정 충돌(RowVersion)이 나면 커밋되지 않으므로 전부 되돌아간다.

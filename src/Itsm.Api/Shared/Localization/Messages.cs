@@ -81,8 +81,6 @@ public static class Messages
         $"No assignee/observer user with UserId {Ids(ids)}.");
     public static string SystemUnavailable => T("선택한 시스템이 없거나 사용하지 않는 시스템입니다.", "The selected system doesn't exist or is no longer in use.");
     public static string CategoryUnavailable => T("선택한 카테고리가 없거나 사용하지 않는 카테고리입니다.", "The selected category doesn't exist or is no longer in use.");
-    public static string SelfDuplicate => T("자기 자신을 중복 원본으로 지정할 수 없습니다.", "A ticket can't be marked as a duplicate of itself.");
-    public static string DuplicateTicketNotFound(int id) => T($"DuplicateOfTicketId {id}에 해당하는 티켓이 없습니다.", $"No ticket with DuplicateOfTicketId {id}.");
 
     // ---- 상태 전이 ----
     public static string StatusReasonTooLong(int max) => T($"사유는 {max:N0}자까지 입력할 수 있습니다.", $"The reason can be up to {max:N0} characters.");

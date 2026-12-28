@@ -105,7 +105,6 @@ public class UpdateTicketRequest
     /// <summary>바꿀 때는 사용 중인 항목만. 지금 값 그대로 보내면(사용 안 함이 된 항목이어도) 변경 없음.</summary>
     public int? SystemId { get; set; }
     public int? CategoryId { get; set; }
-    public int? DuplicateOfTicketId { get; set; }
 
     /// <summary>목표 상태. 현재 상태와 같으면 전이 없음. 규칙은 PATCH /status와 같다(StatusChange).</summary>
     public TicketStatus? Status { get; set; }
