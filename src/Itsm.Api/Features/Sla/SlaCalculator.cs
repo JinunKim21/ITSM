@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Itsm.Api.Data;
 using Itsm.Api.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -6,7 +7,8 @@ namespace Itsm.Api.Features.Sla;
 
 /// <summary>
 /// SLA 정지 누적 시간과 SLA 초과 여부 계산.
-/// 정지 시간은 컬럼에 캐싱하지 않고 TicketStatusEvent(IsSlaPauseEvent=true) 로그에서 매번 계산한다
+/// 정지 시간 = 지연 사유(핑퐁)가 걸려 있던 시간 + 해결됨 → 재오픈 사이의 시간(처리할 일이 없던 기간).
+/// 컬럼에 캐싱하지 않고 TicketStatusEvent 로그에서 매번 계산한다
 /// (이벤트 소싱 — CLAUDE.md "핑퐁/SLA 정지 로직 설계 의도" 참고).
 /// </summary>
 public interface ISlaCalculator
@@ -33,11 +35,11 @@ public class SlaCalculator : ISlaCalculator
     public async Task<TimeSpan> CalculatePausedDurationAsync(int ticketId, DateTime? asOf = null, CancellationToken ct = default)
     {
         var events = await _db.TicketStatusEvents
-            .Where(e => e.TicketId == ticketId && e.IsSlaPauseEvent)
-            .OrderBy(e => e.CreatedAt)
+            .Where(e => e.TicketId == ticketId)
+            .Where(IsSlaClockEvent)
             .ToListAsync(ct);
 
-        return PairPauseEvents(events, asOf ?? DateTime.UtcNow);
+        return SumPausedTime(events, asOf ?? DateTime.UtcNow);
     }
 
     public async Task<Dictionary<int, TimeSpan>> GetPausedDurationsAsync(List<int> ticketIds, DateTime asOf, CancellationToken ct = default)
@@ -45,13 +47,13 @@ public class SlaCalculator : ISlaCalculator
         if (ticketIds.Count == 0) return new Dictionary<int, TimeSpan>();
 
         var events = await _db.TicketStatusEvents
-            .Where(e => ticketIds.Contains(e.TicketId) && e.IsSlaPauseEvent)
-            .OrderBy(e => e.CreatedAt)
+            .Where(e => ticketIds.Contains(e.TicketId))
+            .Where(IsSlaClockEvent)
             .ToListAsync(ct);
 
         return events
             .GroupBy(e => e.TicketId)
-            .ToDictionary(g => g.Key, g => PairPauseEvents(g, asOf));
+            .ToDictionary(g => g.Key, g => SumPausedTime(g, asOf));
     }
 
     public async Task<Dictionary<int, SlaPolicy>> GetPolicyLookupAsync(CancellationToken ct = default)
@@ -65,6 +67,7 @@ public class SlaCalculator : ISlaCalculator
     /// - Closed 티켓은 더 이상 SLA 초과 여부를 추적하지 않는다(항상 false).
     /// - Resolved 티켓은 ResolvedAt까지의 경과 시간으로 "제때 해결했는지"를 판단한다.
     /// - 그 외(진행 중/재오픈) 티켓은 지금(now)까지의 경과 시간으로 판단한다.
+    ///   재오픈 전 해결 상태였던 시간은 pausedDuration에 들어 있어 빠진다.
     /// 해당 카테고리에 정책이 없으면 판단 불가로 보고 false.
     /// </summary>
     public static bool ComputeIsOverdue(Ticket t, TimeSpan pausedDuration, Dictionary<int, SlaPolicy> slaPolicies)
@@ -76,6 +79,46 @@ public class SlaCalculator : ISlaCalculator
         var elapsed = endTime - t.CreatedAt - pausedDuration;
 
         return elapsed > TimeSpan.FromHours(policy.ResolutionHours);
+    }
+
+    /// <summary>SLA 시간 계산에 필요한 이벤트: 핑퐁 정지/재개, 해결됨으로 전이, 재오픈.</summary>
+    private static readonly Expression<Func<TicketStatusEvent, bool>> IsSlaClockEvent = e =>
+        e.IsSlaPauseEvent || e.ToStatus == TicketStatus.Resolved || e.ToStatus == TicketStatus.Reopened;
+
+    /// <summary>
+    /// 핑퐁 정지 시간과 해결 상태였던 시간의 합. 해결됨으로 갈 때 핑퐁은 자동 해제되고
+    /// 핑퐁은 처리중에서만 걸 수 있으므로 두 구간은 겹치지 않는다.
+    /// </summary>
+    private static TimeSpan SumPausedTime(IEnumerable<TicketStatusEvent> events, DateTime asOf)
+    {
+        var list = events.ToList();
+        return PairPauseEvents(list.Where(e => e.IsSlaPauseEvent), asOf)
+             + SumResolvedUntilReopened(list.Where(e => !e.IsSlaPauseEvent));
+    }
+
+    /// <summary>
+    /// 해결됨 → 재오픈 구간의 합(여러 번이면 모두). 아직 재오픈되지 않은 마지막 해결 구간은 넣지 않는다 —
+    /// 해결됨 티켓은 ComputeIsOverdue가 ResolvedAt까지만 세므로 여기서도 빼면 두 번 빼게 된다.
+    /// </summary>
+    private static TimeSpan SumResolvedUntilReopened(IEnumerable<TicketStatusEvent> transitions)
+    {
+        var total = TimeSpan.Zero;
+        DateTime? resolvedAt = null;
+
+        foreach (var e in transitions.OrderBy(e => e.CreatedAt))
+        {
+            if (e.ToStatus == TicketStatus.Resolved)
+            {
+                resolvedAt = e.CreatedAt;
+            }
+            else if (e.ToStatus == TicketStatus.Reopened && resolvedAt != null)
+            {
+                total += e.CreatedAt - resolvedAt.Value;
+                resolvedAt = null;
+            }
+        }
+
+        return total;
     }
 
     /// <summary>
