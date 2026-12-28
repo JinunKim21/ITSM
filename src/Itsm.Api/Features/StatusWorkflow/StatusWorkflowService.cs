@@ -47,6 +47,7 @@ public class StatusWorkflowService : IStatusWorkflowService
             return ServiceResult<TicketDetailDto>.Fail(Messages.NothingToChange);
 
         var now = DateTime.UtcNow;
+        var statusBefore = ticket.Status;
         var error = StatusChange.Apply(_db, ticket, actorUserId, request.Status, request.Reason,
             request.UpdatePingPongReason, request.PingPongReason, now, out _);
         if (error != null)
@@ -55,7 +56,9 @@ public class StatusWorkflowService : IStatusWorkflowService
         ticket.UpdatedAt = now;
         await _db.SaveChangesAsync(ct);
 
-        var detail = await _tickets.GetTicketDetailAsync(ticketId, ct);
-        return ServiceResult<TicketDetailDto>.Success(detail!);
+        // 저장된 뒤에는 요청이 취소돼도 끝까지 간다(알림 메일이 빠지지 않게).
+        var detail = await _tickets.GetTicketDetailAsync(ticketId, CancellationToken.None);
+        return ServiceResult<TicketDetailDto>.Success(detail!,
+            new TicketChanges([], ticket.Status != statusBefore ? ticket.Status : null, request.Reason));
     }
 }

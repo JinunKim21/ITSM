@@ -1,3 +1,4 @@
+using Itsm.Api.Features.Notifications;
 using Itsm.Api.Features.Tickets;
 using Itsm.Api.Shared;
 using Microsoft.AspNetCore.Mvc;
@@ -8,10 +9,12 @@ namespace Itsm.Api.Features.StatusWorkflow;
 public class StatusController : ApiControllerBase
 {
     private readonly IStatusWorkflowService _statusWorkflow;
+    private readonly ITicketNotificationService _notifications;
 
-    public StatusController(IStatusWorkflowService statusWorkflow)
+    public StatusController(IStatusWorkflowService statusWorkflow, ITicketNotificationService notifications)
     {
         _statusWorkflow = statusWorkflow;
+        _notifications = notifications;
     }
 
     // PATCH /api/tickets/{id}/status
@@ -24,6 +27,9 @@ public class StatusController : ApiControllerBase
         var me = await GetCurrentUserAsync(ct);
         if (me == null) return UnauthorizedUser();
 
-        return OkOrError(await _statusWorkflow.UpdateStatusAsync(id, me.Id, request, expectedVersion, ct));
+        var result = await _statusWorkflow.UpdateStatusAsync(id, me.Id, request, expectedVersion, ct);
+        if (result.Changes != null)
+            await _notifications.TicketChangedAsync(id, me.Id, result.Changes, CancellationToken.None);
+        return OkOrError(result);
     }
 }

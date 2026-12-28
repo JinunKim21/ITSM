@@ -87,9 +87,11 @@ public class AssigneeService : IAssigneeService
 
         ticket.UpdatedAt = now;
         await _db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+        await tx.CommitAsync(CancellationToken.None);
 
-        var detail = await _tickets.GetTicketDetailAsync(ticketId, ct);
-        return ServiceResult<TicketDetailDto>.Success(detail!);
+        // 저장된 뒤에는 요청이 취소돼도 끝까지 간다(알림 메일이 빠지지 않게). 이미 담당자였던 사람은 알리지 않는다.
+        var detail = await _tickets.GetTicketDetailAsync(ticketId, CancellationToken.None);
+        return ServiceResult<TicketDetailDto>.Success(detail!,
+            existing == null ? new TicketChanges([request.UserId]) : null);
     }
 }

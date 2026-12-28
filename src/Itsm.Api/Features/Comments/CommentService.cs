@@ -88,18 +88,12 @@ public class CommentService : ICommentService
             AuthorId = authorId,
             Body = request.Body,
             IsInternal = request.IsInternal,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            // 댓글과 한 번에 저장한다 — 댓글만 남고 멘션(과 멘션 메일)이 빠지는 일이 없게.
+            Mentions = mentionIds.Select(id => new CommentMention { MentionedUserId = id }).ToList()
         };
         _db.TicketComments.Add(comment);
         await _db.SaveChangesAsync(ct);
-
-        foreach (var mentionedUserId in mentionIds)
-            _db.CommentMentions.Add(new CommentMention { CommentId = comment.Id, MentionedUserId = mentionedUserId });
-
-        if (mentionIds.Count > 0)
-            await _db.SaveChangesAsync(ct);
-
-        // TODO(Teams 연동은 범위 밖): @멘션 대상에게 Teams 알림을 보내는 훅은 여기 추가될 예정.
 
         return ServiceResult<CommentDto>.Success(new CommentDto
         {

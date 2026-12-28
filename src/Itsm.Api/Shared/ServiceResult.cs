@@ -8,7 +8,11 @@ public class ServiceResult<T>
     public string? Error { get; private init; }
     public ServiceErrorType ErrorType { get; private init; }
 
-    public static ServiceResult<T> Success(T value) => new() { Succeeded = true, Value = value };
+    /// <summary>티켓을 바꾼 요청이면 알림에 쓸 변경 내용(응답 본문에는 나가지 않음). 바뀐 게 없으면 null.</summary>
+    public TicketChanges? Changes { get; private init; }
+
+    public static ServiceResult<T> Success(T value, TicketChanges? changes = null) =>
+        new() { Succeeded = true, Value = value, Changes = changes };
 
     public static ServiceResult<T> Fail(string error, ServiceErrorType type = ServiceErrorType.BadRequest) =>
         new() { Succeeded = false, Error = error, ErrorType = type };

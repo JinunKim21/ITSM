@@ -493,3 +493,9 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - 문제: 10건을 동시에 등록하면 8건이 500(같은 번호를 받아 `TicketNumber` 유니크 인덱스 위반).
 - 수정: `TicketService.CreateTicketAsync`가 트랜잭션 안에서 앱 잠금(`sp_getapplock`)을 잡고 번호 확인 → 저장. 티켓과 최초 상태 이벤트도 이제 한 트랜잭션으로 저장된다. 스키마 변경 없음.
 - 검증: 수정 전 코드에서 20건 동시 등록 테스트가 실패함을 확인한 뒤 수정, 테스트 128/128(Release). 실행 중인 API에 HTTP로 동시 등록하는 확인은 안 함.
+
+## 2026-12-28 — 담당자 지정·해결·재오픈·댓글·멘션 알림 메일 (완료)
+
+- 문제: 메일이 티켓 생성 때만 가서 담당자로 지정되거나 멘션돼도 알 수 없었음.
+- 백엔드: `TicketNotificationService`에 `TicketChangedAsync`/`CommentAddedAsync` 추가, 컨트롤러 4개(상세 저장·일괄 상태·일괄 담당자·댓글)에 연결. 메일 모양은 `TicketMailLayout`으로 공용화. 스키마·프론트 변경 없음.
+- 검증: 테스트 146/146(Release, 새 테스트 8건 포함). 가짜 대기열로만 확인 — 실제 SMTP 발송과 Outlook 표시는 확인 안 함.

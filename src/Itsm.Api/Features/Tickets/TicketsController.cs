@@ -56,6 +56,10 @@ public class TicketsController : ApiControllerBase
         var me = await GetCurrentUserAsync(ct);
         if (me == null) return UnauthorizedUser();
 
-        return OkOrError(await _ticketService.UpdateTicketAsync(id, me.Id, request, expectedVersion, ct));
+        var result = await _ticketService.UpdateTicketAsync(id, me.Id, request, expectedVersion, ct);
+        // 저장 1번 = 한 사람에게 메일 1통(담당자 지정·해결·재오픈). 저장 뒤이므로 ct를 넘기지 않는다.
+        if (result.Changes != null)
+            await _notifications.TicketChangedAsync(id, me.Id, result.Changes, CancellationToken.None);
+        return OkOrError(result);
     }
 }

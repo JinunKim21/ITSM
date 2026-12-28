@@ -220,6 +220,8 @@ public class TicketService : ITicketService
 
         // ---- 2) 적용 ----
         var now = DateTime.UtcNow;
+        var statusBefore = ticket.Status;
+        var assigneeIdsBefore = ticket.Assignees.Select(a => a.UserId).ToHashSet();
         var changed = false;
 
         // 상태 규칙 검사(StatusChange)도 실패하면 아무것도 바꾸지 않으므로, 일반 필드보다 먼저 한다.
@@ -254,11 +256,16 @@ public class TicketService : ITicketService
         {
             ticket.UpdatedAt = now;
             await _db.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
+            await tx.CommitAsync(CancellationToken.None);
         }
 
-        var detail = await GetTicketDetailAsync(ticketId, ct);
-        return ServiceResult<TicketDetailDto>.Success(detail!);
+        // 저장된 뒤에는 요청이 취소돼도 끝까지 간다 — 호출자가 알림 메일을 만들 수 있게(생성과 같은 이유).
+        var detail = await GetTicketDetailAsync(ticketId, CancellationToken.None);
+        var changes = !changed ? null : new TicketChanges(
+            request.Assignees?.Select(a => a.UserId).Distinct().Where(id => !assigneeIdsBefore.Contains(id)).ToList() ?? [],
+            ticket.Status != statusBefore ? ticket.Status : null,
+            request.StatusReason);
+        return ServiceResult<TicketDetailDto>.Success(detail!, changes);
     }
 
     /// <summary>JSON 배열에 null이 섞여 왔는지([null]) — 형식상 null이 아니어도 역직렬화는 막지 않는다.</summary>
