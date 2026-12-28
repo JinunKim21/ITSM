@@ -17,8 +17,18 @@ import { t } from "@/shared/i18n"
  * 추가하면 바로 저장된다(하단 "저장" 버튼과 별개 — 댓글 "등록"처럼).
  * 누구나 추가할 수 있고, 삭제는 추가한 사람·이 티켓 담당자·관리자만(서버가 canDelete로 알려줌).
  */
-export function AttachmentSection({ ticketId, attachments }: { ticketId: number; attachments: AttachmentDto[] }) {
-  const [open, setOpen] = useState(false)
+export function AttachmentSection({
+  ticketId,
+  attachments,
+  readOnly = false,
+}: {
+  ticketId: number
+  attachments: AttachmentDto[]
+  /** 종료된 티켓 — 링크를 열 수만 있고 추가·삭제는 못 한다(삭제 버튼은 서버의 canDelete=false로 숨겨짐). */
+  readOnly?: boolean
+}) {
+  const [formOpen, setOpen] = useState(false)
+  const open = formOpen && !readOnly
   const add = useAddAttachmentMutation(ticketId)
   const remove = useDeleteAttachmentMutation(ticketId)
   const confirm = useConfirm()
@@ -53,7 +63,7 @@ export function AttachmentSection({ ticketId, attachments }: { ticketId: number;
           {t("attachments.label")}
           {attachments.length > 0 && <span className="ml-1 tracking-normal">{attachments.length}</span>}
         </SectionLabel>
-        {!open && (
+        {!open && !readOnly && (
           <Button variant="ghost" size="xs" className="-mt-2 text-muted-foreground" onClick={() => setOpen(true)}>
             <PlusIcon />
             {t("attachments.add")}
@@ -64,7 +74,9 @@ export function AttachmentSection({ ticketId, attachments }: { ticketId: number;
       {open && <AttachmentLinkForm onAdd={handleAdd} onCancel={() => setOpen(false)} pending={add.isPending} />}
 
       {attachments.length === 0 ? (
-        !open && (
+        readOnly ? (
+          <p className="text-xs text-muted-foreground">{t("attachments.none")}</p>
+        ) : !open && (
           <button
             type="button"
             onClick={() => setOpen(true)}

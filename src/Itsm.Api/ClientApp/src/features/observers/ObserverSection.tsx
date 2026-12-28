@@ -12,12 +12,14 @@ export function ObserverSection({
   changed,
   onAdd,
   onRemove,
+  readOnly,
 }: {
   observers: ObserverPickerItem[]
   assigneeUserIds: number[]
   changed: boolean
   onAdd: (userId: number, name: string) => void
   onRemove: (userId: number) => void
+  readOnly?: boolean
 }) {
   return (
     <div>
@@ -30,6 +32,7 @@ export function ObserverSection({
         excludeUserIds={assigneeUserIds}
         onAdd={(user) => onAdd(user.id, user.name)}
         onRemove={onRemove}
+        readOnly={readOnly}
       />
     </div>
   )

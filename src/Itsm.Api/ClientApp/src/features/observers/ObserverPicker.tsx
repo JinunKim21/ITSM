@@ -18,12 +18,15 @@ export function ObserverPicker({
   excludeUserIds = [],
   onAdd,
   onRemove,
+  readOnly = false,
 }: {
   observers: ObserverPickerItem[]
   /** 후보에서 뺄 사용자(예: 담당자). 이미 참조자인 사람은 자동으로 빠진다. */
   excludeUserIds?: number[]
   onAdd: (user: PickedUser) => void
   onRemove: (userId: number) => void
+  /** 종료된 티켓 — 목록만 보여주고 추가·해제 버튼은 숨긴다. */
+  readOnly?: boolean
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -34,26 +37,31 @@ export function ObserverPicker({
         >
           <UserAvatar userId={o.userId} name={o.name} className="size-5" fallbackClassName="text-[9px]" />
           <span className="font-medium text-foreground">{o.name}</span>
-          <button
-            type="button"
-            className="text-muted-foreground hover:text-destructive"
-            onClick={() => onRemove(o.userId)}
-            aria-label={t("observers.remove", { name: o.name })}
-          >
-            <XIcon className="size-3" />
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              className="text-muted-foreground hover:text-destructive"
+              onClick={() => onRemove(o.userId)}
+              aria-label={t("observers.remove", { name: o.name })}
+            >
+              <XIcon className="size-3" />
+            </button>
+          )}
         </div>
       ))}
 
-      <UserSearchPopover excludeUserIds={[...excludeUserIds, ...observers.map((o) => o.userId)]} onPick={onAdd}>
-        <button
-          type="button"
-          className="flex size-6 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary"
-          aria-label={t("observers.add")}
-        >
-          <PlusIcon className="size-3.5" />
-        </button>
-      </UserSearchPopover>
+      {readOnly && observers.length === 0 && <span className="text-xs text-muted-foreground">—</span>}
+      {!readOnly && (
+        <UserSearchPopover excludeUserIds={[...excludeUserIds, ...observers.map((o) => o.userId)]} onPick={onAdd}>
+          <button
+            type="button"
+            className="flex size-6 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary"
+            aria-label={t("observers.add")}
+          >
+            <PlusIcon className="size-3.5" />
+          </button>
+        </UserSearchPopover>
+      )}
     </div>
   )
 }

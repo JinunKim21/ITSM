@@ -47,9 +47,11 @@ public class CommentService : ICommentService
 
     public async Task<ServiceResult<CommentDto>> AddCommentAsync(int ticketId, int authorId, CreateCommentRequest request, CancellationToken ct = default)
     {
-        var ticketExists = await _db.Tickets.AnyAsync(t => t.Id == ticketId, ct);
-        if (!ticketExists)
+        var status = await _db.Tickets.Where(t => t.Id == ticketId).Select(t => (TicketStatus?)t.Status).FirstOrDefaultAsync(ct);
+        if (status == null)
             return ServiceResult<CommentDto>.Fail(Messages.TicketNotFound, ServiceErrorType.NotFound);
+        if (status == TicketStatus.Closed)
+            return ServiceResult<CommentDto>.Fail(Messages.TicketClosed);
 
         if (string.IsNullOrWhiteSpace(request.Body))
             return ServiceResult<CommentDto>.Fail(Messages.CommentBodyRequired);

@@ -33,6 +33,9 @@ public class AssigneeService : IAssigneeService
         if (ticket == null)
             return ServiceResult<TicketDetailDto>.Fail(Messages.TicketNotFound, ServiceErrorType.NotFound);
 
+        if (ticket.Status == TicketStatus.Closed)
+            return ServiceResult<TicketDetailDto>.Fail(Messages.TicketClosed);
+
         var user = await _db.Users.FindAsync([request.UserId], ct);
         if (user == null)
             return ServiceResult<TicketDetailDto>.Fail(Messages.UserIdNotFound(request.UserId), ServiceErrorType.NotFound);

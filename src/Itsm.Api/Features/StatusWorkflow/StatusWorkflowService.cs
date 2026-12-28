@@ -1,5 +1,6 @@
 using Itsm.Api.Shared.Localization;
 using Itsm.Api.Data;
+using Itsm.Api.Domain;
 using Itsm.Api.Features.Tickets;
 using Itsm.Api.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +38,10 @@ public class StatusWorkflowService : IStatusWorkflowService
 
         // 전이 규칙 검사보다 먼저: 오래된 화면에서 보낸 요청은 "전이 불가"(400)가 아니라 충돌(409)로 안내한다.
         TicketVersion.EnsureMatches(ticket, expectedVersion);
+
+        // 종료된 티켓은 읽기 전용. 다른 상태로의 전이도 원래 불가능하다.
+        if (ticket.Status == TicketStatus.Closed)
+            return ServiceResult<TicketDetailDto>.Fail(Messages.TicketClosed);
 
         if (request.Status == ticket.Status && !request.UpdatePingPongReason)
             return ServiceResult<TicketDetailDto>.Fail(Messages.NothingToChange);

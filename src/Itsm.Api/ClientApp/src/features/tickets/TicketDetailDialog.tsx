@@ -23,7 +23,7 @@ import { StatusSection } from "@/features/status-workflow/StatusSection"
 import { CommentTimeline } from "@/features/comments/CommentTimeline"
 import { CommentComposer } from "@/features/comments/CommentComposer"
 import { AttachmentSection } from "@/features/attachments/AttachmentSection"
-import { LinkIcon } from "lucide-react"
+import { LinkIcon, LockIcon } from "lucide-react"
 import { Trans } from "react-i18next"
 import { t } from "@/shared/i18n"
 
@@ -44,6 +44,8 @@ export function TicketDetailDialog() {
   const selectedTicketId = id && !isNew ? Number(id) : null
   const ticketQuery = useTicketQuery(selectedTicketId)
   const ticket = ticketQuery.data
+  // 종료된 티켓은 읽기 전용(서버도 수정·댓글·첨부를 거부한다).
+  const isClosed = ticket?.status === "Closed"
   const edits = useTicketEdits(ticket)
   const classifications = useClassificationsQuery().data
   const save = useUpdateTicketMutation(ticket?.id ?? -1)
@@ -144,6 +146,12 @@ export function TicketDetailDialog() {
             <DetailColumns
               main={
                 <>
+                {isClosed && (
+                  <div className="mb-5 flex items-start gap-2 rounded-lg border border-border bg-muted px-3.5 py-3 text-xs text-foreground/80">
+                    <LockIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                    <span>{t("ticket.closedNotice")}</span>
+                  </div>
+                )}
                 <SectionLabel>{t("ticket.sections.request")}</SectionLabel>
                 <div className="rounded-lg border border-border bg-secondary px-4 py-3.5 text-[13.5px] leading-relaxed whitespace-pre-wrap text-foreground/85">
                   {ticket.description}
@@ -170,18 +178,25 @@ export function TicketDetailDialog() {
                 )}
 
                 <div className="mt-6">
-                  <AttachmentSection key={ticket.id} ticketId={ticket.id} attachments={ticket.attachments} />
+                  <AttachmentSection
+                    key={ticket.id}
+                    ticketId={ticket.id}
+                    attachments={ticket.attachments}
+                    readOnly={isClosed}
+                  />
                 </div>
 
                 <div className="mt-6">
                   <SectionLabel>{t("ticket.sections.activity")}</SectionLabel>
-                  <CommentComposer
-                    key={ticket.id}
-                    ticketId={ticket.id}
-                    canWriteInternal={ticket.canViewInternalNotes}
-                    assignees={ticket.assignees}
-                  />
-                  <div className="mt-4">
+                  {!isClosed && (
+                    <CommentComposer
+                      key={ticket.id}
+                      ticketId={ticket.id}
+                      canWriteInternal={ticket.canViewInternalNotes}
+                      assignees={ticket.assignees}
+                    />
+                  )}
+                  <div className={isClosed ? undefined : "mt-4"}>
                     <CommentTimeline
                       key={ticket.id}
                       timeline={ticket.timeline}
@@ -201,6 +216,7 @@ export function TicketDetailDialog() {
                     changed={edits.changed.assignees}
                     onAdd={edits.addAssignee}
                     onRemove={edits.removeAssignee}
+                    readOnly={isClosed}
                   />
                 </div>
 
@@ -211,6 +227,7 @@ export function TicketDetailDialog() {
                     changed={edits.changed.observers}
                     onAdd={edits.addObserver}
                     onRemove={edits.removeObserver}
+                    readOnly={isClosed}
                   />
                 </div>
 
@@ -227,6 +244,7 @@ export function TicketDetailDialog() {
                         value={edits.systemId}
                         onChange={edits.setSystemId}
                         placeholder={ticket.systemName}
+                        disabled={isClosed}
                         className="h-7 w-44 text-xs"
                       />
                     </MetaRow>
@@ -236,6 +254,7 @@ export function TicketDetailDialog() {
                         value={edits.categoryId}
                         onChange={edits.setCategoryId}
                         placeholder={ticket.categoryName}
+                        disabled={isClosed}
                         className="h-7 w-44 text-xs"
                       />
                     </MetaRow>

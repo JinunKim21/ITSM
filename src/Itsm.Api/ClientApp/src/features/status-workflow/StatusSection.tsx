@@ -37,7 +37,7 @@ export function StatusSection({ ticket, edits }: { ticket: TicketDetailDto; edit
       </div>
       {/* 상세 모달의 좁은 사이드바(340px)에 맞춰 세로로 쌓는다 */}
       <div className="flex flex-col gap-2">
-        <Select value={edits.status} onValueChange={(v) => edits.setStatus(v as TicketStatus)}>
+        <Select value={edits.status} onValueChange={(v) => edits.setStatus(v as TicketStatus)} disabled={ticket.status === "Closed"}>
           <SelectTrigger className="flex-1 font-mono">
             <SelectValue />
           </SelectTrigger>

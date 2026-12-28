@@ -11,11 +11,13 @@ export function AssigneeSection({
   changed,
   onAdd,
   onRemove,
+  readOnly,
 }: {
   assignees: AssigneePickerItem[]
   changed: boolean
   onAdd: (userId: number, name: string) => void
   onRemove: (userId: number) => void
+  readOnly?: boolean
 }) {
   return (
     <div>
@@ -27,6 +29,7 @@ export function AssigneeSection({
         assignees={assignees}
         onAdd={(user) => onAdd(user.id, user.name)}
         onRemove={onRemove}
+        readOnly={readOnly}
       />
     </div>
   )

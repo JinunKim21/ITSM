@@ -31,7 +31,8 @@ const sameIds = (a: { userId: number }[], b: { userId: number }[]) =>
 
 export function useTicketEdits(ticket: TicketDetailDto | undefined) {
   const [state, setState] = useState<{ ticketId: number | null; edits: Edits }>({ ticketId: null, edits: {} })
-  const edits = ticket && state.ticketId === ticket.id ? state.edits : {}
+  // 종료된 티켓은 읽기 전용 — 편집 중에 다른 사람이나 자동 종료로 닫혔다면 저장할 수 없는 편집이므로 버린다.
+  const edits = ticket && ticket.status !== "Closed" && state.ticketId === ticket.id ? state.edits : {}
 
   const update = (patch: Partial<Edits>) => {
     if (!ticket) return

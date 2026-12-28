@@ -34,8 +34,11 @@ public class AttachmentService : IAttachmentService
 
     public async Task<ServiceResult<TicketDetailDto>> AddAsync(int ticketId, int addedById, AddAttachmentRequest request, CancellationToken ct = default)
     {
-        if (!await _db.Tickets.AnyAsync(t => t.Id == ticketId, ct))
+        var status = await _db.Tickets.Where(t => t.Id == ticketId).Select(t => (TicketStatus?)t.Status).FirstOrDefaultAsync(ct);
+        if (status == null)
             return ServiceResult<TicketDetailDto>.Fail(Messages.TicketNotFound, ServiceErrorType.NotFound);
+        if (status == TicketStatus.Closed)
+            return ServiceResult<TicketDetailDto>.Fail(Messages.TicketClosed);
 
         var attachment = AttachmentRules.Create(request, addedById, DateTime.UtcNow, out var error);
         if (attachment == null)
@@ -55,6 +58,9 @@ public class AttachmentService : IAttachmentService
             .FirstOrDefaultAsync(a => a.Id == attachmentId && a.TicketId == ticketId, ct);
         if (attachment == null)
             return ServiceResult<TicketDetailDto>.Fail(Messages.AttachmentNotFound, ServiceErrorType.NotFound);
+
+        if (await _db.Tickets.AnyAsync(t => t.Id == ticketId && t.Status == TicketStatus.Closed, ct))
+            return ServiceResult<TicketDetailDto>.Fail(Messages.TicketClosed);
 
         var assignees = await _db.TicketAssignees.Where(a => a.TicketId == ticketId).ToListAsync(ct);
         if (!AttachmentRules.CanDelete(attachment, assignees, actor))

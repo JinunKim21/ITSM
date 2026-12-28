@@ -19,10 +19,13 @@ export function AssigneePicker({
   assignees,
   onAdd,
   onRemove,
+  readOnly = false,
 }: {
   assignees: AssigneePickerItem[]
   onAdd: (user: PickedUser) => void
   onRemove: (userId: number) => void
+  /** 종료된 티켓 — 목록만 보여주고 추가·해제 버튼은 숨긴다. */
+  readOnly?: boolean
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -41,26 +44,31 @@ export function AssigneePicker({
               <TooltipContent>{t("assignees.primary")}</TooltipContent>
             </Tooltip>
           )}
-          <button
-            type="button"
-            className="text-muted-foreground hover:text-destructive"
-            onClick={() => onRemove(a.userId)}
-            aria-label={t("assignees.remove", { name: a.name })}
-          >
-            <XIcon className="size-3" />
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              className="text-muted-foreground hover:text-destructive"
+              onClick={() => onRemove(a.userId)}
+              aria-label={t("assignees.remove", { name: a.name })}
+            >
+              <XIcon className="size-3" />
+            </button>
+          )}
         </div>
       ))}
 
-      <UserSearchPopover excludeUserIds={assignees.map((a) => a.userId)} onPick={onAdd}>
-        <button
-          type="button"
-          className="flex size-6 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary"
-          aria-label={t("assignees.add")}
-        >
-          <PlusIcon className="size-3.5" />
-        </button>
-      </UserSearchPopover>
+      {readOnly && assignees.length === 0 && <span className="text-xs text-muted-foreground">{t("assignees.unassigned")}</span>}
+      {!readOnly && (
+        <UserSearchPopover excludeUserIds={assignees.map((a) => a.userId)} onPick={onAdd}>
+          <button
+            type="button"
+            className="flex size-6 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary"
+            aria-label={t("assignees.add")}
+          >
+            <PlusIcon className="size-3.5" />
+          </button>
+        </UserSearchPopover>
+      )}
     </div>
   )
 }

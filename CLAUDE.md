@@ -111,6 +111,7 @@ Closed     → (전이 불가)
 ```
 
 - 허용되지 않는 전이는 400.
+- **종료(Closed) 티켓은 읽기 전용** (2026-12-28, 사용자 결정): 수정(PATCH 두 개)·담당자 추가·댓글·첨부 추가/삭제를 서비스마다 `Messages.TicketClosed`(400)로 거부하고, 상세 모달은 입력칸을 숨기거나 잠근다(`isClosed`/`readOnly`). **티켓을 바꾸는 API를 새로 만들면 같은 검사를 넣을 것.** 버전 충돌(409)을 먼저 검사하므로 오래된 화면에서 저장하면 충돌로 안내된다. 테스트 `tests/Itsm.Api.Tests/Tickets/ClosedTicketTests.cs`.
 - `Reopened`로 갈 때는 `Reason` 필수.
 - `Resolved`로 바뀌는 순간 `ResolvedAt` 세팅.
 - `PingPongReason` 설정/해제 시마다 `TicketStatusEvent`에 `IsSlaPauseEvent=true`로 기록.

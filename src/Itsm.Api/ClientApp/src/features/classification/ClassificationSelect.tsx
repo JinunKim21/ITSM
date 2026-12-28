@@ -15,6 +15,7 @@ export function ClassificationSelect({
   onChange,
   placeholder,
   className,
+  disabled,
 }: {
   id?: string
   items: ClassificationItemDto[] | undefined
@@ -22,11 +23,12 @@ export function ClassificationSelect({
   onChange: (id: number) => void
   placeholder?: string
   className?: string
+  disabled?: boolean
 }) {
   const options = (items ?? []).filter((i) => i.isActive || i.id === value)
 
   return (
-    <Select value={value == null ? "" : String(value)} onValueChange={(v) => onChange(Number(v))}>
+    <Select value={value == null ? "" : String(value)} onValueChange={(v) => onChange(Number(v))} disabled={disabled}>
       <SelectTrigger id={id} size="sm" className={cn("w-full", className)}>
         <SelectValue placeholder={placeholder ?? t("ticket.new.select")} />
       </SelectTrigger>

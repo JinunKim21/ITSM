@@ -178,6 +178,10 @@ public class TicketService : ITicketService
         // 업무 규칙 검사보다 먼저: 오래된 화면에서 보낸 저장은 "규칙 위반"이 아니라 충돌(409)로 안내한다.
         TicketVersion.EnsureMatches(ticket, expectedVersion);
 
+        // 종료된 티켓은 읽기 전용(댓글·첨부·담당자 추가·상태 변경 API도 같은 규칙).
+        if (ticket.Status == TicketStatus.Closed)
+            return ServiceResult<TicketDetailDto>.Fail(Messages.TicketClosed);
+
         // ---- 1) 전부 검사 (아직 아무것도 바꾸지 않음) ----
         if (request.Title != null && string.IsNullOrWhiteSpace(request.Title))
             return ServiceResult<TicketDetailDto>.Fail(Messages.TitleEmpty);

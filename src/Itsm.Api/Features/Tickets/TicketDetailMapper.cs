@@ -84,7 +84,7 @@ public static class TicketDetailMapper
                 .ToList(),
             Attachments = ticket.Attachments
                 .OrderBy(a => a.AddedAt).ThenBy(a => a.Id)
-                .Select(a => AttachmentDto.From(a, AttachmentRules.CanDelete(a, ticket.Assignees, viewer)))
+                .Select(a => AttachmentDto.From(a, ticket.Status != TicketStatus.Closed && AttachmentRules.CanDelete(a, ticket.Assignees, viewer)))
                 .ToList(),
             IsSlaPaused = ticket.PingPongReason != null,
             IsOverdue = SlaCalculator.ComputeIsOverdue(ticket, pausedDuration, slaPolicies),

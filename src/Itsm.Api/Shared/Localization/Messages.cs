@@ -68,6 +68,7 @@ public static class Messages
     public static string EmptyListItem => T("담당자·참조자·첨부 링크 목록에 빈 값이 있습니다.", "The assignee, observer or link list contains an empty item.");
 
     // ---- 티켓 ----
+    public static string TicketClosed => T("종료된 티켓은 수정하거나 댓글을 남길 수 없습니다.", "Closed tickets can't be changed or commented on.");
     public static string TitleTooLong(int max) => T($"제목은 {max:N0}자까지 입력할 수 있습니다.", $"The title can be up to {max:N0} characters.");
     public static string DescriptionTooLong(int max) => T($"요청 내용은 {max:N0}자까지 입력할 수 있습니다.", $"The request details can be up to {max:N0} characters.");
     public static string TitleRequired => T("Title은 필수입니다.", "Title is required.");
