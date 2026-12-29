@@ -9,7 +9,7 @@ using Itsm.Api.Shared;
 namespace Itsm.Api.Features.Tickets;
 
 /// <summary>
-/// Ticket 엔티티(Requester/System/Category/Assignees/Observers/Comments/StatusEvents가 Include된 상태) → TicketDetailDto 변환.
+/// Ticket 엔티티(Requester/System/Category/Assignees/Observers/Comments/StatusEvents/FieldChanges가 Include된 상태) → TicketDetailDto 변환.
 /// 담당자·참조자·상태 변경 API도 모두 변경 후 상세 DTO를 돌려주므로 공용으로 분리했다.
 /// </summary>
 public static class TicketDetailMapper
@@ -19,7 +19,7 @@ public static class TicketDetailMapper
     {
         var canViewInternal = InternalNoteAccess.CanView(ticket.Assignees, viewer?.Id);
 
-        // 댓글(TicketComment)과 상태변경 로그(TicketStatusEvent)는 DB에서는 분리된 테이블이지만,
+        // 댓글(TicketComment)·상태변경 로그(TicketStatusEvent)·필드 변경 이력(TicketFieldChange)은 DB에서는 분리된 테이블이지만,
         // 상세 화면 타임라인에서만 시간순으로 병합한다 (설계 원칙, CLAUDE.md 참고).
         var timeline = new List<TicketTimelineEntryDto>();
 
@@ -49,6 +49,18 @@ public static class TicketDetailMapper
             Reason = e.Reason,
             SystemReason = e.SystemReason,
             SystemReasonValue = e.SystemReasonValue
+        }));
+
+        timeline.AddRange(ticket.FieldChanges.OrderBy(c => c.Id).Select(c => new TicketTimelineEntryDto
+        {
+            Kind = "FieldChange",
+            CreatedAt = c.CreatedAt,
+            FieldChangeId = c.Id,
+            Field = c.Field,
+            OldValue = c.OldValue,
+            NewValue = c.NewValue,
+            ChangedById = c.ChangedById,
+            ChangedByName = c.ChangedBy.Name
         }));
 
         timeline = timeline.OrderBy(e => e.CreatedAt).ToList();

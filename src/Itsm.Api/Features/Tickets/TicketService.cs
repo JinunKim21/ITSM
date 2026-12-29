@@ -22,7 +22,7 @@ public interface ITicketService
     Task<ServiceResult<TicketDetailDto>> CreateTicketAsync(int createdByUserId, CreateTicketRequest request, CancellationToken ct = default);
 
     /// <summary>상세 모달의 "저장": 일반 필드·상태·핑퐁 사유·담당자·참조자를 한 트랜잭션으로 바꾼다.</summary>
-    /// <param name="actorUserId">변경한 사람 = 현재 로그인 사용자(상태 이벤트의 행위자). 컨트롤러가 넘긴다.</param>
+    /// <param name="actorUserId">변경한 사람 = 현재 로그인 사용자(상태 이벤트·변경 이력의 행위자). 컨트롤러가 넘긴다.</param>
     /// <param name="expectedVersion">클라이언트가 보고 있던 버전(If-Match). null이면 검사 안 함. 다르면 VersionConflictException(→ 409).</param>
     Task<ServiceResult<TicketDetailDto>> UpdateTicketAsync(int ticketId, int actorUserId, UpdateTicketRequest request, byte[]? expectedVersion = null, CancellationToken ct = default);
 }
@@ -51,6 +51,7 @@ public class TicketService : ITicketService
             .Include(t => t.Comments).ThenInclude(c => c.Author)
             .Include(t => t.Comments).ThenInclude(c => c.Mentions)
             .Include(t => t.StatusEvents).ThenInclude(e => e.ChangedBy)
+            .Include(t => t.FieldChanges).ThenInclude(c => c.ChangedBy)
             .Include(t => t.Attachments).ThenInclude(a => a.AddedBy)
             .AsSplitQuery()
             .FirstOrDefaultAsync(t => t.Id == ticketId, ct);
@@ -222,6 +223,7 @@ public class TicketService : ITicketService
         var now = DateTime.UtcNow;
         var statusBefore = ticket.Status;
         var assigneeIdsBefore = ticket.Assignees.Select(a => a.UserId).ToHashSet();
+        var fieldsBefore = FieldChangeRecorder.Capture(ticket);
         var changed = false;
 
         // 상태 규칙 검사(StatusChange)도 실패하면 아무것도 바꾸지 않으므로, 일반 필드보다 먼저 한다.
@@ -254,6 +256,7 @@ public class TicketService : ITicketService
 
         if (changed)
         {
+            await FieldChangeRecorder.RecordAsync(_db, ticket, fieldsBefore, actorUserId, now, ct);
             ticket.UpdatedAt = now;
             await _db.SaveChangesAsync(ct);
             await tx.CommitAsync(CancellationToken.None);

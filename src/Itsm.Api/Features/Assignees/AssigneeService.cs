@@ -13,7 +13,8 @@ namespace Itsm.Api.Features.Assignees;
 /// </summary>
 public interface IAssigneeService
 {
-    Task<ServiceResult<TicketDetailDto>> AddAssigneeAsync(int ticketId, AddAssigneeRequest request, CancellationToken ct = default);
+    /// <param name="actorUserId">지정한 사람 = 현재 로그인 사용자(변경 이력의 행위자). 컨트롤러가 넘긴다.</param>
+    Task<ServiceResult<TicketDetailDto>> AddAssigneeAsync(int ticketId, int actorUserId, AddAssigneeRequest request, CancellationToken ct = default);
 }
 
 public class AssigneeService : IAssigneeService
@@ -27,7 +28,7 @@ public class AssigneeService : IAssigneeService
         _tickets = tickets;
     }
 
-    public async Task<ServiceResult<TicketDetailDto>> AddAssigneeAsync(int ticketId, AddAssigneeRequest request, CancellationToken ct = default)
+    public async Task<ServiceResult<TicketDetailDto>> AddAssigneeAsync(int ticketId, int actorUserId, AddAssigneeRequest request, CancellationToken ct = default)
     {
         var ticket = await _db.Tickets.Include(t => t.Assignees).FirstOrDefaultAsync(t => t.Id == ticketId, ct);
         if (ticket == null)
@@ -42,6 +43,7 @@ public class AssigneeService : IAssigneeService
 
         var existing = ticket.Assignees.FirstOrDefault(a => a.UserId == request.UserId);
         var now = DateTime.UtcNow;
+        var fieldsBefore = FieldChangeRecorder.Capture(ticket);
 
         // "추가"는 대표를 빼앗지 않는다: 이미 대표인 사람을 IsPrimary=false로 다시 추가해도(게시판 일괄 지정) 대표 유지.
         // 담당자가 아무도 없던 티켓이면 첫 담당자가 대표가 된다(대표 없는 티켓이 생기지 않게).
@@ -85,6 +87,7 @@ public class AssigneeService : IAssigneeService
             });
         }
 
+        await FieldChangeRecorder.RecordAsync(_db, ticket, fieldsBefore, actorUserId, now, ct);
         ticket.UpdatedAt = now;
         await _db.SaveChangesAsync(ct);
         await tx.CommitAsync(CancellationToken.None);

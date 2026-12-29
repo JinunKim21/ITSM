@@ -58,7 +58,7 @@ public class ClosedTicketTests
 
         await using (var db = _db.CreateContext())
             AssertClosed(await new AssigneeService(db, Tickets(db, actor))
-                .AddAssigneeAsync(id, new AddAssigneeRequest { UserId = actor }));
+                .AddAssigneeAsync(id, actor, new AddAssigneeRequest { UserId = actor }));
 
         // 상태를 그대로 보내고 지연 사유만 지우는 요청도 거부한다(전엔 최근 변경 시각이 바뀌었음).
         await using (var db = _db.CreateContext())

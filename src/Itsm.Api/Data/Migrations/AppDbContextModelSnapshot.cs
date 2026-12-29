@@ -365,6 +365,45 @@ namespace Itsm.Api.Data.Migrations
                     b.ToTable("TicketComments");
                 });
 
+            modelBuilder.Entity("Itsm.Api.Domain.TicketFieldChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ChangedById")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("OldValue")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedById");
+
+                    b.HasIndex("TicketId", "CreatedAt");
+
+                    b.ToTable("TicketFieldChanges");
+                });
+
             modelBuilder.Entity("Itsm.Api.Domain.TicketObserver", b =>
                 {
                     b.Property<int>("TicketId")
@@ -669,6 +708,25 @@ namespace Itsm.Api.Data.Migrations
                     b.Navigation("Ticket");
                 });
 
+            modelBuilder.Entity("Itsm.Api.Domain.TicketFieldChange", b =>
+                {
+                    b.HasOne("Itsm.Api.Domain.User", "ChangedBy")
+                        .WithMany()
+                        .HasForeignKey("ChangedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Itsm.Api.Domain.Ticket", "Ticket")
+                        .WithMany("FieldChanges")
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ChangedBy");
+
+                    b.Navigation("Ticket");
+                });
+
             modelBuilder.Entity("Itsm.Api.Domain.TicketObserver", b =>
                 {
                     b.HasOne("Itsm.Api.Domain.Ticket", "Ticket")
@@ -714,6 +772,8 @@ namespace Itsm.Api.Data.Migrations
                     b.Navigation("Attachments");
 
                     b.Navigation("Comments");
+
+                    b.Navigation("FieldChanges");
 
                     b.Navigation("Observers");
 

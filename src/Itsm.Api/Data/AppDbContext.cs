@@ -16,6 +16,7 @@ public class AppDbContext : DbContext
     public DbSet<TicketComment> TicketComments => Set<TicketComment>();
     public DbSet<CommentMention> CommentMentions => Set<CommentMention>();
     public DbSet<TicketStatusEvent> TicketStatusEvents => Set<TicketStatusEvent>();
+    public DbSet<TicketFieldChange> TicketFieldChanges => Set<TicketFieldChange>();
     public DbSet<TicketAttachment> TicketAttachments => Set<TicketAttachment>();
     public DbSet<SlaPolicy> SlaPolicies => Set<SlaPolicy>();
     public DbSet<TicketSystem> TicketSystems => Set<TicketSystem>();
@@ -196,6 +197,26 @@ public class AppDbContext : DbContext
             entity.HasOne(e => e.ChangedBy)
                 .WithMany()
                 .HasForeignKey(e => e.ChangedById)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---- TicketFieldChange (제목·분류·담당자 변경 이력) ----
+        modelBuilder.Entity<TicketFieldChange>(entity =>
+        {
+            entity.Property(c => c.Field).HasConversion<string>().HasMaxLength(30);
+            entity.Property(c => c.OldValue).HasMaxLength(1000);
+            entity.Property(c => c.NewValue).HasMaxLength(1000);
+
+            entity.HasIndex(c => new { c.TicketId, c.CreatedAt });
+
+            entity.HasOne(c => c.Ticket)
+                .WithMany(t => t.FieldChanges)
+                .HasForeignKey(c => c.TicketId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(c => c.ChangedBy)
+                .WithMany()
+                .HasForeignKey(c => c.ChangedById)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

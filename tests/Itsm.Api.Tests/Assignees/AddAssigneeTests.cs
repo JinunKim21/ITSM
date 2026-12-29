@@ -21,7 +21,7 @@ public class AddAssigneeTests
     {
         await using var db = _db.CreateContext();
         var tickets = new TicketService(db, new SlaCalculator(db), new FixedCurrentUser(db, null));
-        var result = await new AssigneeService(db, tickets).AddAssigneeAsync(ticketId, new AddAssigneeRequest { UserId = userId, IsPrimary = isPrimary });
+        var result = await new AssigneeService(db, tickets).AddAssigneeAsync(ticketId, await _db.AnyUserIdAsync(), new AddAssigneeRequest { UserId = userId, IsPrimary = isPrimary });
         Assert.True(result.Succeeded, result.Error);
         return await db.TicketAssignees.AsNoTracking().Where(a => a.TicketId == ticketId).ToListAsync();
     }

@@ -499,3 +499,10 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - 문제: 메일이 티켓 생성 때만 가서 담당자로 지정되거나 멘션돼도 알 수 없었음.
 - 백엔드: `TicketNotificationService`에 `TicketChangedAsync`/`CommentAddedAsync` 추가, 컨트롤러 4개(상세 저장·일괄 상태·일괄 담당자·댓글)에 연결. 메일 모양은 `TicketMailLayout`으로 공용화. 스키마·프론트 변경 없음.
 - 검증: 테스트 146/146(Release, 새 테스트 8건 포함). 가짜 대기열로만 확인 — 실제 SMTP 발송과 Outlook 표시는 확인 안 함.
+
+## 2026-12-29 — 제목·분류·담당자 변경 이력을 활동 내역에 표시 (완료)
+
+- 문제: 담당자, 시스템·카테고리, 제목을 바꿔도 활동 내역에 남지 않았음.
+- 백엔드: `TicketFieldChange`(마이그레이션 `AddTicketFieldChange`)와 `FieldChangeRecorder` 추가. 상세 저장과 일괄 담당자 지정이 변경과 같은 트랜잭션으로 기록하고, 상세 타임라인에 `Kind="FieldChange"`로 병합.
+- 프론트: 활동 내역에 "정보 변경" 탭과 문구(ko/en).
+- 검증: 테스트 150건(새 테스트 4건 포함), `tsc -b`·oxlint·vite build 통과. 브라우저 화면 확인은 안 함. 개발 DB는 API 재시작 시 적용.

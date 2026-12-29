@@ -43,10 +43,29 @@ function systemReasonText(entry: TicketTimelineEntryDto): string | null {
   }
 }
 
+function fieldChangeText(entry: TicketTimelineEntryDto): string {
+  if (!entry.field) return ""
+  return t(`comments.timeline.fieldChange.${entry.field}`, {
+    from: entry.oldValue ?? "—",
+    to: entry.newValue ?? "—",
+  })
+}
+
+function entryText(entry: TicketTimelineEntryDto): string | undefined {
+  switch (entry.kind) {
+    case "Comment":
+      return entry.body
+    case "FieldChange":
+      return fieldChangeText(entry)
+    default:
+      return statusChangeText(entry)
+  }
+}
+
 /** 처음에 보여줄 건수. 나머지는 "이전 활동 더 보기"로 이 단위만큼 펼친다. */
 const PAGE_SIZE = 20
 
-type TimelineFilter = "all" | "Comment" | "Internal" | "StatusChange"
+type TimelineFilter = "all" | "Comment" | "Internal" | "StatusChange" | "FieldChange"
 
 /** "내부 대화"는 이 티켓의 담당자에게만 보인다(서버가 canViewInternalNotes로 알려줌). "댓글"은 공개·내부를 모두 포함. */
 const FILTERS: { value: TimelineFilter; internalOnly?: boolean }[] = [
@@ -54,6 +73,7 @@ const FILTERS: { value: TimelineFilter; internalOnly?: boolean }[] = [
   { value: "Comment" },
   { value: "Internal", internalOnly: true },
   { value: "StatusChange" },
+  { value: "FieldChange" },
 ]
 
 function matchesFilter(entry: TicketTimelineEntryDto, filter: TimelineFilter): boolean {
@@ -63,7 +83,7 @@ function matchesFilter(entry: TicketTimelineEntryDto, filter: TimelineFilter): b
 }
 
 /**
- * 활동 내역(댓글 + 상태 변경 이력). 최신이 위로 오도록 내림차순으로 표시하고,
+ * 활동 내역(댓글 + 상태 변경 + 제목·분류·담당자 변경 이력). 최신이 위로 오도록 내림차순으로 표시하고,
  * 최근 PAGE_SIZE건만 그린 뒤 "이전 활동 더 보기"로 펼친다.
  * 데이터는 상세 DTO로 전부 받아오고 화면에서만 잘라낸다(서버 페이징 아님).
  * 다른 티켓으로 이동하면 필터/펼친 상태를 초기화하도록 부모에서 key={ticket.id}를 준다.
@@ -91,6 +111,7 @@ export function CommentTimeline({
       Comment: timeline.filter((e) => matchesFilter(e, "Comment")).length,
       Internal: timeline.filter((e) => matchesFilter(e, "Internal")).length,
       StatusChange: timeline.filter((e) => matchesFilter(e, "StatusChange")).length,
+      FieldChange: timeline.filter((e) => matchesFilter(e, "FieldChange")).length,
     }),
     [timeline],
   )
@@ -151,7 +172,7 @@ function TimelineList({ entries: sorted }: { entries: TicketTimelineEntryDto[] }
         const isLast = idx === sorted.length - 1
         const isComment = entry.kind === "Comment"
         return (
-          <div key={`${entry.kind}-${entry.commentId ?? entry.statusEventId}-${entry.createdAt}`} className="relative flex gap-2.5 pb-4">
+          <div key={`${entry.kind}-${entry.commentId ?? entry.statusEventId ?? entry.fieldChangeId}-${entry.createdAt}`} className="relative flex gap-2.5 pb-4">
             {!isLast && <span className="absolute top-4 bottom-0 left-[5px] w-px bg-border" />}
             <span
               className={cn(
@@ -181,7 +202,7 @@ function TimelineList({ entries: sorted }: { entries: TicketTimelineEntryDto[] }
                 </span>
               </div>
               <div className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
-                {isComment ? entry.body : statusChangeText(entry)}
+                {entryText(entry)}
               </div>
             </div>
           </div>

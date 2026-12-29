@@ -6,7 +6,7 @@ import type { PingPongReason, TicketStatus } from "@/shared/api/types"
 // 백엔드 Features/Tickets/TicketDtos.cs, TicketTimelineEntryDto.cs와 짝.
 
 export interface TicketTimelineEntryDto {
-  kind: "Comment" | "StatusChange"
+  kind: "Comment" | "StatusChange" | "FieldChange"
   createdAt: string
 
   // kind === "Comment"
@@ -23,6 +23,7 @@ export interface TicketTimelineEntryDto {
   toStatus?: TicketStatus
   pingPongReason?: PingPongReason | null
   isSlaPauseEvent?: boolean
+  /** changedBy*는 FieldChange에도 채워진다 */
   changedById?: number
   changedByName?: string
   /** 사람이 입력한 사유. 시스템 이벤트면 한국어 기록 문장 — 화면은 systemReason이 있으면 그걸 번역해 보여 준다. */
@@ -30,7 +31,22 @@ export interface TicketTimelineEntryDto {
   systemReason?: SystemReason | null
   /** systemReason 문구에 들어가는 값. AutoClosed: 해결 후 경과 일수. */
   systemReasonValue?: number | null
+
+  // kind === "FieldChange" — 값은 바뀐 시점의 이름(번역하지 않음)
+  fieldChangeId?: number
+  field?: TicketChangeField
+  oldValue?: string | null
+  newValue?: string | null
 }
+
+/** 활동 내역에 남는 필드 변경 — 백엔드 Domain/TicketFieldChange.cs와 같게. */
+export type TicketChangeField =
+  | "Title"
+  | "System"
+  | "Category"
+  | "AssigneeAdded"
+  | "AssigneeRemoved"
+  | "PrimaryAssignee"
 
 /** 시스템이 남긴 상태 이벤트의 사유 코드 — 백엔드 Domain/SystemReason.cs와 같게. */
 export type SystemReason = "AutoClosed" | "SlaPauseAutoReleased"

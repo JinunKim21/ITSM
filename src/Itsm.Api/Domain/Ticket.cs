@@ -51,4 +51,5 @@ public class Ticket
     public ICollection<TicketComment> Comments { get; set; } = new List<TicketComment>();
     public ICollection<TicketStatusEvent> StatusEvents { get; set; } = new List<TicketStatusEvent>();
     public ICollection<TicketAttachment> Attachments { get; set; } = new List<TicketAttachment>();
+    public ICollection<TicketFieldChange> FieldChanges { get; set; } = new List<TicketFieldChange>();
 }
