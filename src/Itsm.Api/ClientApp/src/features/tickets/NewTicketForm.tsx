@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react"
+import { useEffect, useState, type FormEvent, type ReactNode } from "react"
 import { toast } from "sonner"
 import { useNavigate } from "react-router-dom"
 import { Button } from "@/components/ui/button"
@@ -38,9 +38,16 @@ function FieldRow({ label, htmlFor, children }: { label: string; htmlFor: string
  * 함께 첨부 링크·담당자·참조자까지 지정하고 한 번의 POST로 만든다. 성공하면 /tickets/{새id}로 이동해
  * 같은 모달이 그대로 상세 보기로 바뀐다.
  * 담당자는 추가한 순서대로 저장되고 첫 번째가 대표 담당자다(대표가 빠지면 다음 사람이 대표 — 서버 규칙과 동일).
+ * 작성 중인 내용이 있는지는 onDirtyChange로 모달에 알리고, 닫기(취소·X·ESC) 확인은 모달이 한곳에서 한다.
  * 요청자는 직접 고른다(등록한 사람과 다를 수 있음 — 대리 접수). 등록한 사람은 서버가 현재 로그인 사용자로 기록한다.
  */
-export function NewTicketForm() {
+export function NewTicketForm({
+  onCancel,
+  onDirtyChange,
+}: {
+  onCancel: () => void
+  onDirtyChange: (isDirty: boolean) => void
+}) {
   const navigate = useNavigate()
   const createTicket = useCreateTicketMutation()
   const [requester, setRequester] = useState<PickedUser | null>(null)
@@ -60,6 +67,23 @@ export function NewTicketForm() {
 
   const assigneeIds = assigneeUsers.map((u) => u.id)
   const assignees: AssigneePickerItem[] = assigneeUsers.map((u, i) => ({ userId: u.id, name: u.name, isPrimary: i === 0 }))
+
+  const isDirty =
+    title.trim().length > 0 ||
+    description.trim().length > 0 ||
+    requester !== null ||
+    systemId !== null ||
+    categoryId !== null ||
+    assigneeUsers.length > 0 ||
+    observers.length > 0 ||
+    links.length > 0 ||
+    hasLinkDraft
+
+  useEffect(() => {
+    onDirtyChange(isDirty)
+    // 티켓을 만들었거나 폼이 닫히면 더 지킬 내용이 없다.
+    return () => onDirtyChange(false)
+  }, [isDirty, onDirtyChange])
 
   const isValid =
     title.trim().length > 0 && description.trim().length > 0 && requester !== null && systemId !== null && categoryId !== null
@@ -223,7 +247,7 @@ export function NewTicketForm() {
 
       {/* 하단 버튼 */}
       <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-7 py-3">
-        <Button type="button" variant="outline" onClick={() => navigate("/")}>
+        <Button type="button" variant="outline" onClick={onCancel}>
           {t("common.cancel")}
         </Button>
         <Button type="submit" disabled={!isValid || createTicket.isPending}>

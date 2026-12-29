@@ -207,6 +207,12 @@ export const en = {
       observers: "Watchers: {{changes}}",
     },
     new: {
+      discard: {
+        title: "Discard this new ticket?",
+        description: "If you close now, everything you've entered will be lost.",
+        confirm: "Discard and close",
+        stay: "Keep writing",
+      },
       badge: "New ticket",
       title: "Create a ticket",
       titleLabel: "Title",

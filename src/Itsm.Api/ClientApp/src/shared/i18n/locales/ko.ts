@@ -203,6 +203,12 @@ export const ko: LocaleShape<typeof en> = {
       observers: "참조자: {{changes}}",
     },
     new: {
+      discard: {
+        title: "작성 중인 내용이 있어요",
+        description: "닫으면 지금까지 입력한 내용이 사라져요. 작성을 그만둘까요?",
+        confirm: "버리고 닫기",
+        stay: "계속 작성",
+      },
       badge: "새 티켓",
       title: "새 티켓 만들기",
       titleLabel: "제목",

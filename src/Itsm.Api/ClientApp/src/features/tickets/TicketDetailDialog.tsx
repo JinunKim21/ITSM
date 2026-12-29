@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -50,26 +50,39 @@ export function TicketDetailDialog() {
   const classifications = useClassificationsQuery().data
   const save = useUpdateTicketMutation(ticket?.id ?? -1)
   const queryClient = useQueryClient()
+  // 새 티켓 작성 모드에서 입력한 내용이 있는지(NewTicketForm이 알려 준다).
+  const [isDraftDirty, setIsDraftDirty] = useState(false)
+  const hasUnsaved = edits.isDirty || isDraftDirty
 
-  // 저장하지 않은 변경이 있으면 새로고침·탭 닫기 때 브라우저 확인 창을 띄운다.
+  // 저장하지 않은 변경이나 작성 중인 새 티켓이 있으면 새로고침·탭 닫기 때 브라우저 확인 창을 띄운다.
   useEffect(() => {
-    if (!edits.isDirty) return
+    if (!hasUnsaved) return
     const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener("beforeunload", onBeforeUnload)
     return () => window.removeEventListener("beforeunload", onBeforeUnload)
-  }, [edits.isDirty])
+  }, [hasUnsaved])
 
   /** 저장하지 않은 변경을 버려도 되는지(모달 닫기·다른 티켓으로 이동 전). */
   const confirm = useConfirm()
-  const confirmDiscard = async () =>
-    !edits.isDirty ||
-    (await confirm({
+  const confirmDiscard = async () => {
+    if (isDraftDirty) {
+      return confirm({
+        title: t("ticket.new.discard.title"),
+        description: t("ticket.new.discard.description"),
+        confirmText: t("ticket.new.discard.confirm"),
+        cancelText: t("ticket.new.discard.stay"),
+        destructive: true,
+      })
+    }
+    if (!edits.isDirty) return true
+    return confirm({
       title: t("ticket.unsaved.title"),
       description: t("ticket.unsaved.leaveDescription", { summary: edits.summary.join("\n") }),
       confirmText: t("ticket.unsaved.leave"),
       cancelText: t("ticket.unsaved.stay"),
       destructive: true,
-    }))
+    })
+  }
 
   const goTo = async (path: string) => {
     if (!(await confirmDiscard())) return
@@ -108,7 +121,7 @@ export function TicketDetailDialog() {
   return (
     <Dialog open={id !== undefined} onOpenChange={(open) => !open && close()}>
       <DialogContent className="flex h-[88vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl">
-        {isNew && <NewTicketForm />}
+        {isNew && <NewTicketForm onCancel={close} onDirtyChange={setIsDraftDirty} />}
 
         {!isNew && !ticket && (
           <>
