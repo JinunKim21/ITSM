@@ -1,9 +1,11 @@
 using System.Security.Claims;
 using Itsm.Api.Data;
+using Itsm.Api.Features.Users;
 using Itsm.Api.Shared.Auth;
 using Itsm.Api.Tests.Infrastructure;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Itsm.Api.Tests.Auth;
 
@@ -17,11 +19,96 @@ public class CurrentUserTests
 
     public CurrentUserTests(SqlServerTestDatabase db) => _db = db;
 
-    private static CurrentUser For(AppDbContext db, params Claim[] claims)
+    private static CurrentUser For(AppDbContext db, params Claim[] claims) => ForDirectory(db, new FakeDirectory { IsConfigured = false }, claims);
+
+    private static CurrentUser ForDirectory(AppDbContext db, FakeDirectory directory, params Claim[] claims)
     {
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Test"));
         var http = new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = principal } };
-        return new CurrentUser(http, db);
+        return new CurrentUser(http, db, directory, directory.Cache);
+    }
+
+    private sealed class FakeDirectory : IUserDirectory
+    {
+        public bool IsConfigured { get; init; } = true;
+        public string Department { get; init; } = "";
+        public Exception? Error { get; init; }
+        public int Calls { get; private set; }
+        /// <summary>서버 전체가 함께 쓰는 캐시 — 요청이 바뀌어도 유지된다.</summary>
+        public MemoryCache Cache { get; } = new(new MemoryCacheOptions());
+
+        public Task<IReadOnlyList<DirectoryUser>> SearchAsync(string query, int top, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<DirectoryUser?> GetAsync(string objectId, CancellationToken ct)
+        {
+            Calls++;
+            return Error != null
+                ? throw Error
+                : Task.FromResult<DirectoryUser?>(new(objectId, "디렉터리 이름", "x@example.com", Department, null));
+        }
+    }
+
+    private async Task<string> DepartmentOfAsync(string oid)
+    {
+        await using var db = _db.CreateContext();
+        return await db.Users.Where(u => u.EntraObjectId == oid).Select(u => u.Department).SingleAsync();
+    }
+
+    [Fact]
+    public async Task 처음_로그인하면_부서를_디렉터리에서_채운다()
+    {
+        var oid = Guid.NewGuid().ToString();
+        var directory = new FakeDirectory { Department = "정보전략팀" };
+        await using var db = _db.CreateContext();
+
+        var user = await ForDirectory(db, directory, new("oid", oid), new("preferred_username", NewEmail()), new("name", "홍길동")).GetAsync();
+
+        Assert.Equal("정보전략팀", user!.Department);
+        Assert.Equal("홍길동", user.Name);
+        Assert.Equal("정보전략팀", await DepartmentOfAsync(oid));
+    }
+
+    [Theory]
+    [InlineData("", "정보전략팀", 1)]      // 예전에 빈 부서로 등록된 사람도 다음 접속 때 채워진다
+    [InlineData("기존팀", "기존팀", 0)]    // 이미 있으면 묻지도 덮어쓰지도 않는다
+    public async Task 이미_등록된_사람은_부서가_비어_있을_때만_채운다(string before, string after, int calls)
+    {
+        var oid = Guid.NewGuid().ToString();
+        await using var db = _db.CreateContext();
+        db.Users.Add(new() { Name = "기존", Email = NewEmail(), Department = before, EntraObjectId = oid });
+        await db.SaveChangesAsync();
+        var directory = new FakeDirectory { Department = "정보전략팀" };
+
+        await ForDirectory(db, directory, new Claim("oid", oid)).GetAsync();
+
+        Assert.Equal(after, await DepartmentOfAsync(oid));
+        Assert.Equal(calls, directory.Calls);
+    }
+
+    public static TheoryData<Exception?> 부서를_못_얻는_경우 => new()
+    {
+        null, // 디렉터리에도 부서가 없음
+        new DirectoryUnavailableException("실패"),
+        new OperationCanceledException("시간 초과"),
+    };
+
+    [Theory]
+    [MemberData(nameof(부서를_못_얻는_경우))]
+    public async Task 부서를_못_얻어도_로그인되고_요청마다_다시_묻지_않는다(Exception? error)
+    {
+        var oid = Guid.NewGuid().ToString();
+        var email = NewEmail();
+        var directory = new FakeDirectory { Error = error };
+
+        for (var i = 0; i < 2; i++)
+        {
+            await using var db = _db.CreateContext();
+            Assert.NotNull(await ForDirectory(db, directory, new("oid", oid), new("preferred_username", email)).GetAsync());
+        }
+
+        Assert.Equal("", await DepartmentOfAsync(oid));
+        Assert.Equal(1, directory.Calls);
     }
 
     private static string NewEmail() => $"new-{Guid.NewGuid():N}@example.com";
