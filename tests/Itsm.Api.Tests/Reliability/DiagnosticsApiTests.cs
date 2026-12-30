@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Itsm.Api.Tests.Reliability;
 
-/// <summary>예상 못 한 오류의 응답·파일 로그.</summary>
+/// <summary>상태 확인 주소, 예상 못 한 오류의 응답·파일 로그.</summary>
 [Collection(SqlServerCollection.Name)]
 public class DiagnosticsApiTests(SqlServerTestDatabase database) : IDisposable
 {
@@ -87,5 +87,34 @@ public class DiagnosticsApiTests(SqlServerTestDatabase database) : IDisposable
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(LogLevel logLevel) => true;
         public void Log<TState>(LogLevel level, EventId id, TState state, Exception? ex, Func<TState, Exception?, string> f) => Count++;
+    }
+
+    [Fact]
+    public async Task DB가_정상이면_둘_다_200()
+    {
+        await using var factory = DevFactory();
+        using var client = factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/live")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/ready")).StatusCode);
+    }
+
+    [Fact]
+    public async Task 운영에서_DB가_안_되면_로그인_없이도_ready만_503이고_원인은_숨긴다()
+    {
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseEnvironment("Production");
+            b.UseSetting("ConnectionStrings:DefaultConnection",
+                "Server=(localdb)\\MSSQLLocalDB;Database=ItsmTests_DoesNotExist;Trusted_Connection=True;Connect Timeout=1;ConnectRetryCount=0");
+        });
+        using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/live")).StatusCode);
+        var ready = await client.GetAsync("/health/ready");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, ready.StatusCode);
+        Assert.Equal("Unhealthy", await ready.Content.ReadAsStringAsync());
+        // 다른 API는 여전히 로그인 필수
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/me")).StatusCode);
     }
 }

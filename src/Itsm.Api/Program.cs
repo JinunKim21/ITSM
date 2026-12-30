@@ -34,6 +34,10 @@ builder.AddFileLog();
 // 예상하지 못한 예외 → 로그 + 500 { message, errorId }.
 builder.Services.AddExceptionHandler<UnexpectedErrorHandler>();
 
+// 상태 확인 주소 /health/live, /health/ready (아래 MapHealthChecks).
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"], timeout: TimeSpan.FromSeconds(5));
+
 // Add services to the container.
 
 builder.Services.AddControllers(options =>
@@ -191,6 +195,12 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// 상태 확인(감시 도구용). 로그인 없이 볼 수 있으므로 본문은 Healthy/Unhealthy 한 단어뿐이고 자세한 원인은 로그에만 남는다.
+//   live  = 프로세스가 응답하는지(DB는 보지 않음 — DB가 죽었다고 앱을 재시작할 필요는 없으므로)
+//   ready = DB까지 연결되는지(안 되면 503)
+app.MapHealthChecks("/health/live", new() { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new() { Predicate = c => c.Tags.Contains("ready") }).AllowAnonymous();
 
 // /api 이하로 들어왔지만 어떤 컨트롤러 액션과도 매칭되지 않는 요청(예: /api/does-not-exist)은
 // "존재하지 않는 API 엔드포인트"이지 SPA 클라이언트 사이드 라우트가 아니다. 아래 MapFallbackToFile이 쓰는
