@@ -39,6 +39,7 @@ itsm/
 │       │   ├── Sla/             SlaCalculator(정지시간·초과 판정) + AutoCloseBackgroundService
 │       │   ├── Classification/  티켓 분류(시스템·카테고리) 목록 조회 + 관리자 편집
 │       │   ├── Assignees/  Observers/  Attachments/  Comments/  SavedViews/  Me/  Export(Excel/CSV)
+│       │   ├── ClientErrors/    화면 오류를 서버 로그로 받는 API
 │       │   ├── Admin/           관리자 페이지 API(SLA 정책·전역 설정·관리자 지정·변경 이력) + AdminOnly 필터 + 첫 관리자 부트스트랩
 │       ├── Shared/          ← ServiceResult, ApiControllerBase(에러 응답 변환), EnumLabels
 │       ├── Hubs/           ← SignalR (Phase 1: 폴더만, 구현은 TODO)
@@ -307,6 +308,14 @@ SLA 정지 누적 시간을 엔티티 컬럼에 캐싱하지 않고, `TicketStat
   - **변경 이력**: SLA 변경 Target은 이제 카테고리 이름 그대로. 예전 기록(`"Bug/Error/Urgent"`, 필드 `FirstResponseHours`)은 화면(`ChangeLogPanel`)이 끝이 `/Normal`·`/Urgent`일 때만 나눠 "Bug/Error · 긴급"으로 보여 준다(카테고리 이름에도 `/`가 있어서). 문구는 locales `admin.logs.legacyPriority`.
   - 메일 제목의 `[긴급]`, 본문 우선순위 줄, 게시판 우선순위 컬럼·필터·정렬·그룹, 새 티켓·상세의 우선순위, `PriorityDot`을 없앴다. **색 토큰 `priority-*`는 남겼다** — `priority-normal`이 로고·링크·대표 별 등 info 강조색으로 쓰이고 있어서(`docs/design-tokens.md` 5절 예외 메모).
 
+- **장애 대응: 파일 로그·상태 확인·DB 재시도·화면 오류 처리** (2026-12-30): DB 백업은 운영 시작 후 정하기로 함(아래 "앞으로 필요한 것").
+  - **DB 순간 끊김 재시도** `Data/DbRetry`: 조회와 SaveChanges 한 번은 EF가 자동 재시도(최대 3번). **`BeginTransactionAsync`를 직접 부르면 예외가 난다 — 트랜잭션이 필요하면 `DbRetry.InTransactionAsync`를 쓸 것**(티켓 생성·상세 저장·담당자 추가가 씀). 안의 코드는 여러 번 실행될 수 있으므로 엔티티를 안에서 새로 읽거나 만들고 메일 발송 등은 밖에서 한다. 커밋 도중 끊기면 이미 저장됐는지 확인해 티켓이 두 번 생기지 않게 한다. 트랜잭션을 직접 쓰지 않는 저장(댓글 등)은 이 확인이 없어 아주 드물게 두 번 저장될 수 있다(허용).
+  - **파일 로그** `Shared/Diagnostics/FileLog`(Serilog 파일 싱크만, 콘솔·`Logging:LogLevel`은 그대로): `FileLog:Directory`(기본 앱 폴더의 `logs`), `RetainedDays`(30). 운영에서는 `FileLog__Directory`를 앱 폴더 밖으로. **`AddSerilog()`로 바꾸지 말 것** — 파일만 Trace까지 받게 돼 요청 내용(댓글·본문)이 기록된다. 티켓 본문·댓글·비밀번호를 로그에 쓰지 말 것.
+  - **예상 못 한 예외** `UnexpectedErrorHandler` → 500 `{ message, errorId }`, 같은 번호로 로그. 사용자가 떠나 취소된 요청은 남기지 않는다.
+  - **상태 확인**: `GET /health/live`(프로세스), `GET /health/ready`(DB, 안 되면 503). 로그인 불필요, 본문은 한 단어. 이 주소를 주기적으로 확인하고 알리는 감시 도구는 아직 없다.
+  - **화면 오류** `shared/components/ErrorBoundary`: 앱 전체(`main.tsx` → `AppErrorPage`)와 상세 모달(`TicketDetailErrorBoundary` — 게시판은 남음). `shared/lib/errorReport.ts`가 `POST /api/client-errors`로 보내 서버 로그에 남긴다(화면에 보인 번호와 같음, DB 저장 없음).
+  - 테스트 `tests/Itsm.Api.Tests/Reliability`(실제로 DB 세션을 끊어 확인). 테스트에서는 파일 로그를 끈다(`DisableFileLog`).
+
 - **기능별 폴더 재구성** (2026-12-04): 프로세스 이해를 쉽게 하려고 백엔드(레이어별 `Controllers/Services/Contracts`)와 프론트(`api/`, `components/domain/`, `ticket-detail/`)를 기능별 폴더로 바꿨다. 백엔드 `Features/<기능>`과 프론트 `features/<기능>`이 1:1로 같은 이름이다(대응표는 `PROJECT_SUMMARY.md` 12장). 동작·API URL·DB 스키마는 바뀌지 않았다.
   - 백엔드: 862줄 `TicketService`를 Board/Tickets/StatusWorkflow/Sla/Assignees/Observers/Comments 서비스로 분할했다. 컨트롤러는 모두 `Shared/ApiControllerBase`를 상속하고 기존 라우트를 그대로 쓴다. 변경 후 상세를 돌려줘야 하는 서비스는 `ITicketService.GetTicketDetailAsync`를 주입받는다. 엔티티→DTO 변환은 각 DTO의 `From()`과 `Tickets/TicketDetailMapper`. `Domain/`, `Data/`는 공유라 그대로.
   - 프론트: 각 기능 폴더에 `api.ts`(API 함수 + 훅)와 `types.ts`를 둔다. 여러 기능이 서로의 캐시를 건드리므로 캐시 키(`shared/api/queryKeys.ts`)와 티켓 변경 mutation의 공통 onSuccess(`shared/api/ticketCache.ts`의 `applyTicketChange`)는 shared에 둔다.
@@ -346,6 +355,9 @@ GET    /api/auth/login?returnUrl=  Entra 로그인 시작 (익명 허용, 로그
 POST   /api/auth/logout            쿠키 + Entra 로그아웃 (익명 허용)
 # 인증 방식이 설정돼 있으면 위 두 개를 뺀 모든 API·화면이 로그인 필수 (미로그인 API는 401)
 
+POST   /api/client-errors        화면 오류를 서버 로그에 남김 { errorId, message, stack, componentStack, path } → 204
+GET    /health/live, /health/ready   상태 확인(로그인 불필요)
+
 GET    /api/saved-views              내 저장된 뷰 (소유자 = 현재 로그인 사용자)
 POST   /api/saved-views
 DELETE /api/saved-views/{id}         내 뷰 삭제 (204). 없거나 남의 뷰면 404
@@ -378,5 +390,5 @@ PUT    /api/admin/classifications/{systems|categories}/order      { ids } 전체
 
 ## 앞으로 필요한 것 (메모, 미구현)
 
-
+- **DB 백업** (2026-12-30, 사용자 결정: 운영 시작 후 정함): 정할 것은 잃어도 되는 데이터 범위(하루치면 매일 전체 백업, 더 짧으면 로그 백업 추가), 보관 기간, DB 서버가 아닌 곳에 사본 두기, 복원 연습. SQL Server Express면 예약 실행(Agent)이 없어 Windows 작업 스케줄러를 쓴다.
 - **SLA 정책 소급 적용 여부 재검토**: 지금은 정책을 바꾸면 진행 중·해결됨 티켓에도 바로 적용된다(`AutoCloseBackgroundService`와 `IsOverdue` 계산이 매번 정책 테이블을 새로 읽음 — 관리자 페이지 안내 문구에도 그렇게 적혀 있음). 해결 시점 규칙을 고정하려면 `Resolved` 전이 시점에 자동종료 예정 시각을 티켓에 저장하는 방식으로 바꿔야 한다.
