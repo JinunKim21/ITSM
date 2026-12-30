@@ -20,6 +20,21 @@ export const en = {
     lessThanHour: "less than 1 hour",
   },
 
+  errors: {
+    errorId: "Error ID {{id}}",
+    app: {
+      title: "Something went wrong",
+      description: "This page couldn't be displayed. Reload to try again. If it keeps happening, send the error ID below to the IT team.",
+      reload: "Reload",
+      home: "Go to home",
+    },
+    ticket: {
+      title: "Couldn't display this ticket",
+      description: "Try again. If it keeps happening, send the error ID below to the IT team. Any unsaved changes were lost.",
+      retry: "Try again",
+    },
+  },
+
   enums: {
     status: {
       Received: "Received",

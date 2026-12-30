@@ -11,6 +11,7 @@ import { SavedViewTabs } from "@/features/saved-views/SavedViewTabs"
 import { selectBoardQuery, setPage, setSelected, showMoreInGroup } from "./boardSlice"
 import { buildMockTicketListResponse } from "./mockTickets"
 import { TicketDetailDialog } from "@/features/tickets/TicketDetailDialog"
+import { TicketDetailErrorBoundary } from "@/features/tickets/TicketDetailErrorBoundary"
 import { Trans } from "react-i18next"
 import { t } from "@/shared/i18n"
 
@@ -103,7 +104,9 @@ export function BoardPage() {
         </>
       )}
 
-      <TicketDetailDialog />
+      <TicketDetailErrorBoundary>
+        <TicketDetailDialog />
+      </TicketDetailErrorBoundary>
     </div>
   )
 }

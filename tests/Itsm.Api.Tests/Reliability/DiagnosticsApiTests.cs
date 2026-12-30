@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Itsm.Api.Features.Board;
 using Itsm.Api.Shared.Diagnostics;
@@ -12,7 +13,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Itsm.Api.Tests.Reliability;
 
-/// <summary>상태 확인 주소, 예상 못 한 오류의 응답·파일 로그.</summary>
+/// <summary>상태 확인 주소, 예상 못 한 오류의 응답·파일 로그, 화면 오류 보고.</summary>
 [Collection(SqlServerCollection.Name)]
 public class DiagnosticsApiTests(SqlServerTestDatabase database) : IDisposable
 {
@@ -87,6 +88,28 @@ public class DiagnosticsApiTests(SqlServerTestDatabase database) : IDisposable
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(LogLevel logLevel) => true;
         public void Log<TState>(LogLevel level, EventId id, TState state, Exception? ex, Func<TState, Exception?, string> f) => Count++;
+    }
+
+    [Fact]
+    public async Task 화면_오류를_로그에_남기고_가짜_로그_줄은_만들지_못한다()
+    {
+        await using var factory = DevFactory();
+        using var client = factory.CreateClient();
+
+        var res = await client.PostAsJsonAsync("/api/client-errors", new
+        {
+            errorId = "ABCD1234",
+            message = "TypeError: x\n2026-01-01 00:00:00.000 +09:00 [INF] 가짜 줄",
+            stack = new string('s', 10_000),
+            path = "/tickets/1",
+        });
+
+        Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
+        var log = ReadLog();
+        Assert.Contains("ABCD1234", log);
+        Assert.Contains("/tickets/1", log);
+        Assert.DoesNotContain("\n2026-01-01", log);
+        Assert.DoesNotContain(new string('s', 4_001), log);
     }
 
     [Fact]

@@ -22,6 +22,21 @@ export const ko: LocaleShape<typeof en> = {
     lessThanHour: "1시간 미만",
   },
 
+  errors: {
+    errorId: "오류 번호 {{id}}",
+    app: {
+      title: "문제가 발생했어요",
+      description: "화면을 표시하지 못했어요. 새로고침해 보고, 계속되면 아래 오류 번호를 IT팀에 알려 주세요.",
+      reload: "새로고침",
+      home: "첫 화면으로",
+    },
+    ticket: {
+      title: "티켓을 표시하지 못했어요",
+      description: "다시 시도해 보고, 계속되면 아래 오류 번호를 IT팀에 알려 주세요. 저장하지 않은 변경은 사라졌어요.",
+      retry: "다시 시도",
+    },
+  },
+
   enums: {
     status: {
       Received: "접수됨",
