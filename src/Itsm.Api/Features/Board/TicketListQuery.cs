@@ -19,6 +19,9 @@ public class TicketListQuery
     public List<int>? CategoryIds { get; set; }
     public int? AssigneeId { get; set; }
 
+    /// <summary>이 사용자가 요청자인 티켓만("내 요청" 탭).</summary>
+    public int? RequesterId { get; set; }
+
     /// <summary>이 사용자가 참조자로 걸린 티켓만.</summary>
     public int? ObserverId { get; set; }
     public bool? PingPongOnly { get; set; }

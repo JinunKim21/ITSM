@@ -15,6 +15,7 @@ export function ticketFilterParams(query: TicketListQuery) {
     systemId: query.systemIds.join(","),
     categoryId: query.categoryIds.join(","),
     assigneeId: query.assigneeId,
+    requesterId: query.requesterId,
     observerId: query.observerId,
     pingPongOnly: query.pingPongOnly ? true : undefined,
     includeAllClosed: query.includeAllClosed ? true : undefined,

@@ -14,6 +14,7 @@ public class TicketListQueryParams
     public string? SystemId { get; set; }
     public string? CategoryId { get; set; }
     public int? AssigneeId { get; set; }
+    public int? RequesterId { get; set; }
     public int? ObserverId { get; set; }
     public bool? PingPongOnly { get; set; }
     public bool? IncludeAllClosed { get; set; }
@@ -47,6 +48,7 @@ public class TicketListQueryParams
             SystemIds = systemIds,
             CategoryIds = categoryIds,
             AssigneeId = AssigneeId,
+            RequesterId = RequesterId,
             ObserverId = ObserverId,
             PingPongOnly = PingPongOnly,
             IncludeAllClosed = IncludeAllClosed == true,

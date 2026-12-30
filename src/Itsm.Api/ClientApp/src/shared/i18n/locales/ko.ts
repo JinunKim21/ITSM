@@ -135,6 +135,7 @@ export const ko: LocaleShape<typeof en> = {
     quick: {
       all: "전체",
       mine: "내 담당",
+      requested: "내 요청",
       observing: "내 참조",
       pingpong: "핑퐁 지연중",
       overdue: "SLA 초과",

@@ -49,9 +49,10 @@ export interface TicketListQuery {
   /** 카테고리 id 목록(쿼리 categoryId=3) */
   categoryIds: number[]
   assigneeId: number | null
+  requesterId: number | null
   observerId: number | null
   pingPongOnly: boolean
-  /** false면 종료 티켓은 종료된 지 7일 이내만(서버 기본). true면 종료 티켓 전부("종료" 탭). */
+  /** false면 종료 티켓은 종료된 지 7일 이내만(서버 기본). true면 종료 티켓 전부("종료"·"내 요청" 탭). */
   includeAllClosed: boolean
   slaState: SlaStateOption
   search: string

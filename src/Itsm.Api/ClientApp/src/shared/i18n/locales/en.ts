@@ -139,6 +139,7 @@ export const en = {
     quick: {
       all: "All",
       mine: "My tickets",
+      requested: "Requested by me",
       observing: "Watching",
       pingpong: "Waiting (paused)",
       overdue: "SLA overdue",

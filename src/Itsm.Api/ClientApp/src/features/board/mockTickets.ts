@@ -210,6 +210,7 @@ export function buildMockTicketListResponse(query: TicketListQuery): TicketListR
     if (query.systemIds.length > 0 && !query.systemIds.includes(t.systemId)) return false
     if (query.categoryIds.length > 0 && !query.categoryIds.includes(t.categoryId)) return false
     if (query.assigneeId !== null && t.primaryAssignee?.userId !== query.assigneeId) return false
+    if (query.requesterId !== null && t.requesterId !== query.requesterId) return false
     if (query.observerId !== null) return false // mock 목록 데이터에는 참조자 정보가 없다("내 참조"는 실제 API로 확인)
     if (query.pingPongOnly && !t.pingPongReason) return false
     if (query.slaState === "overdue" && !t.isOverdue) return false

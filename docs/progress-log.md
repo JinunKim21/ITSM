@@ -506,3 +506,10 @@ dev 프록시(`/api` → `http://localhost:5012`)는 이미 Phase 1~4에서 구�
 - 백엔드: `TicketFieldChange`(마이그레이션 `AddTicketFieldChange`)와 `FieldChangeRecorder` 추가. 상세 저장과 일괄 담당자 지정이 변경과 같은 트랜잭션으로 기록하고, 상세 타임라인에 `Kind="FieldChange"`로 병합.
 - 프론트: 활동 내역에 "정보 변경" 탭과 문구(ko/en).
 - 검증: 테스트 150건(새 테스트 4건 포함), `tsc -b`·oxlint·vite build 통과. 브라우저 화면 확인은 안 함. 개발 DB는 API 재시작 시 적용.
+
+## 2026-12-29 — 게시판 "내 요청" 탭 (완료)
+
+- 문제: 일반 직원이 자기가 요청한 티켓만 모아 볼 방법이 없었음.
+- 목록 조회·내보내기에 `requesterId` 필터 추가, 빠른 뷰 "내 요청"과 저장된 뷰에 연결. 스키마 변경 없음.
+- "내 요청" 탭은 종료 티켓도 7일 제한 없이 전부 표시(사용자 결정, `includeAllClosed`).
+- 테스트 `tests/Itsm.Api.Tests/Board/RequesterFilterTests.cs`. 브라우저 화면 확인은 안 함.
