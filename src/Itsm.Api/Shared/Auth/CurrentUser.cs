@@ -24,14 +24,14 @@ public class CurrentUser : ICurrentUser
     private const string ObjectIdClaim = "oid";
     private const string ObjectIdClaimLong = "http://schemas.microsoft.com/identity/claims/objectidentifier";
 
-    /// <summary>부서를 물을 때 기다리는 최대 시간 — 디렉터리가 느려도 화면이 오래 멈추지 않게.</summary>
+    /// <summary>부서·회사를 물을 때 기다리는 최대 시간 — 디렉터리가 느려도 화면이 오래 멈추지 않게.</summary>
     private static readonly TimeSpan DirectoryTimeout = TimeSpan.FromSeconds(3);
 
     private readonly IHttpContextAccessor _http;
     private readonly AppDbContext _db;
     private readonly IUserDirectory _directory;
     private readonly IMemoryCache _cache;
-    private const int MaxDepartmentLength = 200; // Users.Department 열 길이
+    private const int MaxLength = 200; // Users.Department·Company 열 길이
     private User? _cached;
     private bool _resolved;
 
@@ -47,24 +47,25 @@ public class CurrentUser : ICurrentUser
     {
         if (_resolved) return _cached;
         _cached = await ResolveAsync(ct);
-        if (_cached != null) await FillDepartmentAsync(_cached, ct);
+        if (_cached != null) await FillFromDirectoryAsync(_cached, ct);
         _resolved = true;
         return _cached;
     }
 
     /// <summary>
-    /// 로그인 토큰에는 부서가 없어서, 비어 있으면 회사 디렉터리(Graph)에서 한 번 읽어 채운다. 이미 있는 부서는 덮어쓰지 않는다.
-    /// 디렉터리에도 부서가 없는 사람이 있으므로 하루 동안은 다시 묻지 않는다. 실패해도 로그인은 그대로 되고 10분 뒤 다시 묻는다.
+    /// 로그인 토큰에는 부서·회사가 없어서, 비어 있는 것을 회사 디렉터리(Graph)에서 한 번 읽어 채운다. 이미 있는 값은 덮어쓰지 않는다.
+    /// 디렉터리에도 값이 없는 사람이 있으므로 하루 동안은 다시 묻지 않는다. 실패해도 로그인은 그대로 되고 10분 뒤 다시 묻는다.
     /// </summary>
-    private async Task FillDepartmentAsync(User user, CancellationToken ct)
+    private async Task FillFromDirectoryAsync(User user, CancellationToken ct)
     {
         // oid 클레임이 있는(= 진짜 Entra 로그인) 경우만 — 개발용 인증의 시드 사용자는 건드리지 않는다.
         var principal = _http.HttpContext!.User;
         var oid = principal.FindFirstValue(ObjectIdClaim) ?? principal.FindFirstValue(ObjectIdClaimLong);
         if (string.IsNullOrEmpty(oid) || user.EntraObjectId != oid
-            || !string.IsNullOrWhiteSpace(user.Department) || !_directory.IsConfigured) return;
+            || (!string.IsNullOrWhiteSpace(user.Department) && !string.IsNullOrWhiteSpace(user.Company))
+            || !_directory.IsConfigured) return;
 
-        var key = $"department-lookup:{oid}";
+        var key = $"directory-lookup:{oid}";
         if (_cache.TryGetValue(key, out _)) return;
         // 묻기 전에 표시한다: 화면을 처음 열 때 동시에 오는 요청들이 저마다 묻지 않게.
         _cache.Set(key, true, TimeSpan.FromMinutes(10));
@@ -86,10 +87,13 @@ public class CurrentUser : ICurrentUser
         }
 
         _cache.Set(key, true, TimeSpan.FromDays(1));
-        if (string.IsNullOrWhiteSpace(found?.Department)) return;
+        if (found == null) return;
 
-        user.Department = found.Department.Length > MaxDepartmentLength ? found.Department[..MaxDepartmentLength] : found.Department;
-        await _db.SaveChangesAsync(ct);
+        if (string.IsNullOrWhiteSpace(user.Department)) user.Department = Fit(found.Department);
+        if (string.IsNullOrWhiteSpace(user.Company)) user.Company = Fit(found.Company);
+        await _db.SaveChangesAsync(ct); // 바뀐 게 없으면 아무것도 보내지 않는다
+
+        static string Fit(string value) => value.Length > MaxLength ? value[..MaxLength] : value;
     }
 
     private async Task<User?> ResolveAsync(CancellationToken ct)
@@ -132,7 +136,7 @@ public class CurrentUser : ICurrentUser
         {
             Name = string.IsNullOrWhiteSpace(name) ? email : name.Trim(),
             Email = email,
-            // 부서는 토큰에 없다 — FillDepartmentAsync가 디렉터리에서 채운다.
+            // 부서·회사는 토큰에 없다 — FillFromDirectoryAsync가 디렉터리에서 채운다.
             Department = "",
             EntraObjectId = oid,
         };

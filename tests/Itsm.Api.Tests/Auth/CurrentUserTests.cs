@@ -32,6 +32,7 @@ public class CurrentUserTests
     {
         public bool IsConfigured { get; init; } = true;
         public string Department { get; init; } = "";
+        public string Company { get; init; } = "";
         public Exception? Error { get; init; }
         public int Calls { get; private set; }
         /// <summary>서버 전체가 함께 쓰는 캐시 — 요청이 바뀌어도 유지된다.</summary>
@@ -45,7 +46,7 @@ public class CurrentUserTests
             Calls++;
             return Error != null
                 ? throw Error
-                : Task.FromResult<DirectoryUser?>(new(objectId, "디렉터리 이름", "x@example.com", Department, null));
+                : Task.FromResult<DirectoryUser?>(new(objectId, "디렉터리 이름", "x@example.com", Department, Company, null));
         }
     }
 
@@ -55,11 +56,17 @@ public class CurrentUserTests
         return await db.Users.Where(u => u.EntraObjectId == oid).Select(u => u.Department).SingleAsync();
     }
 
+    private async Task<string> CompanyOfAsync(string oid)
+    {
+        await using var db = _db.CreateContext();
+        return await db.Users.Where(u => u.EntraObjectId == oid).Select(u => u.Company).SingleAsync();
+    }
+
     [Fact]
-    public async Task 처음_로그인하면_부서를_디렉터리에서_채운다()
+    public async Task 처음_로그인하면_부서와_회사를_디렉터리에서_채운다()
     {
         var oid = Guid.NewGuid().ToString();
-        var directory = new FakeDirectory { Department = "정보전략팀" };
+        var directory = new FakeDirectory { Department = "정보전략팀", Company = "(주)바텍" };
         await using var db = _db.CreateContext();
 
         var user = await ForDirectory(db, directory, new("oid", oid), new("preferred_username", NewEmail()), new("name", "홍길동")).GetAsync();
@@ -67,22 +74,26 @@ public class CurrentUserTests
         Assert.Equal("정보전략팀", user!.Department);
         Assert.Equal("홍길동", user.Name);
         Assert.Equal("정보전략팀", await DepartmentOfAsync(oid));
+        Assert.Equal("(주)바텍", await CompanyOfAsync(oid));
     }
 
     [Theory]
-    [InlineData("", "정보전략팀", 1)]      // 예전에 빈 부서로 등록된 사람도 다음 접속 때 채워진다
-    [InlineData("기존팀", "기존팀", 0)]    // 이미 있으면 묻지도 덮어쓰지도 않는다
-    public async Task 이미_등록된_사람은_부서가_비어_있을_때만_채운다(string before, string after, int calls)
+    [InlineData("", "", "정보전략팀", "(주)바텍", 1)]          // 예전에 빈 값으로 등록된 사람도 다음 접속 때 채워진다
+    [InlineData("기존팀", "", "기존팀", "(주)바텍", 1)]        // 회사만 비어 있으면 회사만
+    [InlineData("기존팀", "기존회사", "기존팀", "기존회사", 0)] // 둘 다 있으면 묻지도 않는다
+    public async Task 이미_등록된_사람은_비어_있는_것만_채운다(
+        string department, string company, string expectedDepartment, string expectedCompany, int calls)
     {
         var oid = Guid.NewGuid().ToString();
         await using var db = _db.CreateContext();
-        db.Users.Add(new() { Name = "기존", Email = NewEmail(), Department = before, EntraObjectId = oid });
+        db.Users.Add(new() { Name = "기존", Email = NewEmail(), Department = department, Company = company, EntraObjectId = oid });
         await db.SaveChangesAsync();
-        var directory = new FakeDirectory { Department = "정보전략팀" };
+        var directory = new FakeDirectory { Department = "정보전략팀", Company = "(주)바텍" };
 
         await ForDirectory(db, directory, new Claim("oid", oid)).GetAsync();
 
-        Assert.Equal(after, await DepartmentOfAsync(oid));
+        Assert.Equal(expectedDepartment, await DepartmentOfAsync(oid));
+        Assert.Equal(expectedCompany, await CompanyOfAsync(oid));
         Assert.Equal(calls, directory.Calls);
     }
 

@@ -272,6 +272,7 @@ export function TicketDetailDialog() {
                       />
                     </MetaRow>
                     <MetaRow label={t("ticket.meta.requester")}>{ticket.requesterName}</MetaRow>
+                    <MetaRow label={t("ticket.meta.requesterCompany")}>{ticket.requesterCompany || "—"}</MetaRow>
                     {/* 등록자(Creator) = 최초 접수 상태 이벤트의 행위자. 요청자와 다를 수 있다(대리 접수). */}
                     <MetaRow label={t("ticket.meta.creator")}>
                       {ticket.timeline.find((e) => e.kind === "StatusChange" && e.fromStatus == null)?.changedByName ?? "—"}

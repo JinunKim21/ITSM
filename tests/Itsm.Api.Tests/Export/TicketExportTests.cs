@@ -6,6 +6,7 @@ using Itsm.Api.Features.Board;
 using Itsm.Api.Features.Export;
 using Itsm.Api.Features.Notifications;
 using Itsm.Api.Features.Sla;
+using Itsm.Api.Features.Tickets;
 using Itsm.Api.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -90,14 +91,34 @@ public class TicketExportTests : IDisposable
         using var workbook = new XLWorkbook(new MemoryStream(file.Content));
         var sheet = workbook.Worksheet(1);
         Assert.Equal("번호", sheet.Cell(1, 1).GetString());
-        Assert.Equal("생성 시각 (GMT+9)", sheet.Cell(1, 11).GetString());
+        Assert.Equal("생성 시각 (GMT+9)", sheet.Cell(1, 12).GetString());
         Assert.Equal(ticket.TicketNumber, sheet.Cell(2, 1).GetString());
         Assert.Equal("엑셀 테스트", sheet.Cell(2, 2).GetString());
         Assert.Equal("처리중", sheet.Cell(2, 3).GetString());
         // 생성 시각은 UTC + 9시간 (초 이하는 DB 저장 정밀도 차이가 있을 수 있어 분까지만 비교)
-        var created = sheet.Cell(2, 11).GetDateTime();
+        var created = sheet.Cell(2, 12).GetDateTime();
         Assert.Equal(ticket.CreatedAt.AddHours(9).ToString("yyyy-MM-dd HH:mm"), created.ToString("yyyy-MM-dd HH:mm"));
         Assert.True(sheet.Cell(3, 1).IsEmpty());
+    }
+
+    [Theory]
+    [InlineData("(주)바텍")]
+    [InlineData("")] // 모르면 빈 칸
+    public async Task 요청자_회사가_상세와_Excel에_나온다(string company)
+    {
+        var ticket = await CreateTicketAsync(TicketStatus.InProgress, "회사 표시");
+        await using var db = _db.CreateContext();
+        var requester = new User { Name = "요청한 사람", Email = $"{Guid.NewGuid():N}@example.com", Department = "", Company = company };
+        (await db.Tickets.SingleAsync(t => t.Id == ticket.Id)).Requester = requester;
+        await db.SaveChangesAsync();
+
+        var file = await ExportAsync(new TicketListQuery { Search = ticket.TicketNumber }, ExportFormat.Xlsx);
+        using var workbook = new XLWorkbook(new MemoryStream(file.Content));
+        Assert.Equal("요청자 회사", workbook.Worksheet(1).Cell(1, 8).GetString());
+        Assert.Equal(company, workbook.Worksheet(1).Cell(2, 8).GetString());
+
+        var detail = await new TicketService(db, new SlaCalculator(db), new FixedCurrentUser(db, requester.Id)).GetTicketDetailAsync(ticket.Id);
+        Assert.Equal(company, detail!.RequesterCompany);
     }
 
     [Fact]

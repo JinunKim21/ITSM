@@ -53,6 +53,7 @@ public class AppDbContext : DbContext
             entity.Property(u => u.Name).IsRequired().HasMaxLength(200);
             entity.Property(u => u.Email).IsRequired().HasMaxLength(320);
             entity.Property(u => u.Department).IsRequired().HasMaxLength(200);
+            entity.Property(u => u.Company).IsRequired().HasMaxLength(200);
             entity.Property(u => u.EntraObjectId).HasMaxLength(100);
             entity.Property(u => u.TimeZone).HasMaxLength(64);
             entity.Property(u => u.Locale).HasMaxLength(10);

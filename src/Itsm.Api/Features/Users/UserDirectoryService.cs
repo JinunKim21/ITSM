@@ -36,7 +36,7 @@ public interface IUserDirectoryService
     /// <summary>요청자·담당자·참조자 고르기용 이름 검색. 디렉터리가 설정돼 있으면 회사 디렉터리, 아니면(또는 실패하면) ITSM에 이미 있는 사용자.</summary>
     Task<IReadOnlyList<UserSearchItemDto>> SearchAsync(string? query, CancellationToken ct);
 
-    /// <summary>디렉터리 사용자를 ITSM 사용자로 만들거나(없으면) 찾아서 돌려준다. 이름·부서는 디렉터리 값으로 맞춘다.</summary>
+    /// <summary>디렉터리 사용자를 ITSM 사용자로 만들거나(없으면) 찾아서 돌려준다. 이름·부서·회사는 디렉터리 값으로 맞춘다.</summary>
     Task<ServiceResult<UserSummaryDto>> EnsureFromDirectoryAsync(string entraObjectId, CancellationToken ct);
 }
 
@@ -156,15 +156,16 @@ public class UserDirectoryService : IUserDirectoryService
 
         if (user == null)
         {
-            user = new User { Name = d.Name, Email = d.Email, Department = d.Department, EntraObjectId = oid };
+            user = new User { Name = d.Name, Email = d.Email, Department = d.Department, Company = d.Company, EntraObjectId = oid };
             _db.Users.Add(user);
         }
         else
         {
             user.EntraObjectId ??= oid;
-            // 이름·부서는 디렉터리를 따른다(JIT 로그인으로 생긴 사용자는 부서가 비어 있음). 이메일은 로그인 매칭에 쓰이므로 건드리지 않는다.
+            // 이름·부서·회사는 디렉터리를 따른다(JIT 로그인으로 생긴 사용자는 부서가 비어 있음). 이메일은 로그인 매칭에 쓰이므로 건드리지 않는다.
             if (!string.IsNullOrWhiteSpace(d.Name)) user.Name = d.Name;
             if (!string.IsNullOrWhiteSpace(d.Department)) user.Department = d.Department;
+            if (!string.IsNullOrWhiteSpace(d.Company)) user.Company = d.Company;
         }
 
         try

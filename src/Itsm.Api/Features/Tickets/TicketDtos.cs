@@ -14,6 +14,8 @@ public class TicketDetailDto
 
     public int RequesterId { get; set; }
     public string RequesterName { get; set; } = null!;
+    /// <summary>요청자의 지금 소속 회사(법인). 모르면 빈 문자열.</summary>
+    public string RequesterCompany { get; set; } = "";
 
     public int SystemId { get; set; }
     public string SystemName { get; set; } = null!;

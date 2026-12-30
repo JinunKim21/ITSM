@@ -7,6 +7,9 @@ public class User
     public string Email { get; set; } = null!;
     public string Department { get; set; } = null!;
 
+    /// <summary>소속 회사(법인) 이름. 회사 디렉터리의 companyName 그대로이며, 디렉터리에 없거나 아직 확인하지 않았으면 빈 값.</summary>
+    public string Company { get; set; } = "";
+
     // TODO: Entra ID 실제 인증 연동은 범위 밖. 지금은 nullable 필드만 준비해둔다.
     public string? EntraObjectId { get; set; }
 

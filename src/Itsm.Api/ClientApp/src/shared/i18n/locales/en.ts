@@ -191,6 +191,7 @@ export const en = {
     relatedLink: "Related to <b>#{{id}}</b> — click to open",
     meta: {
       requester: "Requester",
+      requesterCompany: "Requester company",
       creator: "Created by",
       system: "System",
       category: "Category",

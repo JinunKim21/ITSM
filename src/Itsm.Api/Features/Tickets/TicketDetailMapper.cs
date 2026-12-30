@@ -73,6 +73,7 @@ public static class TicketDetailMapper
             Description = ticket.Description,
             RequesterId = ticket.RequesterId,
             RequesterName = ticket.Requester.Name,
+            RequesterCompany = ticket.Requester.Company,
             SystemId = ticket.SystemId,
             SystemName = ticket.System.Name,
             CategoryId = ticket.CategoryId,

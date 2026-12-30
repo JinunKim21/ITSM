@@ -38,7 +38,7 @@ public class UserDirectoryServiceTests
     private static string Unique() => Guid.NewGuid().ToString("N")[..8];
 
     private static DirectoryUser NewDirectoryUser(string name, string? email = null) =>
-        new(Guid.NewGuid().ToString(), name, email ?? $"dir-{Unique()}@example.com", "IT지원팀", "매니저");
+        new(Guid.NewGuid().ToString(), name, email ?? $"dir-{Unique()}@example.com", "IT지원팀", "(주)바텍", "매니저");
 
     private async Task<User> AddUserAsync(string name, string email, string? oid = null, string department = "")
     {
@@ -109,6 +109,7 @@ public class UserDirectoryServiceTests
         var saved = await check.Users.SingleAsync(u => u.EntraObjectId == d.ObjectId); // 소문자 형식으로 저장
         Assert.Equal(d.Email, saved.Email);
         Assert.Equal("IT지원팀", saved.Department);
+        Assert.Equal("(주)바텍", saved.Company);
 
         // 두 번째는 같은 행
         await using var again = _db.CreateContext();
@@ -133,6 +134,7 @@ public class UserDirectoryServiceTests
         Assert.Equal(d.ObjectId, saved.EntraObjectId);
         Assert.Equal(d.Name, saved.Name);
         Assert.Equal("IT지원팀", saved.Department);
+        Assert.Equal("(주)바텍", saved.Company);
     }
 
     [Fact]

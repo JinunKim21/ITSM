@@ -7,7 +7,7 @@ namespace Itsm.Api.Features.Users;
 /// <summary>회사 디렉터리(Entra ID)의 사용자 한 명.</summary>
 /// <param name="ObjectId">Entra 개체 ID(oid) — DB <c>User.EntraObjectId</c>와 맞춘다.</param>
 /// <param name="Email">메일 주소. 메일이 없는 계정은 UPN.</param>
-public record DirectoryUser(string ObjectId, string Name, string Email, string Department, string? JobTitle);
+public record DirectoryUser(string ObjectId, string Name, string Email, string Department, string Company, string? JobTitle);
 
 /// <summary>디렉터리를 물을 수 없다(권한 없음·네트워크 오류 등).</summary>
 public class DirectoryUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
@@ -34,7 +34,7 @@ public interface IUserDirectory
 /// </summary>
 public sealed class GraphUserDirectory : IUserDirectory
 {
-    private const string Select = "id,displayName,mail,userPrincipalName,department,jobTitle";
+    private const string Select = "id,displayName,mail,userPrincipalName,department,companyName,jobTitle";
 
     private readonly GraphAppClient _graph;
     private readonly ILogger<GraphUserDirectory> _logger;
@@ -106,7 +106,7 @@ public sealed class GraphUserDirectory : IUserDirectory
         var email = !string.IsNullOrWhiteSpace(u.Mail) ? u.Mail : u.UserPrincipalName;
         if (string.IsNullOrWhiteSpace(u.Id) || string.IsNullOrWhiteSpace(email)) return null;
         var name = string.IsNullOrWhiteSpace(u.DisplayName) ? email : u.DisplayName.Trim();
-        return new DirectoryUser(u.Id, name, email.Trim(), u.Department?.Trim() ?? "", u.JobTitle?.Trim());
+        return new DirectoryUser(u.Id, name, email.Trim(), u.Department?.Trim() ?? "", u.CompanyName?.Trim() ?? "", u.JobTitle?.Trim());
     }
 
     private sealed class GraphPage
@@ -121,6 +121,7 @@ public sealed class GraphUserDirectory : IUserDirectory
         [JsonPropertyName("mail")] public string? Mail { get; set; }
         [JsonPropertyName("userPrincipalName")] public string? UserPrincipalName { get; set; }
         [JsonPropertyName("department")] public string? Department { get; set; }
+        [JsonPropertyName("companyName")] public string? CompanyName { get; set; }
         [JsonPropertyName("jobTitle")] public string? JobTitle { get; set; }
         [JsonPropertyName("accountEnabled")] public bool? AccountEnabled { get; set; }
     }

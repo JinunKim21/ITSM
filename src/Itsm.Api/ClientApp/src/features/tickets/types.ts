@@ -58,6 +58,8 @@ export interface TicketDetailDto {
   description: string
   requesterId: number
   requesterName: string
+  /** 요청자의 소속 회사(법인). 모르면 빈 문자열. */
+  requesterCompany: string
   systemId: number
   systemName: string
   categoryId: number

@@ -15,7 +15,7 @@ public sealed class TicketExportTable
     public required IReadOnlyList<object?[]> Rows { get; init; }
 
     /// <summary>
-    /// 기본 컬럼(2026-12-22 사용자 결정): 번호·제목·상태·지연 사유·시스템·카테고리·요청자·요청자 부서·대표 담당자·담당자 전체·
+    /// 기본 컬럼(2026-12-22 사용자 결정): 번호·제목·상태·지연 사유·시스템·카테고리·요청자·요청자 회사(2026-12-30 추가)·요청자 부서·대표 담당자·담당자 전체·
     /// 생성/수정/해결/종료 시각·SLA 초과. 요청 내용(본문)은 넣지 않는다.
     /// </summary>
     public static TicketExportTable Build(IEnumerable<BoardRow> rows, TimeZoneInfo timeZone, DateTime nowUtc)
@@ -34,6 +34,7 @@ public sealed class TicketExportTable
             new(new("시스템", "System"), 18),
             new(new("카테고리", "Category"), 20),
             new(new("요청자", "Requester"), 14),
+            new(new("요청자 회사", "Requester company"), 20),
             new(new("요청자 부서", "Requester dept."), 18),
             new(new("대표 담당자", "Primary assignee"), 14),
             new(new("담당자", "Assignees"), 28),
@@ -66,6 +67,7 @@ public sealed class TicketExportTable
                 t.System.Name,
                 t.Category.Name,
                 t.Requester.Name,
+                string.IsNullOrWhiteSpace(t.Requester.Company) ? null : t.Requester.Company,
                 string.IsNullOrWhiteSpace(t.Requester.Department) ? null : t.Requester.Department,
                 primary?.User.Name,
                 string.Join(", ", assignees),
