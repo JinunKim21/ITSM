@@ -52,7 +52,7 @@ builder.Services.AddControllers(options =>
 builder.Services.AddOpenApi();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"), DbRetry.Configure));
 
 // 기능별 서비스 (Features/<기능>/ 폴더 단위 — PROJECT_SUMMARY.md 12장 참고)
 builder.Services.AddScoped<ISlaCalculator, SlaCalculator>();

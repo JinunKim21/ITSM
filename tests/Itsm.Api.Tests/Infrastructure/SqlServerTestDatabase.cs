@@ -17,7 +17,7 @@ public sealed class SqlServerTestDatabase : IAsyncLifetime
     public AppDbContext CreateContext(params IInterceptor[] interceptors)
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlServer(ConnectionString)
+            .UseSqlServer(ConnectionString, DbRetry.Configure) // 운영과 같은 순간 끊김 재시도 설정
             .AddInterceptors(interceptors)
             .Options;
         return new AppDbContext(options);

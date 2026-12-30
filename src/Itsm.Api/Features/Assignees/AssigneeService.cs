@@ -30,16 +30,31 @@ public class AssigneeService : IAssigneeService
 
     public async Task<ServiceResult<TicketDetailDto>> AddAssigneeAsync(int ticketId, int actorUserId, AddAssigneeRequest request, CancellationToken ct = default)
     {
+        var saved = await DbRetry.InTransactionAsync(_db,
+            token => SaveAssigneeAsync(ticketId, actorUserId, request, token),
+            async r => r.Value is { } t && await _db.Tickets.AnyAsync(x => x.Id == t.Id && x.RowVersion == t.RowVersion),
+            ct);
+        if (!saved.Succeeded)
+            return ServiceResult<TicketDetailDto>.Fail(saved.Error!, saved.ErrorType);
+
+        // 저장된 뒤에는 요청이 취소돼도 끝까지 간다(알림 메일이 빠지지 않게).
+        var detail = await _tickets.GetTicketDetailAsync(ticketId, CancellationToken.None);
+        return ServiceResult<TicketDetailDto>.Success(detail!, saved.Changes);
+    }
+
+    /// <summary>검사 + 저장. DbRetry가 트랜잭션 안에서 부르며, 순간 끊김이면 처음부터 다시 불린다.</summary>
+    private async Task<ServiceResult<Ticket>> SaveAssigneeAsync(int ticketId, int actorUserId, AddAssigneeRequest request, CancellationToken ct)
+    {
         var ticket = await _db.Tickets.Include(t => t.Assignees).FirstOrDefaultAsync(t => t.Id == ticketId, ct);
         if (ticket == null)
-            return ServiceResult<TicketDetailDto>.Fail(Messages.TicketNotFound, ServiceErrorType.NotFound);
+            return ServiceResult<Ticket>.Fail(Messages.TicketNotFound, ServiceErrorType.NotFound);
 
         if (ticket.Status == TicketStatus.Closed)
-            return ServiceResult<TicketDetailDto>.Fail(Messages.TicketClosed);
+            return ServiceResult<Ticket>.Fail(Messages.TicketClosed);
 
         var user = await _db.Users.FindAsync([request.UserId], ct);
         if (user == null)
-            return ServiceResult<TicketDetailDto>.Fail(Messages.UserIdNotFound(request.UserId), ServiceErrorType.NotFound);
+            return ServiceResult<Ticket>.Fail(Messages.UserIdNotFound(request.UserId), ServiceErrorType.NotFound);
 
         var existing = ticket.Assignees.FirstOrDefault(a => a.UserId == request.UserId);
         var now = DateTime.UtcNow;
@@ -48,8 +63,6 @@ public class AssigneeService : IAssigneeService
         // "추가"는 대표를 빼앗지 않는다: 이미 대표인 사람을 IsPrimary=false로 다시 추가해도(게시판 일괄 지정) 대표 유지.
         // 담당자가 아무도 없던 티켓이면 첫 담당자가 대표가 된다(대표 없는 티켓이 생기지 않게).
         var makePrimary = request.IsPrimary || existing?.IsPrimary == true || ticket.Assignees.Count == 0;
-
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
 
         // 참조자였던 사람을 담당자로 지정하면 참조자 행은 제거한다
         // (한 사람이 같은 티켓의 담당자이면서 참조자일 수 없음 — CLAUDE.md 결정 기록 참고).
@@ -90,11 +103,9 @@ public class AssigneeService : IAssigneeService
         await FieldChangeRecorder.RecordAsync(_db, ticket, fieldsBefore, actorUserId, now, ct);
         ticket.UpdatedAt = now;
         await _db.SaveChangesAsync(ct);
-        await tx.CommitAsync(CancellationToken.None);
 
-        // 저장된 뒤에는 요청이 취소돼도 끝까지 간다(알림 메일이 빠지지 않게). 이미 담당자였던 사람은 알리지 않는다.
-        var detail = await _tickets.GetTicketDetailAsync(ticketId, CancellationToken.None);
-        return ServiceResult<TicketDetailDto>.Success(detail!,
+        // 이미 담당자였던 사람은 알리지 않는다.
+        return ServiceResult<Ticket>.Success(ticket,
             existing == null ? new TicketChanges([request.UserId]) : null);
     }
 }

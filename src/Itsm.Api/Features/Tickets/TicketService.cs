@@ -71,26 +71,42 @@ public class TicketService : ITicketService
 
     public async Task<ServiceResult<TicketDetailDto>> CreateTicketAsync(int createdByUserId, CreateTicketRequest request, CancellationToken ct = default)
     {
+        var saved = await DbRetry.InTransactionAsync(_db,
+            token => SaveNewTicketAsync(createdByUserId, request, token),
+            // Id는 롤백돼도 다시 쓰이지 않으므로, 있으면 방금 만든 티켓이다(CreatedAt은 만일을 위한 확인).
+            async r => r.Value is { } t && await _db.Tickets.AnyAsync(x => x.Id == t.Id && x.CreatedAt == t.CreatedAt),
+            ct);
+        if (!saved.Succeeded)
+            return ServiceResult<TicketDetailDto>.Fail(saved.Error!, saved.ErrorType);
+
+        // 저장된 뒤에는 요청이 취소돼도 끝까지 간다 — 호출자가 알림 메일을 만들 수 있게.
+        var detail = await GetTicketDetailAsync(saved.Value!.Id, CancellationToken.None);
+        return ServiceResult<TicketDetailDto>.Success(detail!);
+    }
+
+    /// <summary>검사 + 저장. DbRetry가 트랜잭션 안에서 부르며, 순간 끊김이면 처음부터 다시 불린다.</summary>
+    private async Task<ServiceResult<Ticket>> SaveNewTicketAsync(int createdByUserId, CreateTicketRequest request, CancellationToken ct)
+    {
         if (string.IsNullOrWhiteSpace(request.Title))
-            return ServiceResult<TicketDetailDto>.Fail(Messages.TitleRequired);
+            return ServiceResult<Ticket>.Fail(Messages.TitleRequired);
         if (string.IsNullOrWhiteSpace(request.Description))
-            return ServiceResult<TicketDetailDto>.Fail(Messages.DescriptionRequired);
+            return ServiceResult<Ticket>.Fail(Messages.DescriptionRequired);
         if (request.Title.Trim().Length > InputLimits.Title)
-            return ServiceResult<TicketDetailDto>.Fail(Messages.TitleTooLong(InputLimits.Title));
+            return ServiceResult<Ticket>.Fail(Messages.TitleTooLong(InputLimits.Title));
         if (request.Description.Length > InputLimits.Description)
-            return ServiceResult<TicketDetailDto>.Fail(Messages.DescriptionTooLong(InputLimits.Description));
+            return ServiceResult<Ticket>.Fail(Messages.DescriptionTooLong(InputLimits.Description));
         if (HasEmptyItem(request.Assignees) || HasEmptyItem(request.Observers) || HasEmptyItem(request.Attachments))
-            return ServiceResult<TicketDetailDto>.Fail(Messages.EmptyListItem);
+            return ServiceResult<Ticket>.Fail(Messages.EmptyListItem);
 
         var requester = await _db.Users.FindAsync([request.RequesterId], ct);
         if (requester == null)
-            return ServiceResult<TicketDetailDto>.Fail(Messages.RequesterNotFound(request.RequesterId), ServiceErrorType.NotFound);
+            return ServiceResult<Ticket>.Fail(Messages.RequesterNotFound(request.RequesterId), ServiceErrorType.NotFound);
 
         // 시스템·카테고리는 사용 중인 항목만 고를 수 있다(관리자가 "사용 안 함"으로 바꾼 항목은 기존 티켓에만 남음).
         if (!await _db.TicketSystems.AnyAsync(s => s.Id == request.SystemId && s.IsActive, ct))
-            return ServiceResult<TicketDetailDto>.Fail(Messages.SystemUnavailable);
+            return ServiceResult<Ticket>.Fail(Messages.SystemUnavailable);
         if (!await _db.TicketCategories.AnyAsync(c => c.Id == request.CategoryId && c.IsActive, ct))
-            return ServiceResult<TicketDetailDto>.Fail(Messages.CategoryUnavailable);
+            return ServiceResult<Ticket>.Fail(Messages.CategoryUnavailable);
 
         // 담당자/참조자: 같은 userId가 여러 번 오면 한 번만 추가한다. 담당자로도 지정된 사람은
         // 참조자에서 뺀다 — "참조자를 담당자로 지정하면 참조자 행 자동 제거" 규칙과 같은 결과.
@@ -109,7 +125,7 @@ public class TicketService : ITicketService
             var existingIds = await _db.Users.Where(u => memberIds.Contains(u.Id)).Select(u => u.Id).ToListAsync(ct);
             var missing = memberIds.Except(existingIds).ToList();
             if (missing.Count > 0)
-                return ServiceResult<TicketDetailDto>.Fail(
+                return ServiceResult<Ticket>.Fail(
                     Messages.MembersNotFound(missing), ServiceErrorType.NotFound);
         }
 
@@ -118,7 +134,7 @@ public class TicketService : ITicketService
         foreach (var a in request.Attachments ?? [])
         {
             var attachment = AttachmentRules.Create(a, createdByUserId, now, out var error);
-            if (attachment == null) return ServiceResult<TicketDetailDto>.Fail(error!);
+            if (attachment == null) return ServiceResult<Ticket>.Fail(error!);
             attachments.Add(attachment);
         }
 
@@ -127,7 +143,6 @@ public class TicketService : ITicketService
             ?? assigneeRequests.FirstOrDefault()?.UserId;
 
         // 번호 확인 → 저장 사이에 다른 등록이 끼어들지 못하게 잠근다. 잠금은 트랜잭션이 끝날 때 풀린다.
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
         await LockTicketNumberingAsync(ct);
 
         var ticket = new Ticket
@@ -163,50 +178,61 @@ public class TicketService : ITicketService
         });
         await _db.SaveChangesAsync(ct);
 
-        // 여기부터는 사용자가 창을 닫아도(요청 취소) 끝까지 한다 — 티켓은 저장됐는데 중간에 멈춰
-        // 호출자가 생성 알림 메일을 만들지 못하는 일이 없게.
-        await tx.CommitAsync(CancellationToken.None);
-
-        var detail = await GetTicketDetailAsync(ticket.Id, CancellationToken.None);
-        return ServiceResult<TicketDetailDto>.Success(detail!);
+        return ServiceResult<Ticket>.Success(ticket);
     }
 
     public async Task<ServiceResult<TicketDetailDto>> UpdateTicketAsync(int ticketId, int actorUserId, UpdateTicketRequest request, byte[]? expectedVersion = null, CancellationToken ct = default)
+    {
+        var saved = await DbRetry.InTransactionAsync(_db,
+            token => SaveUpdateAsync(ticketId, actorUserId, request, expectedVersion, token),
+            // 버전이 방금 저장한 값이면 커밋된 것. 확인 없이 다시 하면 내 저장 때문에 버전이 달라져 충돌(409)로 잘못 안내된다.
+            async r => r.Value is { } t && await _db.Tickets.AnyAsync(x => x.Id == t.Id && x.RowVersion == t.RowVersion),
+            ct);
+        if (!saved.Succeeded)
+            return ServiceResult<TicketDetailDto>.Fail(saved.Error!, saved.ErrorType);
+
+        // 저장된 뒤에는 요청이 취소돼도 끝까지 간다 — 호출자가 알림 메일을 만들 수 있게(생성과 같은 이유).
+        var detail = await GetTicketDetailAsync(ticketId, CancellationToken.None);
+        return ServiceResult<TicketDetailDto>.Success(detail!, saved.Changes);
+    }
+
+    /// <summary>검사 + 저장. DbRetry가 트랜잭션 안에서 부르며, 순간 끊김이면 처음부터 다시 불린다.</summary>
+    private async Task<ServiceResult<Ticket>> SaveUpdateAsync(int ticketId, int actorUserId, UpdateTicketRequest request, byte[]? expectedVersion, CancellationToken ct)
     {
         var ticket = await _db.Tickets
             .Include(t => t.Assignees)
             .Include(t => t.Observers)
             .FirstOrDefaultAsync(t => t.Id == ticketId, ct);
         if (ticket == null)
-            return ServiceResult<TicketDetailDto>.Fail(Messages.TicketNotFound, ServiceErrorType.NotFound);
+            return ServiceResult<Ticket>.Fail(Messages.TicketNotFound, ServiceErrorType.NotFound);
 
         // 업무 규칙 검사보다 먼저: 오래된 화면에서 보낸 저장은 "규칙 위반"이 아니라 충돌(409)로 안내한다.
         TicketVersion.EnsureMatches(ticket, expectedVersion);
 
         // 종료된 티켓은 읽기 전용(댓글·첨부·담당자 추가·상태 변경 API도 같은 규칙).
         if (ticket.Status == TicketStatus.Closed)
-            return ServiceResult<TicketDetailDto>.Fail(Messages.TicketClosed);
+            return ServiceResult<Ticket>.Fail(Messages.TicketClosed);
 
         // ---- 1) 전부 검사 (아직 아무것도 바꾸지 않음) ----
         if (request.Title != null && string.IsNullOrWhiteSpace(request.Title))
-            return ServiceResult<TicketDetailDto>.Fail(Messages.TitleEmpty);
+            return ServiceResult<Ticket>.Fail(Messages.TitleEmpty);
         if (request.Description != null && string.IsNullOrWhiteSpace(request.Description))
-            return ServiceResult<TicketDetailDto>.Fail(Messages.DescriptionEmpty);
+            return ServiceResult<Ticket>.Fail(Messages.DescriptionEmpty);
         if (request.Title != null && request.Title.Trim().Length > InputLimits.Title)
-            return ServiceResult<TicketDetailDto>.Fail(Messages.TitleTooLong(InputLimits.Title));
+            return ServiceResult<Ticket>.Fail(Messages.TitleTooLong(InputLimits.Title));
         // 제한이 생기기 전의 긴 내용을 그대로 다시 보내는 것은 변경이 아니므로 막지 않는다.
         if (request.Description != null && request.Description != ticket.Description && request.Description.Length > InputLimits.Description)
-            return ServiceResult<TicketDetailDto>.Fail(Messages.DescriptionTooLong(InputLimits.Description));
+            return ServiceResult<Ticket>.Fail(Messages.DescriptionTooLong(InputLimits.Description));
         if (HasEmptyItem(request.Assignees) || HasEmptyItem(request.Observers))
-            return ServiceResult<TicketDetailDto>.Fail(Messages.EmptyListItem);
+            return ServiceResult<Ticket>.Fail(Messages.EmptyListItem);
 
         // 지금 값과 다른 시스템·카테고리로 바꿀 때만 사용 중인지 검사한다(사용 안 함이 된 지금 값은 그대로 둘 수 있음).
         if (request.SystemId is { } newSystemId && newSystemId != ticket.SystemId
             && !await _db.TicketSystems.AnyAsync(s => s.Id == newSystemId && s.IsActive, ct))
-            return ServiceResult<TicketDetailDto>.Fail(Messages.SystemUnavailable);
+            return ServiceResult<Ticket>.Fail(Messages.SystemUnavailable);
         if (request.CategoryId is { } newCategoryId && newCategoryId != ticket.CategoryId
             && !await _db.TicketCategories.AnyAsync(c => c.Id == newCategoryId && c.IsActive, ct))
-            return ServiceResult<TicketDetailDto>.Fail(Messages.CategoryUnavailable);
+            return ServiceResult<Ticket>.Fail(Messages.CategoryUnavailable);
 
         var memberIds = (request.Assignees?.Select(a => a.UserId) ?? [])
             .Concat(request.Observers?.Select(o => o.UserId) ?? [])
@@ -217,7 +243,7 @@ public class TicketService : ITicketService
             var existing = await _db.Users.Where(u => memberIds.Contains(u.Id)).Select(u => u.Id).ToListAsync(ct);
             var missing = memberIds.Except(existing).ToList();
             if (missing.Count > 0)
-                return ServiceResult<TicketDetailDto>.Fail(Messages.UserIdsNotFound(missing), ServiceErrorType.NotFound);
+                return ServiceResult<Ticket>.Fail(Messages.UserIdsNotFound(missing), ServiceErrorType.NotFound);
         }
 
         // ---- 2) 적용 ----
@@ -231,7 +257,7 @@ public class TicketService : ITicketService
         var statusError = StatusChange.Apply(_db, ticket, actorUserId, request.Status, request.StatusReason,
             request.UpdatePingPongReason, request.PingPongReason, now, out var statusChanged);
         if (statusError != null)
-            return ServiceResult<TicketDetailDto>.Fail(statusError);
+            return ServiceResult<Ticket>.Fail(statusError);
         changed |= statusChanged;
 
         if (request.Title != null && request.Title.Trim() != ticket.Title) { ticket.Title = request.Title.Trim(); changed = true; }
@@ -239,10 +265,8 @@ public class TicketService : ITicketService
         if (request.SystemId is { } systemId && systemId != ticket.SystemId) { ticket.SystemId = systemId; changed = true; }
         if (request.CategoryId is { } categoryId && categoryId != ticket.CategoryId) { ticket.CategoryId = categoryId; changed = true; }
 
-        // 담당자 동기화는 대표 담당자 유니크 인덱스 때문에 중간 저장이 있을 수 있어 트랜잭션으로 묶는다.
+        // 담당자 동기화는 대표 담당자 유니크 인덱스 때문에 중간 저장이 있을 수 있다(그래서 트랜잭션 안에서 돈다).
         // 마지막 저장에서 동시 수정 충돌(RowVersion)이 나면 커밋되지 않으므로 전부 되돌아간다.
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
-
         if (request.Assignees != null)
             changed |= await AssigneeSync.ApplyAsync(_db, ticket, request.Assignees, now, ct);
 
@@ -260,16 +284,13 @@ public class TicketService : ITicketService
             await FieldChangeRecorder.RecordAsync(_db, ticket, fieldsBefore, actorUserId, now, ct);
             ticket.UpdatedAt = now;
             await _db.SaveChangesAsync(ct);
-            await tx.CommitAsync(CancellationToken.None);
         }
 
-        // 저장된 뒤에는 요청이 취소돼도 끝까지 간다 — 호출자가 알림 메일을 만들 수 있게(생성과 같은 이유).
-        var detail = await GetTicketDetailAsync(ticketId, CancellationToken.None);
         var changes = !changed ? null : new TicketChanges(
             request.Assignees?.Select(a => a.UserId).Distinct().Where(id => !assigneeIdsBefore.Contains(id)).ToList() ?? [],
             ticket.Status != statusBefore ? ticket.Status : null,
             request.StatusReason);
-        return ServiceResult<TicketDetailDto>.Success(detail!, changes);
+        return ServiceResult<Ticket>.Success(ticket, changes);
     }
 
     /// <summary>JSON 배열에 null이 섞여 왔는지([null]) — 형식상 null이 아니어도 역직렬화는 막지 않는다.</summary>
