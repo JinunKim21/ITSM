@@ -187,7 +187,7 @@ export const ko: LocaleShape<typeof en> = {
     relatedLink: "<b>#{{id}}</b> 티켓과 연관됨 — 클릭해서 열기",
     meta: {
       requester: "요청자",
-      requesterCompany: "요청자 회사",
+      requesterCompany: "소속",
       creator: "등록자",
       system: "시스템",
       category: "카테고리",

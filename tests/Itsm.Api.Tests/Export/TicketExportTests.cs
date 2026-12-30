@@ -114,7 +114,7 @@ public class TicketExportTests : IDisposable
 
         var file = await ExportAsync(new TicketListQuery { Search = ticket.TicketNumber }, ExportFormat.Xlsx);
         using var workbook = new XLWorkbook(new MemoryStream(file.Content));
-        Assert.Equal("요청자 회사", workbook.Worksheet(1).Cell(1, 8).GetString());
+        Assert.Equal("소속", workbook.Worksheet(1).Cell(1, 8).GetString());
         Assert.Equal(company, workbook.Worksheet(1).Cell(2, 8).GetString());
 
         var detail = await new TicketService(db, new SlaCalculator(db), new FixedCurrentUser(db, requester.Id)).GetTicketDetailAsync(ticket.Id);
