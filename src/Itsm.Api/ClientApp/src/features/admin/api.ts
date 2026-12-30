@@ -5,6 +5,7 @@ import { meKeys } from "@/features/me/api"
 import type {
   AdminUserDto,
   AppSettingDto,
+  HolidayDto,
   SettingChangeLogDto,
   SlaPolicyDto,
   UpdateSlaPolicyRequest,
@@ -15,6 +16,7 @@ import type {
 export const adminKeys = {
   all: ["admin"] as const,
   slaPolicies: () => [...adminKeys.all, "sla-policies"] as const,
+  holidays: () => [...adminKeys.all, "holidays"] as const,
   settings: () => [...adminKeys.all, "settings"] as const,
   users: () => [...adminKeys.all, "users"] as const,
   changeLogs: () => [...adminKeys.all, "change-logs"] as const,
@@ -23,6 +25,11 @@ export const adminKeys = {
 export const getSlaPolicies = () => apiFetch<SlaPolicyDto[]>(`/api/admin/sla-policies`)
 export const updateSlaPolicy = (id: number, body: UpdateSlaPolicyRequest) =>
   apiFetch<SlaPolicyDto>(`/api/admin/sla-policies/${id}`, { method: "PUT", body })
+
+export const getHolidays = (year: number) => apiFetch<HolidayDto[]>(`/api/admin/holidays?year=${year}`)
+export const addHoliday = (body: { date: string; name: string }) =>
+  apiFetch<HolidayDto>(`/api/admin/holidays`, { method: "POST", body })
+export const deleteHoliday = (id: number) => apiFetch<HolidayDto>(`/api/admin/holidays/${id}`, { method: "DELETE" })
 
 export const getAppSettings = () => apiFetch<AppSettingDto[]>(`/api/admin/settings`)
 export const updateAppSetting = (key: string, value: number) =>
@@ -49,6 +56,30 @@ export function useUpdateSlaPolicyMutation() {
       void queryClient.invalidateQueries({ queryKey: ticketKeys.all })
     },
   })
+}
+
+export function useHolidaysQuery(year: number) {
+  return useQuery({ queryKey: [...adminKeys.holidays(), year], queryFn: () => getHolidays(year) })
+}
+
+/** 휴일이 바뀌면 목록·상세의 "SLA 초과"와 정지 누적도 달라진다. */
+function useInvalidateAfterHolidayChange() {
+  const queryClient = useQueryClient()
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: adminKeys.holidays() })
+    void queryClient.invalidateQueries({ queryKey: adminKeys.changeLogs() })
+    void queryClient.invalidateQueries({ queryKey: ticketKeys.all })
+  }
+}
+
+export function useAddHolidayMutation() {
+  const onSuccess = useInvalidateAfterHolidayChange()
+  return useMutation({ mutationFn: addHoliday, onSuccess })
+}
+
+export function useDeleteHolidayMutation() {
+  const onSuccess = useInvalidateAfterHolidayChange()
+  return useMutation({ mutationFn: deleteHoliday, onSuccess })
 }
 
 export function useAppSettingsQuery() {

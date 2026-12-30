@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Itsm.Api.Tests.Sla;
 
-/// <summary>해결됨 → 재오픈 사이의 시간은 SLA 경과 시간에서 빠진다(해결 목표 72시간 = 카테고리 기본값 기준).</summary>
+/// <summary>시간은 모두 주말·공휴일을 뺀 시간(WorkingTime)이라 어느 요일에 돌려도 결과가 같다. 해결됨 → 재오픈 사이의 시간은 SLA 경과 시간에서 빠진다(해결 목표 72시간 = 카테고리 기본값 기준).</summary>
 [Collection(SqlServerCollection.Name)]
 public class ReopenedSlaTests
 {
@@ -16,13 +16,13 @@ public class ReopenedSlaTests
     public ReopenedSlaTests(SqlServerTestDatabase db) => _db = db;
 
     private static TicketStatusEvent Move(TicketStatus from, TicketStatus to, double hoursAgo) =>
-        new() { FromStatus = from, ToStatus = to, CreatedAt = DateTime.UtcNow.AddHours(-hoursAgo) };
+        new() { FromStatus = from, ToStatus = to, CreatedAt = WorkingTime.HoursAgo(hoursAgo) };
 
     private static TicketStatusEvent PingPong(PingPongReason? reason, TicketStatus status, double hoursAgo) =>
         new()
         {
             FromStatus = status, ToStatus = status, PingPongReason = reason, IsSlaPauseEvent = true,
-            CreatedAt = DateTime.UtcNow.AddHours(-hoursAgo)
+            CreatedAt = WorkingTime.HoursAgo(hoursAgo)
         };
 
     /// <summary>해결 목표가 72시간인 새 카테고리에 티켓을 만들고, 상세와 목록이 계산한 (초과 여부, 정지 시간)을 돌려준다.</summary>
@@ -41,8 +41,8 @@ public class ReopenedSlaTests
 
             var ticket = await db.Tickets.SingleAsync(t => t.Id == id);
             ticket.CategoryId = category.Id;
-            ticket.CreatedAt = DateTime.UtcNow.AddHours(-createdHoursAgo);
-            ticket.ResolvedAt = resolvedHoursAgo is { } h ? DateTime.UtcNow.AddHours(-h) : null;
+            ticket.CreatedAt = WorkingTime.HoursAgo(createdHoursAgo);
+            ticket.ResolvedAt = resolvedHoursAgo is { } h ? WorkingTime.HoursAgo(h) : null;
             number = ticket.TicketNumber;
             foreach (var e in events)
             {

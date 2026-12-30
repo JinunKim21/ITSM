@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Itsm.Api.Features.Sla;
 
 /// <summary>
-/// Resolved 상태 티켓 중 SlaPolicy.AutoCloseDaysAfterResolved(카테고리별)를 초과한 것을
+/// Resolved 상태 티켓 중 SlaPolicy.AutoCloseDaysAfterResolved(카테고리별)를 초과한 것을(주말·공휴일은 세지 않음 — WorkingCalendar)
 /// 주기적으로 찾아 Closed로 전환하는 배치. 지금은 간단한 BackgroundService로 구현했지만,
 /// 실제 배포 시엔 Hangfire/Quartz.NET 도입을 고려할 수 있다 (CLAUDE.md 메모 참고).
 /// </summary>
@@ -73,6 +73,7 @@ public class AutoCloseBackgroundService : BackgroundService
         var now = DateTime.UtcNow;
 
         var slaPolicies = await db.SlaPolicies.AsNoTracking().ToListAsync(ct);
+        var calendar = await new SlaCalculator(db).GetCalendarAsync(ct);
         var policyLookup = slaPolicies.ToDictionary(p => p.CategoryId);
 
         var resolvedTickets = await db.Tickets
@@ -156,6 +157,6 @@ public class AutoCloseBackgroundService : BackgroundService
         bool IsDue(int categoryId, DateTime? resolvedAt) =>
             resolvedAt != null
             && policyLookup.TryGetValue(categoryId, out var policy)
-            && resolvedAt.Value.AddDays(policy.AutoCloseDaysAfterResolved) <= now;
+            && calendar.Elapsed(resolvedAt.Value, now) >= TimeSpan.FromDays(policy.AutoCloseDaysAfterResolved);
     }
 }

@@ -61,6 +61,38 @@ namespace Itsm.Api.Data.Migrations
                     b.ToTable("CommentMentions");
                 });
 
+            modelBuilder.Entity("Itsm.Api.Domain.Holiday", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatedById")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("Date")
+                        .IsUnique();
+
+                    b.ToTable("Holidays");
+                });
+
             modelBuilder.Entity("Itsm.Api.Domain.SavedView", b =>
                 {
                     b.Property<int>("Id")
@@ -582,6 +614,17 @@ namespace Itsm.Api.Data.Migrations
                     b.Navigation("Comment");
 
                     b.Navigation("MentionedUser");
+                });
+
+            modelBuilder.Entity("Itsm.Api.Domain.Holiday", b =>
+                {
+                    b.HasOne("Itsm.Api.Domain.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
                 });
 
             modelBuilder.Entity("Itsm.Api.Domain.SavedView", b =>

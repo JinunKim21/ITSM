@@ -17,6 +17,14 @@ export interface UpdateSlaPolicyRequest {
   autoCloseDaysAfterResolved: number
 }
 
+export interface HolidayDto {
+  /** 관리자가 추가한 휴일의 id. 기본 공휴일은 null(삭제할 수 없음). */
+  id: number | null
+  /** 한국 날짜 "yyyy-MM-dd". */
+  date: string
+  name: string
+}
+
 export interface AppSettingDto {
   key: string
   label: string
@@ -39,14 +47,14 @@ export interface AdminUserDto {
   isAdmin: boolean
 }
 
-export type SettingChangeCategory = "SlaPolicy" | "AppSetting" | "UserAdmin" | "TicketSystem" | "TicketCategory"
+export type SettingChangeCategory = "SlaPolicy" | "AppSetting" | "UserAdmin" | "TicketSystem" | "TicketCategory" | "Holiday"
 
 export interface SettingChangeLogDto {
   id: number
   category: SettingChangeCategory
   /**
    * SlaPolicy: "{카테고리명}/Urgent"(2026-12-21 전 기록은 "Hardware/Urgent" 같은 옛 유형), AppSetting: 설정 키,
-   * UserAdmin: 사용자 이메일, TicketSystem/TicketCategory: 이름(순서 변경은 "*").
+   * UserAdmin: 사용자 이메일, TicketSystem/TicketCategory: 이름(순서 변경은 "*"), Holiday: 날짜(yyyy-MM-dd).
    */
   target: string
   field: string

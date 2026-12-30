@@ -46,6 +46,17 @@ export function formatDate(iso: string): string {
   )
 }
 
+/** 시각이 없는 날짜("2027-02-09") + 요일. new Date("2027-02-09")는 UTC 자정이라 미국 PC에서 하루 밀리므로 UTC로 표시한다. */
+export function formatCalendarDate(date: string): string {
+  return new Intl.DateTimeFormat(getLocale(), {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(new Date(date))
+}
+
 /** SLA 정지 누적 시간(분)을 "1일 6시간" / "1 day 6 hours" 형태로. */
 export function formatPausedDuration(minutes: number): string {
   const locale = getLocale()

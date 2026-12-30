@@ -59,13 +59,14 @@ public class TicketService : ITicketService
         if (ticket == null) return null;
 
         var now = DateTime.UtcNow;
-        var pausedDuration = await _sla.CalculatePausedDurationAsync(ticketId, now, ct);
+        var calendar = await _sla.GetCalendarAsync(ct);
+        var pausedDuration = await _sla.CalculatePausedDurationAsync(ticketId, now, calendar, ct);
         var slaPolicies = await _sla.GetPolicyLookupAsync(ct);
 
         // 상세는 여러 기능(담당자·참조자·상태 변경)이 변경 후 응답으로도 돌려주므로,
         // 내부 메모를 볼 수 있는지는 호출자마다 넘기지 않고 여기서 현재 사용자로 판단한다.
         var viewer = await _currentUser.GetAsync(ct);
-        return TicketDetailMapper.Map(ticket, pausedDuration, slaPolicies, viewer);
+        return TicketDetailMapper.Map(ticket, pausedDuration, slaPolicies, calendar, viewer);
     }
 
     public async Task<ServiceResult<TicketDetailDto>> CreateTicketAsync(int createdByUserId, CreateTicketRequest request, CancellationToken ct = default)

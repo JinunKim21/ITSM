@@ -64,6 +64,7 @@ builder.Services.AddScoped<IAssigneeService, AssigneeService>();
 builder.Services.AddScoped<ICommentService, CommentService>();
 builder.Services.AddScoped<ISavedViewService, SavedViewService>();
 builder.Services.AddScoped<IAdminService, AdminService>();
+builder.Services.AddScoped<IHolidayService, HolidayService>();
 builder.Services.AddScoped<Itsm.Api.Features.Classification.IClassificationService, Itsm.Api.Features.Classification.ClassificationService>();
 builder.Services.AddScoped<IAppSettings, AppSettings>();
 builder.Services.AddScoped<IAttachmentService, AttachmentService>();

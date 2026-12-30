@@ -8,7 +8,7 @@ import { t } from "@/shared/i18n"
 // 설정 변경 이력(최신 200건). 서버는 원시 값(필드명, 카테고리 이름, "true")을 저장하고, 화면에서 사람이 읽는 말로 바꾼다.
 
 const CATEGORY_LABEL = labelRecord<SettingChangeLogDto["category"]>(
-  ["SlaPolicy", "AppSetting", "UserAdmin", "TicketSystem", "TicketCategory"],
+  ["SlaPolicy", "AppSetting", "UserAdmin", "TicketSystem", "TicketCategory", "Holiday"],
   (k) => t(`admin.logs.categories.${k}`),
 )
 
@@ -53,6 +53,8 @@ export function ChangeLogPanel() {
           to: log.field === "IsActive" ? state(log.newValue) : to,
         }
       }
+      case "Holiday":
+        return { target: log.target, field: t("admin.holidays.name"), from, to }
       case "AppSetting": {
         const s = settings?.find((x) => x.key === log.target)
         return {

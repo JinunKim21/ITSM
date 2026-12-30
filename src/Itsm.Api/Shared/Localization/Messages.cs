@@ -138,6 +138,10 @@ public static class Messages
     public static string ClassificationOrderInvalid => T(
         "순서에는 목록의 모든 항목이 한 번씩 있어야 합니다.",
         "The order must list every item exactly once.");
+    public static string HolidayNotFound => T("등록된 휴일을 찾을 수 없습니다.", "Holiday not found.");
+    public static string HolidayYearRange(int min, int max) => T($"휴일은 {min}~{max}년 날짜만 다룰 수 있습니다.", $"Holidays must be between {min} and {max}.");
+    public static string HolidayOnWeekend => T("토·일요일은 이미 SLA에서 빠지므로 등록할 필요가 없습니다.", "Weekends are already excluded from the SLA, so there's no need to add this date.");
+    public static string HolidayDuplicate(string name) => T($"이미 휴일인 날짜입니다: {name}", $"This date is already a holiday: {name}");
     public static string LastAdminCannotBeRemoved => T(
         "마지막 관리자는 해제할 수 없습니다. 다른 사람을 먼저 관리자로 지정하세요.",
         "You can't remove the last administrator. Make someone else an administrator first.");

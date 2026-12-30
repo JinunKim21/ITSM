@@ -19,6 +19,7 @@ public class AppDbContext : DbContext
     public DbSet<TicketFieldChange> TicketFieldChanges => Set<TicketFieldChange>();
     public DbSet<TicketAttachment> TicketAttachments => Set<TicketAttachment>();
     public DbSet<SlaPolicy> SlaPolicies => Set<SlaPolicy>();
+    public DbSet<Holiday> Holidays => Set<Holiday>();
     public DbSet<TicketSystem> TicketSystems => Set<TicketSystem>();
     public DbSet<TicketCategory> TicketCategories => Set<TicketCategory>();
     public DbSet<SavedView> SavedViews => Set<SavedView>();
@@ -287,6 +288,18 @@ public class AppDbContext : DbContext
             entity.HasOne(s => s.UpdatedBy)
                 .WithMany()
                 .HasForeignKey(s => s.UpdatedById)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---- Holiday (관리자가 추가로 등록한 휴일) ----
+        modelBuilder.Entity<Holiday>(entity =>
+        {
+            entity.Property(h => h.Name).IsRequired().HasMaxLength(100);
+            entity.HasIndex(h => h.Date).IsUnique();
+
+            entity.HasOne(h => h.CreatedBy)
+                .WithMany()
+                .HasForeignKey(h => h.CreatedById)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

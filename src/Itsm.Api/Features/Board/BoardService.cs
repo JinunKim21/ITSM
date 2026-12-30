@@ -104,11 +104,12 @@ public class BoardService : IBoardService
         // 이 시스템 규모(상담원 ~100명, 티켓 수 적음)에서는 정지시간/SLA 계산을 매번 인메모리로
         // 해도 성능 문제가 되지 않는다 (CLAUDE.md 참고). DB에 컬럼 캐싱하지 않는다.
         var now = DateTime.UtcNow;
-        var pausedByTicket = await _sla.GetPausedDurationsAsync(tickets.Select(t => t.Id).ToList(), now, ct);
+        var calendar = await _sla.GetCalendarAsync(ct);
+        var pausedByTicket = await _sla.GetPausedDurationsAsync(tickets.Select(t => t.Id).ToList(), now, calendar, ct);
         var slaPolicies = await _sla.GetPolicyLookupAsync(ct);
 
         var rows = tickets
-            .Select(t => new BoardRow(t, MapToListItem(t, pausedByTicket.GetValueOrDefault(t.Id), slaPolicies)))
+            .Select(t => new BoardRow(t, MapToListItem(t, pausedByTicket.GetValueOrDefault(t.Id), slaPolicies, calendar)))
             .ToList();
 
         if (string.Equals(query.SlaState, "overdue", StringComparison.OrdinalIgnoreCase))
@@ -117,7 +118,7 @@ public class BoardService : IBoardService
         return SortRows(rows, query.SortBy, query.SortDir);
     }
 
-    private static TicketListItemDto MapToListItem(Ticket t, TimeSpan pausedDuration, Dictionary<int, SlaPolicy> slaPolicies)
+    private static TicketListItemDto MapToListItem(Ticket t, TimeSpan pausedDuration, Dictionary<int, SlaPolicy> slaPolicies, WorkingCalendar calendar)
     {
         var primary = t.Assignees.FirstOrDefault(a => a.IsPrimary);
 
@@ -142,7 +143,7 @@ public class BoardService : IBoardService
             UpdatedAt = t.UpdatedAt,
             ResolvedAt = t.ResolvedAt,
             IsSlaPaused = t.PingPongReason != null,
-            IsOverdue = SlaCalculator.ComputeIsOverdue(t, pausedDuration, slaPolicies)
+            IsOverdue = SlaCalculator.ComputeIsOverdue(t, pausedDuration, slaPolicies, calendar)
         };
     }
 

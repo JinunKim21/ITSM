@@ -5,6 +5,7 @@ import { useMeQuery } from "@/features/me/api"
 import { ArrowLeftIcon } from "lucide-react"
 import { SlaPolicyPanel } from "./SlaPolicyPanel"
 import { ClassificationPanel } from "./ClassificationPanel"
+import { HolidayPanel } from "./HolidayPanel"
 import { AppSettingsPanel } from "./AppSettingsPanel"
 import { AdminUsersPanel } from "./AdminUsersPanel"
 import { ChangeLogPanel } from "./ChangeLogPanel"
@@ -13,7 +14,7 @@ import { t } from "@/shared/i18n"
 // 관리자 페이지(/admin). 탭은 ?tab=으로 URL에 남겨 새로고침·링크 공유 시 유지한다.
 // 화면에서 관리자 여부로 막는 것은 안내용이고, 실제 권한 확인은 서버([AdminOnly] → 403)가 한다.
 
-const TABS = ["sla", "classification", "settings", "admins", "logs"] as const
+const TABS = ["sla", "holidays", "classification", "settings", "admins", "logs"] as const
 
 type TabId = (typeof TABS)[number]
 
@@ -61,6 +62,9 @@ export function AdminPage() {
           </TabsList>
           <TabsContent value="sla">
             <SlaPolicyPanel />
+          </TabsContent>
+          <TabsContent value="holidays">
+            <HolidayPanel />
           </TabsContent>
           <TabsContent value="classification">
             <ClassificationPanel />

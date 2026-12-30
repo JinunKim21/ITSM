@@ -37,4 +37,7 @@ public static class SettingChangeCategory
 
     /// <summary>티켓 카테고리 목록. TicketSystem과 같은 형식.</summary>
     public const string TicketCategory = "TicketCategory";
+
+    /// <summary>추가 휴일. Target=날짜(yyyy-MM-dd), Field="Name", 등록은 Old=null, 삭제는 New=null.</summary>
+    public const string Holiday = "Holiday";
 }
