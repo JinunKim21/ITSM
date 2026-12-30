@@ -32,6 +32,9 @@ public static class Messages
     private static string Ids(IEnumerable<int> ids) => string.Join(", ", ids);
 
     // ---- 공통 ----
+    public static string UnexpectedError(string errorId) => T(
+        $"서버에서 문제가 발생했습니다. 잠시 후 다시 시도해 주세요. (오류 번호 {errorId})",
+        $"Something went wrong on the server. Please try again in a moment. (Error ID {errorId})");
     public static string LoginRequired => T("로그인 사용자를 확인할 수 없습니다.", "We couldn't identify the signed-in user.");
     public static string LoginNotConfigured => T("로그인(Entra ID)이 설정되지 않았습니다.", "Sign-in (Entra ID) is not configured.");
     public static string AdminOnly => T("관리자만 사용할 수 있습니다.", "Only administrators can do this.");

@@ -14,6 +14,7 @@ using Itsm.Api.Features.StatusWorkflow;
 using Itsm.Api.Features.Tickets;
 using Itsm.Api.Shared;
 using Itsm.Api.Shared.Auth;
+using Itsm.Api.Shared.Diagnostics;
 using Itsm.Api.Shared.Localization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Localization;
@@ -26,6 +27,12 @@ var builder = WebApplication.CreateBuilder(args);
 // 요청 밖(백그라운드 작업 등)에서 서버 문구는 기본 언어(한국어)로 — 서버 OS 언어(영문 Windows 등)에 따라 바뀌지 않게.
 // 요청 안에서는 아래 UseRequestLocalization이 요청 언어로 덮어쓴다.
 CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo(SupportedLocales.Default);
+
+// 파일 로그(FileLog 설정). 콘솔 로그와 Logging:LogLevel 설정은 그대로 함께 쓴다.
+builder.AddFileLog();
+
+// 예상하지 못한 예외 → 로그 + 500 { message, errorId }.
+builder.Services.AddExceptionHandler<UnexpectedErrorHandler>();
 
 // Add services to the container.
 
@@ -135,6 +142,9 @@ builder.Services.AddAuthorization(options =>
 // TODO(범위 밖): Teams/Power BI 실제 연동은 비워둔다.
 
 var app = builder.Build();
+
+// 맨 앞: 뒤의 어느 단계에서 난 예외든 받는다. 응답은 UnexpectedErrorHandler가 만든다.
+app.UseExceptionHandler(_ => { });
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

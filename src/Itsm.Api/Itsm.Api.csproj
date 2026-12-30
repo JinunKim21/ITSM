@@ -31,6 +31,8 @@
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.11" />
     <PackageReference Include="Microsoft.Identity.Web" Version="4.19.0" />
+    <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
+    <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.2.3" />
     <!-- Swashbuckle.AspNetCore.SwaggerUI가 끌어오는 Microsoft.OpenApi 2.0.0에 알려진 취약점(GHSA-v5pm-xwqc-g5wc, 2.7.4 이하 영향)이 있어 패치된 2.x 버전으로 고정 -->
     <PackageReference Include="Microsoft.OpenApi" Version="2.12.0" />
