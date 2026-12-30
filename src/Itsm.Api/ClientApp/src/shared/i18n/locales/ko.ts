@@ -83,7 +83,7 @@ export const ko: LocaleShape<typeof en> = {
       sort: "Sort: {{value}}",
       desc: "내림차순",
       asc: "오름차순",
-      searchPlaceholder: "티켓 검색 (ID, 제목, 요청자)",
+      searchPlaceholder: "티켓 검색 (ID, 제목)",
       clearSearch: "검색 지우기",
     },
     groupByOptions: {

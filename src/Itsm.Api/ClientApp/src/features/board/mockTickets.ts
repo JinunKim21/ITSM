@@ -218,8 +218,7 @@ export function buildMockTicketListResponse(query: TicketListQuery): TicketListR
       const q = query.search.toLowerCase()
       const hit =
         t.title.toLowerCase().includes(q) ||
-        t.ticketNumber.toLowerCase().includes(q) ||
-        t.requesterName.toLowerCase().includes(q)
+        t.ticketNumber.toLowerCase().includes(q)
       if (!hit) return false
     }
     return true

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { apiFetch } from "@/shared/api/client"
 import { ticketKeys } from "@/shared/api/queryKeys"
 import { meKeys } from "@/features/me/api"
+import { getLanguage } from "@/shared/i18n"
 import type {
   AdminUserDto,
   AppSettingDto,
@@ -58,8 +59,9 @@ export function useUpdateSlaPolicyMutation() {
   })
 }
 
+// 휴일·일반 설정의 이름은 서버가 요청 언어로 준다 → 캐시 키에 언어를 넣어 언어를 바꾸면 바로 다시 받는다.
 export function useHolidaysQuery(year: number) {
-  return useQuery({ queryKey: [...adminKeys.holidays(), year], queryFn: () => getHolidays(year) })
+  return useQuery({ queryKey: [...adminKeys.holidays(), getLanguage(), year], queryFn: () => getHolidays(year) })
 }
 
 /** 휴일이 바뀌면 목록·상세의 "SLA 초과"와 정지 누적도 달라진다. */
@@ -83,7 +85,7 @@ export function useDeleteHolidayMutation() {
 }
 
 export function useAppSettingsQuery() {
-  return useQuery({ queryKey: adminKeys.settings(), queryFn: getAppSettings })
+  return useQuery({ queryKey: [...adminKeys.settings(), getLanguage()], queryFn: getAppSettings })
 }
 
 export function useUpdateAppSettingMutation() {

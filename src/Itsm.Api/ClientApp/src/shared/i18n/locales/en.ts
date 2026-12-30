@@ -84,7 +84,7 @@ export const en = {
       sort: "Sort: {{value}}",
       desc: "Descending",
       asc: "Ascending",
-      searchPlaceholder: "Search tickets (ID, title, requester)",
+      searchPlaceholder: "Search tickets (ID, title)",
       clearSearch: "Clear search",
     },
     groupByOptions: {
