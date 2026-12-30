@@ -59,7 +59,7 @@ namespace Itsm.Api.Data.Migrations
                 column: "Name",
                 unique: true);
 
-            migrationBuilder.Sql("""
+            migrationBuilder.SqlDeferred("""
                 INSERT INTO TicketSystems (Name, SortOrder, IsActive) VALUES
                     (N'VTS/VKS', 1, 1),
                     (N'전결/웹전표/비관시', 2, 1),
@@ -94,7 +94,7 @@ namespace Itsm.Api.Data.Migrations
                 type: "int",
                 nullable: true);
 
-            migrationBuilder.Sql("""
+            migrationBuilder.SqlDeferred("""
                 UPDATE Tickets SET
                     SystemId = (SELECT Id FROM TicketSystems WHERE Name = N'기타'),
                     CategoryId = CASE WHEN Type = 'Account'
@@ -167,7 +167,7 @@ namespace Itsm.Api.Data.Migrations
                 table: "SlaPolicies");
 
             // 새 행은 Type 자리에 임시 값을 넣고(아직 NOT NULL), 옛 행(CategoryId 없음)을 지운 뒤 Type 열을 없앤다.
-            migrationBuilder.Sql("""
+            migrationBuilder.SqlDeferred("""
                 INSERT INTO SlaPolicies (Type, CategoryId, Priority, FirstResponseHours, ResolutionHours, AutoCloseDaysAfterResolved)
                 SELECT N'-', c.Id, d.Priority,
                        COALESCE(o.FirstResponseHours, d.FirstResponseHours),
@@ -253,7 +253,7 @@ namespace Itsm.Api.Data.Migrations
                 nullable: false,
                 defaultValue: "Software");
 
-            migrationBuilder.Sql("""
+            migrationBuilder.SqlDeferred("""
                 UPDATE t SET Type = CASE WHEN c.Name = N'System Admin Req' THEN N'Account' ELSE N'Software' END
                 FROM Tickets t JOIN TicketCategories c ON c.Id = t.CategoryId;
                 """);
@@ -287,7 +287,7 @@ namespace Itsm.Api.Data.Migrations
                 oldClrType: typeof(int),
                 oldType: "int");
 
-            migrationBuilder.Sql("""
+            migrationBuilder.SqlDeferred("""
                 INSERT INTO SlaPolicies (Type, CategoryId, Priority, FirstResponseHours, ResolutionHours, AutoCloseDaysAfterResolved)
                 SELECT t.Type, NULL, d.Priority,
                        COALESCE(o.FirstResponseHours, d.FirstResponseHours),

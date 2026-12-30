@@ -14,7 +14,7 @@ namespace Itsm.Api.Data.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql("""
+            migrationBuilder.SqlDeferred("""
                 IF EXISTS (SELECT 1 FROM TicketAttachments)
                 BEGIN
                     SELECT * INTO TicketAttachments_FileBackup FROM TicketAttachments;
@@ -79,7 +79,7 @@ namespace Itsm.Api.Data.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             // 링크는 파일 첨부로 되돌릴 수 없어 지운다.
-            migrationBuilder.Sql("DELETE FROM TicketAttachments;");
+            migrationBuilder.SqlDeferred("DELETE FROM TicketAttachments;");
 
             migrationBuilder.DropForeignKey(
                 name: "FK_TicketAttachments_Users_AddedById",
@@ -141,7 +141,7 @@ namespace Itsm.Api.Data.Migrations
                 onDelete: ReferentialAction.Restrict);
 
             // Up에서 옮겨 둔 파일 첨부를 되살린다(그 사이 지워진 티켓 것은 제외).
-            migrationBuilder.Sql("""
+            migrationBuilder.SqlDeferred("""
                 IF OBJECT_ID('TicketAttachments_FileBackup') IS NOT NULL
                 BEGIN
                     SET IDENTITY_INSERT TicketAttachments ON;

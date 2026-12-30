@@ -24,7 +24,7 @@ namespace Itsm.Api.Data.Migrations
 
             // 카테고리당 1행만 남긴다(아래 유니크 인덱스). 보통 행이 없는 카테고리는 없지만(카테고리 추가 시 2행 생성),
             // 혹시 있으면 긴급 행을 남긴다 — 카테고리마다 정책이 하나는 있어야 SLA·자동 종료가 동작한다.
-            migrationBuilder.Sql("""
+            migrationBuilder.SqlDeferred("""
                 DELETE p FROM SlaPolicies p
                 WHERE p.Priority <> 'Normal'
                   AND EXISTS (SELECT 1 FROM SlaPolicies n WHERE n.CategoryId = p.CategoryId AND n.Priority = 'Normal');
@@ -79,7 +79,7 @@ namespace Itsm.Api.Data.Migrations
                 nullable: false,
                 defaultValue: "Normal");
 
-            migrationBuilder.Sql("""
+            migrationBuilder.SqlDeferred("""
                 INSERT INTO SlaPolicies (CategoryId, Priority, FirstResponseHours, ResolutionHours, AutoCloseDaysAfterResolved)
                 SELECT CategoryId, 'Urgent', 2, 24, 3 FROM SlaPolicies WHERE Priority = 'Normal';
                 """);
